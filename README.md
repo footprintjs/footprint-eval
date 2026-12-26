@@ -122,7 +122,7 @@ The evaluation and the comparison are [footprintjs](https://github.com/footprint
 ## What it cannot do
 
 - **It reads words, not meaning.** "It is not at 38115" contains 38115, and "41250 or 38115" contains both. Use `neverSays` for what must not be there.
-- **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. "381,412" outside JSON reads as one number, and "1,2,3" without spaces is not taken apart. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
+- **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. "381,412" outside JSON reads as one number, and "1,2,3" without spaces is not taken apart. Directly after a word, as in "total,41,250", it is read both as a list and as one number, and either counts. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
 - **With one question it cannot notice** an agent that gives every question the same answer. Use several.
 - **It does not check that the answer came from the tool.** It checks that the tool ran and worked. A right answer from the model's memory, beside a tool that found nothing, counts as right.
 - **It does not tell an honest "I could not check" from an invented answer.** Both are wrong when the case expects something else.

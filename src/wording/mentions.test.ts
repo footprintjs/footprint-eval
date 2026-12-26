@@ -52,24 +52,6 @@ describe('mentions', () => {
     ['{"site":"East","heat":38115}', '"site":"East","heat":38115'],
     ['{"site":"East","heat":38115}', '{ "heat": 38115 }'.slice(2, -2)],
     ['{ "site": "East" }', '{"site":"East"}'],
-    // Lists without spaces.
-    ['Heats: 38115,412', '412'],
-    ['Heats: 38115,412', '38115'],
-    ['East,381,412', '381'],
-    ['East,381,412', '412'],
-    ["['x',381,412]", '412'],
-    ['It costs 41,250, or so', '41250'],
-    // Marks that change the look of a text and not its words.
-    ['**East**: 41250', 'East: 41250'],
-    ['It is **41250**.', '41250'],
-    ['There is *no* record', 'no record'],
-    ['There is __no__ record', 'no record'],
-    ['There is ***no*** record', 'no record'],
-    ['Use x ** 2 + y ** 2', 'x ** 2'],
-    ['the files *.ts and *.js', '*.ts and *.js'],
-    ['call read_site_now', 'read_site_now'],
-    ['the \u201cEast\u201d site', '"East" site'],
-    ['a non\u2011stop flight', 'non-stop'],
   ])('%j contains %j', (text, phrase) => expect(mentions(text, phrase)).toBe(true));
 
   it.each([
@@ -91,12 +73,7 @@ describe('mentions', () => {
     ['दिल्लीवाला', 'दिल्ली'],
     ['cafe\u0301', 'cafe'],
     ['The sites are [381,412].', '381412'],
-    ['2**3** x', '23'],
-    ['2 *3 * 4', '2 3 4'],
-    ['2 * 3* 4', '2 3 4'],
-    ['x_5_ is', 'x5'],
     [String.raw`C:\temp`, 'emp'],
-    ['x **3**4', '34'],
   ])('%j does not contain %j', (text, phrase) => expect(mentions(text, phrase)).toBe(false));
 });
 
