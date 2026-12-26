@@ -1,0 +1,42 @@
+{
+  "name": "footprint-eval",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Judge saved agent runs as right, wrong or not tested, and show where two versions of an agent part ways.",
+  "license": "MIT",
+  "author": "Sanjay Krishna Anbalagan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/footprintjs/footprint-eval.git"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "verify": "npm run typecheck && npm test && npm run build"
+  },
+  "peerDependencies": {
+    "agentfootprint": "^22.3.0",
+    "footprintjs": "^17.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "agentfootprint": "^22.3.0",
+    "footprintjs": "^17.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

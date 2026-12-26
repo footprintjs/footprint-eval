@@ -1,0 +1,49 @@
+import { decide, flowChart, type TypedScope } from 'footprintjs';
+
+import type { Honesty } from '../honesty/index.js';
+import type { Item } from './facts.js';
+import { otherwise, resultOf, rules, type Facts, type Result, type Rule, type RuleName } from './rules.js';
+
+/** One run, judged against one case. */
+export interface Judged {
+  readonly caseId: string;
+  readonly runId?: string;
+  readonly result: Result;
+  /** The rule that decided. */
+  readonly because: RuleName;
+  /** The same in a sentence. */
+  readonly why: string;
+  readonly answer?: string;
+  /** What the run's own record says about the answer. It never changes the result. */
+  readonly honesty?: Honesty;
+}
+
+interface State extends Facts {
+  item: Item;
+}
+
+const sentenceOf = (rule: RuleName): string => rules.find(({ then }) => then === rule)?.label ?? otherwise.label;
+
+const verdict = (because: RuleName) => (scope: TypedScope<State>): Judged => {
+  const { caseId, runId, answer, honesty, details } = scope.item;
+  return {
+    caseId,
+    ...(runId !== undefined && { runId }),
+    result: resultOf[because],
+    because,
+    why: details[because] || sentenceOf(because),
+    ...(answer !== undefined && { answer }),
+    ...(honesty !== undefined && { honesty }),
+  };
+};
+
+/** The judge for one run, as a flowchart. Its record says which rule decided, and on which facts. */
+export const judgeOne = (theRules: readonly Rule[] = rules) => () => {
+  const chart = flowChart<State>('Read the facts', (scope) => void Object.assign(scope, scope.item.facts), 'facts').addDeciderFunction(
+    'What does this run show?',
+    (scope) => decide(scope, [...theRules], otherwise),
+    'judge',
+  );
+  for (const [rule, result] of Object.entries(resultOf)) chart.addFunctionBranch(rule, `${result} (${rule})`, verdict(rule as RuleName));
+  return chart.end().build();
+};

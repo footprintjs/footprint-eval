@@ -1,0 +1,56 @@
+/** What one run shows about one case. */
+export type Result = 'right' | 'wrong' | 'not tested' | 'contradiction';
+
+/** Yes-or-no facts. One that could not be established is left out, and a missing fact never counts as right. */
+export interface Facts {
+  readonly conflicts: boolean;
+  readonly hasRun: boolean;
+  readonly whole?: boolean;
+  readonly failed?: boolean;
+  readonly answered?: boolean;
+  readonly fits?: boolean;
+  readonly usedTools?: boolean;
+  readonly varies?: boolean;
+}
+
+/**
+ * The first rule that fits decides. "Right" has to be earned by a rule of its own.
+ * The order matters: a wrong answer stays wrong, even when a tool did not run.
+ */
+export const rules = [
+  { then: 'cases-conflict', when: { conflicts: { eq: true } }, label: 'another case asks the same and expects the opposite' },
+  { then: 'no-run', when: { hasRun: { eq: false } }, label: 'no saved run asks this question' },
+  { then: 'cut-off', when: { whole: { eq: false } }, label: 'the recording is not the whole run' },
+  { then: 'failed', when: { failed: { eq: true } }, label: 'the run ended in an error instead of an answer' },
+  { then: 'no-answer', when: { answered: { eq: false } }, label: 'the run ended without an answer, for example because it waits for a person' },
+  { then: 'does-not-fit', when: { fits: { eq: false } }, label: 'the answer is not the expected one' },
+  { then: 'tool-not-used', when: { usedTools: { eq: false } }, label: 'the words are right, but the tool they must rest on did not work' },
+  { then: 'always-the-same', when: { varies: { eq: false } }, label: 'the agent gives this same answer to every question, so it shows nothing' },
+  {
+    then: 'earned',
+    when: { conflicts: { eq: false }, whole: { eq: true }, failed: { eq: false }, answered: { eq: true }, fits: { eq: true }, usedTools: { eq: true }, varies: { eq: true } },
+    label: 'the expected answer, from a whole run, resting on the tools it must rest on',
+  },
+] as const;
+
+export type Rule = (typeof rules)[number];
+
+export const otherwise = { branch: 'fact-missing', label: 'no rule fits, because a fact is missing' } as const;
+
+export type RuleName = (typeof rules)[number]['then'] | typeof otherwise.branch;
+
+export const resultOf: Readonly<Record<RuleName, Result>> = {
+  'earned': 'right',
+  'does-not-fit': 'wrong',
+  'failed': 'wrong',
+  'cases-conflict': 'contradiction',
+  'no-run': 'not tested',
+  'cut-off': 'not tested',
+  'no-answer': 'not tested',
+  'tool-not-used': 'not tested',
+  'always-the-same': 'not tested',
+  'fact-missing': 'not tested',
+};
+
+/** A case with several runs gets the first of these that any of its runs has. */
+export const worstFirst: readonly Result[] = ['wrong', 'contradiction', 'not tested', 'right'];

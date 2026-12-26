@@ -1,0 +1,58 @@
+import { conflictsOf, misfits, unusedTools, type Case } from '../expectation/index.js';
+import { honestyOf, type Honesty } from '../honesty/index.js';
+import type { SavedRun } from '../recording/index.js';
+import { sameWords } from '../wording/index.js';
+import type { Facts, RuleName } from './rules.js';
+
+/** One case and one of its runs, ready to be judged. */
+export interface Item {
+  readonly caseId: string;
+  readonly runId?: string;
+  readonly answer?: string;
+  readonly honesty?: Honesty;
+  readonly facts: Facts;
+  /** For the rules that can say more than their label: what exactly was found. */
+  readonly details: Partial<Record<RuleName, string>>;
+}
+
+/** Every case with every run that asked its question. A case nobody asked gets an item too, so it is never forgotten. */
+export function itemsOf(cases: readonly Case[], runs: readonly SavedRun[]): readonly Item[] {
+  const varies = !alwaysTheSame(runs);
+  return cases.flatMap((one): Item[] => {
+    const against = conflictsOf(one, cases);
+    const conflicts = against.length > 0;
+    const details = { 'cases-conflict': `it cannot be right together with ${against.join(', ')}` };
+    const mine = runs.filter((run) => run.question === one.question);
+    if (mine.length === 0) return [{ caseId: one.id, facts: { conflicts, hasRun: false }, details }];
+    return mine.map((run) => itemOf(one, run, { conflicts, varies }, details));
+  });
+}
+
+function itemOf(one: Case, run: SavedRun, shared: Pick<Facts, 'conflicts'> & { varies: boolean }, details: Item['details']): Item {
+  const { answer } = run;
+  const wrong = answer === undefined ? undefined : misfits(one.expect, answer);
+  const unused = unusedTools(one.expect, run.toolsUsed);
+  return {
+    caseId: one.id,
+    runId: run.id,
+    ...(answer !== undefined && { answer }),
+    honesty: honestyOf(run.recording),
+    facts: {
+      ...shared,
+      hasRun: true,
+      whole: run.whole,
+      failed: run.failed,
+      answered: answer !== undefined,
+      ...(wrong !== undefined && { fits: wrong.length === 0 }),
+      usedTools: unused.length === 0,
+    },
+    details: { ...details, 'does-not-fit': wrong?.join(', and ') ?? '', 'tool-not-used': `it does not rest on ${unused.join(', ')}` },
+  };
+}
+
+/** At least two different questions, and one and the same answer to all of them. */
+function alwaysTheSame(runs: readonly SavedRun[]): boolean {
+  const answers = runs.flatMap(({ answer }) => (answer === undefined ? [] : [answer]));
+  const questions = new Set(runs.filter(({ answer }) => answer !== undefined).map(({ question }) => question));
+  return questions.size > 1 && answers.every((answer) => sameWords(answer, answers[0]!));
+}

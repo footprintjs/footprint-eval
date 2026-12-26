@@ -1,0 +1,13 @@
+import { mentions } from '../wording/index.js';
+import type { Case, Expectation } from './types.js';
+
+const demandsWhatIsForbidden = (one: Expectation, other: Expectation): boolean =>
+  (one.says ?? []).some((said) => (other.neverSays ?? []).some((never) => mentions(said, never)));
+
+/** The other cases that ask the same question and can never be right together with this one. */
+export function conflictsOf(mine: Case, all: readonly Case[]): readonly string[] {
+  return all
+    .filter((other) => other !== mine && other.question === mine.question)
+    .filter((other) => demandsWhatIsForbidden(mine.expect, other.expect) || demandsWhatIsForbidden(other.expect, mine.expect))
+    .map((other) => other.id);
+}
