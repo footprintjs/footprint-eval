@@ -1,5 +1,5 @@
-import { isWithin, shape, type FieldDifference } from './fields.js';
-import { differing, noiseAt } from './noise.js';
+import { shape, upTo } from './fields.js';
+import { differing, newAt, noiseAt } from './noise.js';
 import { kind, stepsOf, type NamedStep, type Step } from './steps.js';
 
 /** The first real difference between two versions. */
@@ -16,6 +16,8 @@ export interface Difference {
   readonly after: string;
   /** Step and field without the place in a list. Two cases with the same place may share a cause. */
   readonly place: string;
+  /** Earlier places that differ between the old runs too, and have a new value now. The real change can hide in one of them. */
+  readonly varying: readonly string[];
 }
 
 export type Comparison =
@@ -24,6 +26,9 @@ export type Comparison =
   | { readonly found: 'no'; readonly varying: readonly string[] }
   /** Not looked at, or not conclusive. */
   | { readonly found: 'unknown'; readonly why: string };
+
+/** The final answer differs in every case that broke. It shows a fault and never where the fault started. */
+export const isTheAnswer = ({ event, field }: Difference): boolean => event === 'agent.turn_end' && field !== undefined && upTo(field).includes('finalContent');
 
 const short = (value: unknown): string => {
   const text = JSON.stringify(value) ?? 'nothing';
@@ -51,25 +56,23 @@ export function whereTheyPart(before: readonly (readonly Step[])[], after: reado
   const endsAlike = again.every((twin) => twin.length === baseline.length);
   const fork = forkOf(baseline, now);
   const varying = new Set<string>();
+  const found = (difference: Omit<Difference, 'found' | 'of' | 'varying'>): Difference => ({ found: 'yes', of: baseline.length, ...difference, varying: [...varying] });
 
   for (const [i, step] of baseline.slice(0, steady).entries()) {
     const other = now[i];
-    const found = (more: { field?: string; before: string; after: string }, place: string): Difference => ({ found: 'yes', step: i + 1, of: baseline.length, event: step.name, ...more, place });
-    if (i === fork || other === undefined) return found({ before: kind(step), after: other === undefined ? 'the run ends' : kind(other) }, `${step.name}: another step`);
+    const at = { step: i + 1, event: step.name };
+    if (i === fork || other === undefined) return found({ ...at, before: kind(step), after: other === undefined ? 'the run ends' : kind(other), place: `${step.name}: another step` });
 
+    const all = differing(step, other);
+    if (all.length === 0) continue;
     const twins = again.map((twin) => twin[i]);
     const isNoise = noiseAt(step, twins);
-    const all = differing(step, other);
     const first = all.find((one) => !isNoise(one));
-    if (first) return found({ field: first.path, before: short(first.before), after: short(first.after) }, placeOf(step, first.path));
-    for (const { path } of all.filter((one) => differsFromEvery(one, twins, other))) varying.add(placeOf(step, path));
+    if (first) return found({ ...at, field: first.path, before: short(first.before), after: short(first.after), place: placeOf(step, first.path) });
+    for (const { path } of all.filter(newAt(twins, other))) varying.add(placeOf(step, path));
   }
   if (steady < baseline.length || !endsAlike) return { found: 'unknown', why: `the old version does not repeat itself after step ${String(steady)}` };
   const extra = now[baseline.length];
-  if (extra) return { found: 'yes', step: baseline.length + 1, of: baseline.length, event: 'end', before: 'the run ends', after: kind(extra), place: 'end: another step' };
+  if (extra) return found({ step: baseline.length + 1, event: 'end', before: 'the run ends', after: kind(extra), place: 'end: another step' });
   return { found: 'no', varying: [...varying] };
 }
-
-/** The new run's value here is one that no old run had. */
-const differsFromEvery = ({ path }: FieldDifference, twins: readonly (NamedStep | undefined)[], other: NamedStep): boolean =>
-  twins.every((twin) => twin === undefined || differing(twin, other).some((one) => isWithin(one.path, path) || isWithin(path, one.path)));

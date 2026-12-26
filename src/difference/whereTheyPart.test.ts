@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { whereTheyPart, type Step } from './index.js';
+import { isTheAnswer, whereTheyPart, type Difference, type Step } from './index.js';
 
 const step = (type: string, payload: object = {}): Step => ({ type: `agentfootprint.${type}`, payload });
 /** One run: an id and wording that change every time, a tool result, and an answer. */
@@ -13,7 +13,7 @@ const run = (id: number, rows: number[], more: Step[] = []): Step[] => [
 
 describe('where two versions part ways', () => {
   it('points to the first field that really changed, past everything that changes anyway', () => {
-    expect(whereTheyPart([run(1, [5, 6]), run(2, [5, 6])], run(3, [5, 7]))).toEqual({ found: 'yes', step: 2, of: 3, event: 'tool_end', field: 'result.rows[1].heat', before: '6', after: '7', place: 'tool_end result.rows[].heat' });
+    expect(whereTheyPart([run(1, [5, 6]), run(2, [5, 6])], run(3, [5, 7]))).toEqual({ found: 'yes', step: 2, of: 3, event: 'tool_end', field: 'result.rows[1].heat', before: '6', after: '7', place: 'tool_end result.rows[].heat', varying: ['start callId'] });
   });
 
   it('finds nothing when only noise differs', () => {
@@ -83,7 +83,8 @@ describe('noise belongs to one step, one tool and one row', () => {
 
   it('counts everything inside a changing field as changing', () => {
     const look = (value: unknown) => call('1', 'look', { value });
-    expect(whereTheyPart([look({ a: 1 }), look(null)], look({ a: 2 }))).toMatchObject({ found: 'no' });
+    expect(whereTheyPart([look({ a: 1 }), look(null)], look({ a: 2 }))).toEqual({ found: 'no', varying: ['stream.tool_end (look) result.value.a'] });
+    expect(whereTheyPart([look(null), look({ a: 1 })], look({ a: 2 }))).toEqual({ found: 'no', varying: ['stream.tool_end (look) result.value'] });
   });
 
   it('measures it over all old runs, not only the first two', () => {
@@ -102,6 +103,75 @@ describe('noise belongs to one step, one tool and one row', () => {
     expect(whereTheyPart([say('a', 1), say('a', 1)], say('a', 1))).toEqual({ found: 'no', varying: [] });
   });
 });
+
+describe('a tool that returns one text', () => {
+  const end = (finalContent: string) => step('agent.turn_end', { finalContent });
+  const old = (text: (heat: number, at: string) => string) => [[...call('1', 'look', text(5, '10:01')), end('It is 5')], [...call('1', 'look', text(5, '10:02')), end('It is 5')]];
+
+  it('is opened when the text is JSON, so its time does not hide its data', () => {
+    const json = (heat: number, at: string) => JSON.stringify({ heat, at });
+    expect(whereTheyPart(old(json), [...call('1', 'look', json(7, '10:03')), end('It is 7')])).toMatchObject({ found: 'yes', event: 'stream.tool_end (look)', field: 'result.heat', before: '5', after: '7' });
+    expect(whereTheyPart(old(json), [...call('1', 'look', json(5, '10:03')), end('It is 5')])).toMatchObject({ found: 'no' });
+  });
+
+  it('is not mixed up when a list becomes an object', () => {
+    expect(whereTheyPart([call('1', 'look', [5]), call('1', 'look', [5])], call('1', 'look', { heat: 5 }))).toMatchObject({ found: 'yes', field: 'result', before: '[5]', after: '{"heat":5}' });
+  });
+
+  it('still differs when only the spelling of the JSON does', () => {
+    const [one, other] = ['{"heat":12345678901234567890}', '{"heat":12345678901234567891}'];
+    expect(whereTheyPart([call('1', 'look', one), call('1', 'look', one)], call('1', 'look', other))).toMatchObject({ found: 'yes', field: 'result' });
+  });
+
+  it('is named beside the first difference when it cannot be opened, because the change may hide there', () => {
+    const prose = (heat: number, at: string) => `Heat ${String(heat)} at ${at}`;
+    const found = whereTheyPart(old(prose), [...call('1', 'look', prose(7, '10:03')), end('It is 7')]) as Difference;
+    expect(found).toMatchObject({ found: 'yes', event: 'agent.turn_end', field: 'finalContent', varying: ['stream.tool_end (look) result'] });
+    expect(isTheAnswer(found)).toBe(true);
+    expect(isTheAnswer({ ...found, event: 'stream.tool_end (look)' })).toBe(false);
+    expect(isTheAnswer({ ...found, field: 'finalContent.any' })).toBe(true);
+    expect(isTheAnswer({ ...found, field: 'stoppedEarly' })).toBe(false);
+  });
+
+  it('is named beside another step and a longer run too', () => {
+    const prose = (at: string, ...more: Step[]) => [...call('1', 'look', `at ${at}`), ...more];
+    expect(whereTheyPart([prose('1', step('a')), prose('2', step('a'))], prose('3', step('b')))).toMatchObject({ found: 'yes', step: 3, varying: ['stream.tool_end (look) result'] });
+    expect(whereTheyPart([prose('1'), prose('2')], prose('3', step('b')))).toMatchObject({ found: 'yes', step: 3, varying: ['stream.tool_end (look) result'] });
+  });
+});
+
+describe('noise does not spread', () => {
+  it('through a key that has a dot in it', () => {
+    const hosts = (one: number, other: number) => call('1', 'look', { 'a': one, 'a.b': other });
+    expect(whereTheyPart([hosts(1, 5), hosts(2, 5)], hosts(3, 6))).toMatchObject({ found: 'yes', field: 'result["a.b"]' });
+    const jobs = (id: string) => call('1', 'look', { [`job.${id}`]: 'done' });
+    expect(whereTheyPart([jobs('1'), jobs('2')], jobs('3'))).toMatchObject({ found: 'no' });
+  });
+
+  it('from one uneven list to another', () => {
+    const lists = (ids: number[], rows: number[]) => call('1', 'look', { ids, rows });
+    expect(whereTheyPart([lists([1], [1, 2]), lists([1, 2], [1, 2])], lists([1], [1]))).toMatchObject({ found: 'yes', field: 'result.rows[1]' });
+  });
+
+  it('from one field of a row to the loss of the whole row', () => {
+    const rows = (...times: number[]) => call('1', 'look', times.map((at) => ({ heat: 5, at })));
+    expect(whereTheyPart([rows(1, 2), rows(3, 4)], rows(5))).toMatchObject({ found: 'yes', field: 'result[1]', after: 'nothing' });
+    const ids = (...list: number[]) => call('1', 'look', list);
+    expect(whereTheyPart([ids(1, 2), ids(3, 2)], ids(5))).toMatchObject({ found: 'yes', field: 'result[1]', after: 'nothing' });
+  });
+
+  it('and pieces of a thought are not compared, like pieces of an answer', () => {
+    const thought = step('stream.thinking_delta', { content: 'hm' });
+    expect(whereTheyPart([run(1, [5]), run(2, [5])], [thought, ...run(3, [5])])).toMatchObject({ found: 'no' });
+  });
+});
+
+it('stays quick when a tool returns thousands of rows that all change', () => {
+  const rows = (seed: number) => call('1', 'look', Array.from({ length: 3000 }, (_, i) => ({ id: i, at: `${String(seed)}-${String(i)}`, more: seed * i })));
+  const start = performance.now();
+  expect(whereTheyPart([rows(1), rows(2)], rows(3))).toMatchObject({ found: 'no' });
+  expect(performance.now() - start).toBeLessThan(5000);
+}, 60_000);
 
 describe('when it cannot know, it says so', () => {
   it('with one old run, because nobody can tell noise from a change', () => {

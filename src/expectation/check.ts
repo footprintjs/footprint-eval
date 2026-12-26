@@ -8,6 +8,6 @@ export function misfits(expect: Expectation, answer: string): readonly string[] 
   return [...missing.map((phrase) => `it does not say "${phrase}"`), ...forbidden.map((phrase) => `it says "${phrase}"`)];
 }
 
-/** Tools the answer should rest on that did not run, or ran and failed. */
+/** Tools that had to be used and did not run, or ran and failed. */
 export const unusedTools = (expect: Expectation, used: readonly string[]): readonly string[] =>
   (expect.uses ?? []).filter((tool) => !used.includes(tool));

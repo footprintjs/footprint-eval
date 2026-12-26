@@ -10,11 +10,12 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   wording: [],
   patterns: [],
   difference: [],
+  chance: [],
   recording: [],
   honesty: [],
   expectation: ['wording'],
   judge: ['expectation', 'honesty', 'recording', 'wording'],
-  compare: ['difference', 'expectation', 'judge', 'patterns', 'recording'],
+  compare: ['chance', 'difference', 'expectation', 'judge', 'patterns', 'recording'],
   report: ['compare', 'difference', 'judge'],
   facade: ['compare', 'expectation', 'judge', 'recording'],
 };

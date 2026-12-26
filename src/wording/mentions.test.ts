@@ -31,6 +31,23 @@ describe('mentions', () => {
     ['กรุงเทพร้อน', 'กรุงเทพ'],
     ['तापमान ४१२५० है', '41250'],
     ['cafe\u0301 is open', 'café'],
+    // JSON, as a whole answer, in a code fence and inside a sentence.
+    [String.raw`{"note":"was\n412"}`, '412'],
+    [String.raw`{"note":"was\t412"}`, '412'],
+    [String.raw`{"note":"was\r412"}`, '412'],
+    ['{"heat":412,"heat":5}', '412'],
+    ['{"id":12345678901234567890}', '12345678901234567890'],
+    [String.raw`{"note":"the \"East\" site"}`, '"East"'],
+    ['Here:\n```json\n{"ids":[381,412]}\n```', '412'],
+    ['The sites are [381,412].', '412'],
+    ['He said "no" {"ids":[381,412]} and [left', '412'],
+    [String.raw`Result: {"note":"was\n412"}.`, '412'],
+    ['[1,234 items]', '1234'],
+    // Marks that change the look of a text and not its words.
+    ['**East**: 41250', 'East: 41250'],
+    ['It is **41250**.', '41250'],
+    ['the \u201cEast\u201d site', '"East" site'],
+    ['a non\u2011stop flight', 'non-stop'],
   ])('%j contains %j', (text, phrase) => expect(mentions(text, phrase)).toBe(true));
 
   it.each([
@@ -51,6 +68,9 @@ describe('mentions', () => {
     ['北京的温度是141250度', '41250'],
     ['दिल्लीवाला', 'दिल्ली'],
     ['cafe\u0301', 'cafe'],
+    ['The sites are [381,412].', '381412'],
+    ['2**3** x', '23'],
+    ['x **3**4', '34'],
   ])('%j does not contain %j', (text, phrase) => expect(mentions(text, phrase)).toBe(false));
 });
 

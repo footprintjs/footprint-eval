@@ -122,10 +122,20 @@ describe('a real change is found, or it is said where it may hide', () => {
     const { difference } = await compare(() => ({ tools: tools('hot'), answer: words() }), { tools: tools('cold'), answer: words(38115) });
     expect(difference).toMatchObject({ found: 'yes', event: 'stream.tool_end (look)', before: '"hot"', after: '"cold"' });
   });
+  it('a tool that returns its data and a time as one JSON text', async () => {
+    const text = (heat: number): Execute => () => JSON.stringify({ heat, readAt: `reading ${String(++tick)}` });
+    const { difference } = await compare(() => ({ tools: { look: text(41250) }, answer: 'It is 41250' }), { tools: { look: text(38115) }, answer: 'It is 38115' });
+    expect(difference).toMatchObject({ found: 'yes', event: 'stream.tool_end (look)', field: 'result.heat', before: '41250', after: '38115' });
+  });
+  it('a tool that returns them as a sentence: the answer is not blamed, and the tool is named', async () => {
+    const sentence = (heat: number): Execute => () => `Heat ${String(heat)}, reading ${String(++tick)}`;
+    const { text } = await compare(() => ({ tools: { look: sentence(41250) }, answer: 'It is 41250' }), { tools: { look: sentence(38115) }, answer: 'It is 38115' });
+    expect(text).toMatch(/That is the answer itself, not where it started\. Before it, look at what differs between the old runs too: .*stream\.tool_end \(look\) result/);
+  });
   it('a model that answers wrongly by itself: no place is blamed, and "no difference" is not claimed', async () => {
     const { change, difference, text } = await compare(() => ({ tools: { look: () => 41250 }, answer: words() }), { tools: { look: () => 41250 }, answer: words(38115) });
     expect({ change, found: difference.found }).toEqual({ change: 'broke', found: 'no' });
-    expect(text).toMatch(/^broke +heat: it differs only where the old runs differ too, so look there: .*agent\.turn_end finalContent/m);
+    expect(text).toMatch(/^broke +heat \(3 of 3 right before, 0 of 1 now, may be chance\): it differs only where the old runs differ too, so look there: .*agent\.turn_end finalContent/m);
     expect(text).not.toContain('no difference');
   });
 });

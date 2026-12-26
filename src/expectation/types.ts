@@ -11,6 +11,6 @@ export interface Expectation {
   readonly says?: readonly string[];
   /** None of these may be in the answer. */
   readonly neverSays?: readonly string[];
-  /** The answer must rest on these tools. Right words without them count as not tested. */
+  /** These tools must have run and worked. Right words without them count as not tested. It is not checked that the answer came from them. */
   readonly uses?: readonly string[];
 }

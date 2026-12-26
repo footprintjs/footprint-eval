@@ -61,6 +61,13 @@ describe('what it will not judge', () => {
     expect(readRecording(await saved(one, 'q'))).toBe('more than one agent or turn answered');
   });
 
+  it('but a composition inside the one agent, for example in a tool, is not another agent', async () => {
+    const file = (await saved(says('Hi.'), 'q')) as { recording: { events: object[] } };
+    const enter = (subflowPath: string[]) => ({ ...file, recording: { ...file.recording, events: [{ type: 'agentfootprint.composition.enter', meta: { subflowPath } }, ...file.recording.events] } });
+    expect(readRecording(enter(['tool']))).toMatchObject({ answer: 'Hi.' });
+    expect(readRecording(enter([]))).toBe('more than one agent or turn answered');
+  });
+
   it.each(['turn_start', 'turn_end'])('a recording with a second %s in it', async (which) => {
     const file = (await saved(says('Hi.'), 'q')) as { recording: { events: { type: string }[] } };
     file.recording.events.push(file.recording.events.find(({ type }) => type === `agentfootprint.agent.${which}`)!);

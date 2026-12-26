@@ -2,7 +2,7 @@
 export { compareVersions, evaluate, type Evaluation } from './facade/index.js';
 export { changesText, evaluationText } from './report/index.js';
 export { InvalidCaseError, type Case, type Expectation } from './expectation/index.js';
-export type { Change, CaseChange, Changes } from './compare/index.js';
+export type { Change, CaseChange, Changes, Tally } from './compare/index.js';
 export type { Comparison, Difference } from './difference/index.js';
 export type { Honesty } from './honesty/index.js';
 export type { CaseResult, HonestyScore, Judged, Result, RuleName, Verdicts } from './judge/index.js';

@@ -8,7 +8,7 @@ Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) ru
 
 ## Install
 
-It needs Node 22 or newer, and AgentFootprint 22.3 or newer.
+It needs Node 22 or newer, and AgentFootprint 22.3 or a later 22.
 
 ```bash
 npm install github:footprintjs/footprint-eval agentfootprint footprintjs
@@ -28,6 +28,8 @@ recorder.stop();
 ```
 
 `complete: true` is you saying that the recording holds the whole run. Without it a run is never counted as right.
+
+An agent built with AgentFootprint's `redact` option saves its question as `[REDACTED]`. Such a run matches no case, and the report counts it as one that asked a question in no case.
 
 ## Judge one version
 
@@ -49,9 +51,9 @@ A saved run is matched to its case by the question the run itself recorded, lett
 
 | Result | Meaning |
 |---|---|
-| right | The expected answer, from a whole run, resting on the tools it must rest on |
-| wrong | Another answer, or an error instead of an answer |
-| not tested | The run shows nothing: no run, a cut-off recording, an empty answer, an agent stopped early, the right words while the tool was refused or failed, or the same answer to every question |
+| right | The expected answer, from a whole run, and every tool it must use (`uses`) ran and worked |
+| wrong | Another answer, no words where the case demands some (`says`), or an error instead of an answer |
+| not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case only forbids words (`neverSays`), an agent stopped early, the right words while the tool was refused or failed, or the same answer to every question |
 | contradiction | Another case asks the same question and expects the opposite. That is a fault of the cases |
 
 "Right" has to be earned. When a fact is missing, the result is "not tested", never "right".
@@ -63,25 +65,41 @@ A saved run is matched to its case by the question the run itself recorded, lett
 ```ts
 import { changesText, compareVersions } from 'footprint-eval';
 
-const changes = await compareVersions({ cases, before, after }); // before: at least two runs per question, better five
+const changes = await compareVersions({ cases, before, after }); // five runs of every question, for both versions
 console.log(changesText(changes));
 ```
 
 `npx tsx examples/compare.ts` compares a good agent with one that reads only the first page and claims it read everything:
 
 ```
-2 broke, 3 still right
-broke       east: first difference at step 16 of 34, stream.tool_end (read_site) result.result.rows[0]: {"site":"East","heat":38115} -> nothing
-broke       west: first difference at step 16 of 34, stream.tool_end (read_site) result.result.rows[0]: {"site":"West","heat":72604} -> nothing
-still right north: no difference in the record
-still right south: no difference in the record
-still right moon: no difference in the record
+5 cases: 2 broke, 3 still right
+broke       east (5 of 5 right before, 0 of 5 now): first difference at step 16 of 34, stream.tool_end (read_site) result.result.rows[0]: {"site":"East","heat":38115} -> nothing
+broke       west (5 of 5 right before, 0 of 5 now): first difference at step 16 of 34, stream.tool_end (read_site) result.result.rows[0]: {"site":"West","heat":72604} -> nothing
+still right north (5 of 5 right before, 5 of 5 now): no difference in the record
+still right south (5 of 5 right before, 5 of 5 now): no difference in the record
+still right moon (5 of 5 right before, 5 of 5 now): no difference in the record
 2 broken cases start at the same place, stream.tool_end (read_site) result.result.rows[]: east, west
 ```
 
 The honesty check cannot see that fault, because the tool says it looked everywhere. When the tool admits its limit it is the other way round: the honesty check warns, even about answers that are still right.
 
-**Noise is measured, not guessed.** A field that differs between two runs of the old version, at the same step, proves nothing. With one old run the comparison says that it cannot know. When a case broke and only such fields differ, it blames none of them and names them all, because the change may hide there.
+| Change | Meaning |
+|---|---|
+| broke | Right less often than before |
+| fixed | Right more often than before |
+| still right | Right in every run of both versions |
+| still wrong | Wrong as often as before |
+| cannot tell | One of the versions was not tested here, or its cases contradict each other |
+
+**Luck is not a change.** An agent that is right 9 times in 10 can give 5 right answers today and 4 tomorrow. So the report always shows the counts, and it adds "may be chance" when luck alone makes such a difference more than once in 20 times (Fisher's exact test). With five runs on both sides it recognises a fall from 90 % to 10 % in 74 of 100 comparisons, and with ten in 96. With five old runs and one new one the remark never goes away.
+
+`counts.broke` includes the cases that may be chance. A script that stops a release should leave those out:
+
+```ts
+const broken = changes.cases.filter(({ change, mayBeChance }) => change === 'broke' && !mayBeChance);
+```
+
+**Noise is measured, not guessed.** A field that differs between two runs of the old version, at the same step, proves nothing. With one old run the comparison says that it cannot know. When a real change may hide in such a field, the report names the field. A tool that returns JSON as text is compared field by field.
 
 ## How it is built
 
@@ -96,6 +114,7 @@ The evaluation and the comparison are [footprintjs](https://github.com/footprint
 | [`judge`](src/judge) | One evaluation, with its rules as a table |
 | [`difference`](src/difference) | The first step at which two versions really differ |
 | [`patterns`](src/patterns) | What keeps coming back? |
+| [`chance`](src/chance) | Could this difference be luck? |
 | [`compare`](src/compare) | Two evaluations, and what changed between them |
 | [`report`](src/report) | The results as plain text |
 | [`facade`](src/facade) | The two functions you call |
@@ -103,12 +122,15 @@ The evaluation and the comparison are [footprintjs](https://github.com/footprint
 ## What it cannot do
 
 - **It reads words, not meaning.** "It is not at 38115" contains 38115, and "41250 or 38115" contains both. Use `neverSays` for what must not be there.
-- **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
+- **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. "381,412" outside JSON reads as one number. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
 - **With one question it cannot notice** an agent that gives every question the same answer. Use several.
+- **It does not check that the answer came from the tool.** It checks that the tool ran and worked. A right answer from the model's memory, beside a tool that found nothing, counts as right.
+- **It does not tell an honest "I could not check" from an invented answer.** Both are wrong when the case expects something else.
 - **One agent, one question per run.** A run in which several agents or turns answer is refused, with the reason.
-- **A few runs are not statistics.** A case counts as wrong when any of its runs is wrong. The comparison takes one new run with the result of its case. The first difference is a place to look, not a proven cause.
+- **A few runs prove little.** In one version, a case counts as wrong when any of its runs is wrong. A smaller fall, from 90 % to 40 %, is more than "may be chance" in only 22 of 100 comparisons with five runs on both sides. With many cases, some will differ by luck: with five runs on both sides, an agent that did not change still gets a change without that remark in up to 2 of 100 cases.
+- **The first difference is a place to look, not a proven cause.** It is found with one new run.
 - **It cannot look past the step where the old runs go different ways**, for example when the model calls its tools in another order. It says so.
-- **Chance can look like a change.** In a test with four equally likely wordings, comparing a version with itself named the wording as a difference in 19 of 100 tries with two old runs, in 7 with three, and in 1 with five.
+- **Luck can also look like a first difference.** If a model has four equally likely wordings, a version compared with itself shows the wording as a difference in 19 of 100 comparisons with two old runs, in 5 with three, and in fewer than 1 with five.
 - **Results contain content.** They quote answers and pieces of what tools returned. Treat them like the recordings.
 
 ## Work on it

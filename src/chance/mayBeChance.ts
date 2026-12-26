@@ -1,0 +1,30 @@
+/** How the runs of one version came out. */
+export interface Count {
+  readonly right: number;
+  readonly wrong: number;
+}
+
+/** The logarithm of k! for every k up to n, because the numbers themselves soon get too long. */
+function logFactorials(n: number): readonly number[] {
+  const logs = [0];
+  for (let k = 1; k <= n; k++) logs.push(logs[k - 1]! + Math.log(k));
+  return logs;
+}
+
+/**
+ * If nothing had changed, how often would luck alone share out the right and the wrong runs at least this unevenly?
+ * This is Fisher's exact test, in both directions. It takes the runs as independent of each other.
+ */
+export function chanceOf(before: Count, after: Count): number {
+  const [old, now, right] = [before.right + before.wrong, after.right + after.wrong, before.right + after.right];
+  const logs = logFactorials(old + now);
+  const choose = (n: number, k: number): number => logs[n]! - logs[k]! - logs[n - k]!;
+  const oddsOf = (rightBefore: number): number => Math.exp(choose(old, rightBefore) + choose(now, right - rightBefore) - choose(old + now, right));
+  const seen = oddsOf(before.right) * (1 + 1e-9);
+  let sum = 0;
+  for (let k = Math.max(0, right - now); k <= Math.min(old, right); k++) sum += oddsOf(k) <= seen ? oddsOf(k) : 0;
+  return Math.min(sum, 1);
+}
+
+/** True when luck alone makes such a difference more than once in 20 times. */
+export const mayBeChance = (before: Count, after: Count): boolean => chanceOf(before, after) > 0.05;

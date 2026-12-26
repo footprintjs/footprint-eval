@@ -57,7 +57,15 @@ describe('one run, judged', () => {
 
   it('says exactly what is missing', async () => {
     expect((await judge([{ ...good, answer: 'No idea' }, south])).cases[0]?.runs[0]?.why).toBe('it does not say "41250"');
-    expect((await judge([{ ...good, toolsUsed: [] }, south])).cases[0]?.runs[0]?.why).toBe('it does not rest on look');
+    expect((await judge([{ ...good, toolsUsed: [] }, south])).cases[0]?.runs[0]?.why).toBe('look did not both run and work');
+  });
+
+  it('claims only that a tool ran and worked, not that the answer came from it', async () => {
+    expect((await judge([good, south])).cases[0]?.runs[0]?.why).toBe('the expected answer, from a whole run, and every tool it must use ran and worked');
+  });
+
+  it('stays wrong when the answer is wrong and the agent was stopped early', async () => {
+    expect((await judge([{ ...good, answer: 'No idea', stoppedEarly: true }, south])).cases[0]).toMatchObject({ result: 'wrong', runs: [{ because: 'does-not-fit' }] });
   });
 
   it('does not call an agent monotonous for one question asked twice', async () => {

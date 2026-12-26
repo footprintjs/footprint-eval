@@ -49,7 +49,7 @@ function itemOf(one: Case, run: SavedRun, shared: Pick<Facts, 'conflicts'> & { v
       ...(wrong !== undefined && { fits: wrong.length === 0 }),
       usedTools: unused.length === 0,
     },
-    details: { ...details, 'does-not-fit': wrong?.join(', and ') ?? '', 'tool-not-used': `it does not rest on ${unused.join(', ')}` },
+    details: { ...details, 'does-not-fit': wrong?.join(', and ') ?? '', 'tool-not-used': `${unused.join(' and ')} did not both run and work` },
   };
 }
 

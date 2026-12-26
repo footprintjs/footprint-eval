@@ -5,7 +5,8 @@ import { runChart } from './runChart.js';
 
 /**
  * Judges two versions of an agent on the same questions, and shows for each case what changed and where it started.
- * Give `before` at least two runs per question: what differs between them is noise, and everything else is a real change.
+ * Give both versions the same number of runs per question, best five or more. With three or fewer on both sides every change may be chance,
+ * and `before` needs at least two: what differs between them is noise.
  */
 export async function compareVersions(input: {
   readonly cases: readonly Case[];

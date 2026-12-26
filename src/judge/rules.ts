@@ -33,7 +33,7 @@ export const rules = [
   { then: 'does-not-fit', when: { fits: { eq: false } }, label: 'the answer is not the expected one' },
   { then: 'said-nothing', when: { spoke: { eq: false } }, label: 'the answer is empty, so there is nothing to judge' },
   { then: 'stopped-early', when: { finished: { eq: false } }, label: 'the words are right, but the agent was stopped before it was done' },
-  { then: 'tool-not-used', when: { usedTools: { eq: false } }, label: 'the words are right, but the tool they must rest on did not work' },
+  { then: 'tool-not-used', when: { usedTools: { eq: false } }, label: 'the words are right, but a tool it must use did not both run and work' },
   { then: 'always-the-same', when: { varies: { eq: false } }, label: 'the agent gives this same answer to every question, so it shows nothing' },
   {
     then: 'earned',
@@ -41,7 +41,7 @@ export const rules = [
       conflicts: { eq: false }, whole: { eq: true }, failed: { eq: false }, ownWords: { eq: true }, answered: { eq: true },
       fits: { eq: true }, spoke: { eq: true }, finished: { eq: true }, usedTools: { eq: true }, varies: { eq: true },
     },
-    label: 'the expected answer, from a whole run, resting on the tools it must rest on',
+    label: 'the expected answer, from a whole run, and every tool it must use ran and worked',
   },
 ] as const;
 
