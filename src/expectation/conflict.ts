@@ -4,6 +4,9 @@ import type { Case, Expectation } from './types.js';
 const demandsWhatIsForbidden = (one: Expectation, other: Expectation): boolean =>
   (one.says ?? []).some((said) => (other.neverSays ?? []).some((never) => mentions(said, never)));
 
+/** Says and never says the same thing, so no answer could ever be right. */
+export const contradictsItself = (expect: Expectation): boolean => demandsWhatIsForbidden(expect, expect);
+
 /** The other cases that ask the same question and can never be right together with this one. */
 export function conflictsOf(mine: Case, all: readonly Case[]): readonly string[] {
   return all

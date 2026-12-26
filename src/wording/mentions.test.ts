@@ -15,6 +15,22 @@ describe('mentions', () => {
     ['up by 12%', '12%'],
     ['minus -5 it is', '-5'],
     ['a+b (sum)', '(sum)'],
+    ['It is \u22125 degrees.', '-5'],
+    ['It is \u20135 degrees.', '-5'],
+    ['{"heat":[38115,41250]}', '41250'],
+    ['[5,120]', '5'],
+    ['{"note":"caf\\u00e9"}', 'café'],
+    ['Heat: 38115,41250', '38115'],
+    ['Heat: 38115,41250', '41250'],
+    ['It is 41\u00a0250', '41250'],
+    ['{not json} 5', '5'],
+    ['答案是北京的温度最高', '北京'],
+    ['北京的温度是41250度', '41250'],
+    ['東京は暑い', '東京'],
+    ['서울은 덥다', '서울'],
+    ['กรุงเทพร้อน', 'กรุงเทพ'],
+    ['तापमान ४१२५० है', '41250'],
+    ['cafe\u0301 is open', 'café'],
   ])('%j contains %j', (text, phrase) => expect(mentions(text, phrase)).toBe(true));
 
   it.each([
@@ -28,6 +44,13 @@ describe('mentions', () => {
     ['anything', ''],
     ['anything', '  '],
     ['a.b', 'axb'],
+    ['It is \u22125 degrees.', '5'],
+    ['the range 3-5', '-5'],
+    ['It is 12.5', '.5'],
+    ['[5,120]', '5120'],
+    ['北京的温度是141250度', '41250'],
+    ['दिल्लीवाला', 'दिल्ली'],
+    ['cafe\u0301', 'cafe'],
   ])('%j does not contain %j', (text, phrase) => expect(mentions(text, phrase)).toBe(false));
 });
 

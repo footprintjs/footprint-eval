@@ -1,6 +1,5 @@
 import { decide, flowChart, type TypedScope } from 'footprintjs';
 
-import { shape, type Comparison } from '../difference/index.js';
 import type { Case } from '../expectation/index.js';
 import { judgeChart, type Result, type Verdicts } from '../judge/index.js';
 import { whatRepeats, type Pattern } from '../patterns/index.js';
@@ -35,9 +34,6 @@ interface PairState {
   after: Result;
 }
 
-const placeOf = (difference: Comparison): string | undefined =>
-  difference.found === 'yes' ? (difference.field === undefined ? `${difference.event}: another step` : `${difference.event} ${shape(difference.field)}`) : undefined;
-
 /** What happened to one case, as a flowchart, so the record says which rule decided. */
 const changeOf = () => {
   const chart = flowChart<PairState>('Put the two results side by side', (scope) => {
@@ -69,10 +65,7 @@ export function compareChart(cases: readonly Case[], before: Read, after: Read) 
       (scope) => {
         const all = scope.changed;
         const broke = all.filter(({ change }) => change === 'broke');
-        const places = broke.flatMap(({ id, difference }) => {
-          const what = placeOf(difference);
-          return what === undefined ? [] : [{ what, where: id }];
-        });
+        const places = broke.flatMap(({ id, difference }) => (difference.found === 'yes' ? [{ what: difference.place, where: id }] : []));
         scope.changes = {
           before: scope.before,
           after: scope.after,

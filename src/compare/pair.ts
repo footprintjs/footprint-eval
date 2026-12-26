@@ -14,10 +14,15 @@ export interface Pair {
 
 const reasonsOf = (one: CaseResult): readonly string[] => one.runs.flatMap(({ honesty }) => (honesty?.warns ? honesty.reasons : []));
 
-/** The runs of a case, those with the case's own result first: they show best what the result rests on. */
+/**
+ * The whole recordings of a case, those with the case's own result first: they show best what the result rests on.
+ * Then by id, so that the order in which files were handed in changes nothing.
+ */
 function runsOf(one: CaseResult, runs: readonly SavedRun[]): readonly SavedRun[] {
-  const typical = [...one.runs].sort((a, b) => Number(b.result === one.result) - Number(a.result === one.result));
-  return typical.flatMap(({ runId }) => runs.filter(({ id }) => id === runId));
+  const isTypical = new Map(one.runs.map(({ runId, result }) => [runId, result === one.result]));
+  return runs
+    .filter(({ id, whole }) => whole && isTypical.has(id))
+    .sort((a, b) => Number(isTypical.get(b.id)) - Number(isTypical.get(a.id)) || (a.id < b.id ? -1 : 1));
 }
 
 export function pairUp(before: CaseResult, after: CaseResult, runs: { readonly before: readonly SavedRun[]; readonly after: readonly SavedRun[] }): Pair {
@@ -29,6 +34,6 @@ export function pairUp(before: CaseResult, after: CaseResult, runs: { readonly b
     before: before.result,
     after: after.result,
     newWarnings: [...new Set(reasonsOf(after))].filter((reason) => !known.includes(reason)),
-    difference: now ? whereTheyPart(old.map(({ recording }) => recording.events), now.recording.events) : { found: 'unknown', why: 'the new version has no run for this case' },
+    difference: now ? whereTheyPart(old.map(({ recording }) => recording.events), now.recording.events) : { found: 'unknown', why: 'the new version has no whole recording for this case' },
   };
 }

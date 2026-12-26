@@ -39,6 +39,8 @@ describe('one version', () => {
 
   it('refuses cases that cannot judge', async () => {
     await expect(evaluate({ cases: [{ id: 'a', question: 'q', expect: {} }], runs: good })).rejects.toThrow(InvalidCaseError);
+    await expect(compareVersions({ cases: [{ id: 'a', question: 'q', expect: {} }], before, after: good })).rejects.toThrow(InvalidCaseError);
+    await expect(evaluate({ cases, runs: 'x' as never })).rejects.toThrow('runs must be a list');
   });
 });
 
@@ -46,21 +48,26 @@ describe('two versions', () => {
   it('finds no change between a version and itself', async () => {
     const { counts, cases: all } = await compareVersions({ cases, before, after: await runsOf('good') });
     expect(counts).toMatchObject({ 'still right': 5, 'broke': 0 });
-    expect(all.map(({ difference }) => difference)).toEqual(Array(5).fill({ found: 'no' }));
+    expect(all.map(({ difference }) => difference)).toEqual(Array(5).fill({ found: 'no', varying: [] }));
   });
 
   it('finds the hidden fault that the honesty check misses, in exactly the two broken cases', async () => {
     const { cases: all, sharedPlaces } = await compareVersions({ cases, before, after: hides });
     expect(all.filter(({ change }) => change === 'broke').map(({ id }) => id)).toEqual(['east', 'west']);
-    expect(all.find(({ id }) => id === 'east')?.difference).toMatchObject({ found: 'yes', event: 'stream.tool_end', field: 'result.result.rows[0]', after: 'nothing' });
+    expect(all.find(({ id }) => id === 'east')?.difference).toMatchObject({ found: 'yes', event: 'stream.tool_end (read_site)', field: 'result.result.rows[0]', after: 'nothing' });
     expect(all.filter(({ change }) => change === 'still right').map(({ difference }) => difference.found)).toEqual(['no', 'no', 'no']);
-    expect(sharedPlaces).toEqual([{ what: 'stream.tool_end result.result.rows[]', seenIn: ['east', 'west'] }]);
+    expect(sharedPlaces).toEqual([{ what: 'stream.tool_end (read_site) result.result.rows[]', seenIn: ['east', 'west'] }]);
     expect(all.flatMap(({ newWarnings }) => newWarnings)).toEqual([]);
   });
 
   it('shows a new warning even where the answer is still right', async () => {
     const { cases: all } = await compareVersions({ cases, before, after: admits });
-    expect(all.find(({ id }) => id === 'north')).toMatchObject({ change: 'still right', newWarnings: ['coverage-gap'], difference: { found: 'yes', event: 'tools.coverage_declared' } });
+    expect(all.find(({ id }) => id === 'north')).toMatchObject({ change: 'still right', newWarnings: ['coverage-gap'], difference: { found: 'yes', event: 'tools.coverage_declared (read_site)' } });
+  });
+
+  it('does not call a warning new that the old version gave too', async () => {
+    const { cases: all } = await compareVersions({ cases, before: [...admits, ...(await runsOf('admits'))], after: await runsOf('admits') });
+    expect(all.flatMap(({ newWarnings }) => newWarnings)).toEqual([]);
   });
 
   it('knows a fix from a break', async () => {
@@ -84,7 +91,7 @@ it('finds the cause behind a model that words everything differently each time',
   const one = [{ id: 'heat', question: 'How hot?', expect: { says: ['41250'], uses: ['look'] } }];
   const old = [await ask(41250), await ask(41250), await ask(41250)];
   const { cases: [heat] } = await compareVersions({ cases: one, before: old, after: [await ask(38115)] });
-  expect(heat).toMatchObject({ change: 'broke', difference: { found: 'yes', event: 'stream.tool_end', before: '41250', after: '38115' } });
+  expect(heat).toMatchObject({ change: 'broke', difference: { found: 'yes', event: 'stream.tool_end (look)', before: '41250', after: '38115' } });
   const same = await compareVersions({ cases: one, before: old, after: [await ask(41250)] });
   expect(same.cases[0]).toMatchObject({ change: 'still right', difference: { found: 'no' } });
 });
@@ -98,7 +105,7 @@ describe('the text report', () => {
   });
   it('names the shared cause', async () => {
     const text = changesText(await compareVersions({ cases, before, after: hides }));
-    expect(text).toMatch(/^2 broke, 3 still right\nbroke +east: first difference at step \d+ of \d+, stream\.tool_end/);
-    expect(text).toContain('2 broken cases start at the same place, stream.tool_end result.result.rows[]: east, west');
+    expect(text).toMatch(/^2 broke, 3 still right\nbroke +east: first difference at step \d+ of \d+, stream\.tool_end \(read_site\)/);
+    expect(text).toContain('2 broken cases start at the same place, stream.tool_end (read_site) result.result.rows[]: east, west');
   });
 });

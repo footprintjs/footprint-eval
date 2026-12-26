@@ -16,5 +16,8 @@ export function fields(before: unknown, after: unknown, at = ''): readonly Field
   return [...new Set([...Object.keys(before), ...Object.keys(after)])].flatMap((key) => fields(before[key], after[key], at + step(key)));
 }
 
+/** Is `path` the field `root`, or something inside it? */
+export const isWithin = (path: string, root: string): boolean => path === root || (path.startsWith(root) && (root === '' || /^[.[]/.test(path.slice(root.length))));
+
 /** A field without its place in a list: `rows[3].text` is `rows[].text`. */
 export const shape = (path: string): string => path.replace(/\[\d+\]/g, '[]');

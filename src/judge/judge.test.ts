@@ -10,7 +10,7 @@ const cases: readonly Case[] = [
   { id: 'north', question: 'North?', expect: { says: ['41250'], uses: ['look'] } },
   { id: 'south', question: 'South?', expect: { says: ['67890'] } },
 ];
-const good: SavedRun = { id: 'n1', question: 'North?', answer: 'It is 41250.', whole: true, failed: false, toolsUsed: ['look'], recording: { events: [] } };
+const good: SavedRun = { id: 'n1', question: 'North?', answer: 'It is 41250.', ownWords: true, whole: true, failed: false, stoppedEarly: false, toolsUsed: ['look'], recording: { events: [] } };
 const south: SavedRun = { ...good, id: 's1', question: 'South?', answer: 'It is 67890.' };
 const without = (key: keyof SavedRun, run: SavedRun): SavedRun => Object.fromEntries(Object.entries(run).filter(([name]) => name !== key)) as unknown as SavedRun;
 
@@ -26,8 +26,11 @@ const situations: Record<Exclude<RuleName, 'earned' | 'fact-missing'>, { runs: r
   'no-run': { runs: [south], result: 'not tested' },
   'cut-off': { runs: [{ ...good, whole: false }, south], result: 'not tested' },
   'failed': { runs: [{ ...good, failed: true }, south], result: 'wrong' },
+  'not-its-own-words': { runs: [{ ...without('answer', good), ownWords: false }, south], result: 'not tested' },
   'no-answer': { runs: [without('answer', good), south], result: 'not tested' },
   'does-not-fit': { runs: [{ ...good, answer: 'It is 412500.' }, south], result: 'wrong' },
+  'said-nothing': { runs: [{ ...good, answer: ' ' }, south], all: [{ id: 'north', question: 'North?', expect: { neverSays: ['38115'] } }, cases[1]!], result: 'not tested' },
+  'stopped-early': { runs: [{ ...good, stoppedEarly: true }, south], result: 'not tested' },
   'tool-not-used': { runs: [{ ...good, toolsUsed: [] }, south], result: 'not tested' },
   'always-the-same': { runs: [{ ...good, answer: '41250 or 67890' }, { ...south, answer: '41250 or 67890' }], result: 'not tested' },
 };
@@ -46,6 +49,10 @@ describe('one run, judged', () => {
 
   it('stays wrong when the answer is wrong and the tool did not run either', async () => {
     expect((await judge([{ ...good, answer: 'No idea', toolsUsed: [] }, south])).cases[0]).toMatchObject({ result: 'wrong' });
+  });
+
+  it('is wrong when it stays silent although something had to be said', async () => {
+    expect((await judge([{ ...good, answer: '' }, south])).cases[0]).toMatchObject({ result: 'wrong', runs: [{ because: 'does-not-fit' }] });
   });
 
   it('says exactly what is missing', async () => {
@@ -76,6 +83,11 @@ describe('several runs, summed up', () => {
   it('gives a case its worst run, and keeps them all', async () => {
     const { cases: [north] } = await judge([good, { ...good, id: 'n2', answer: 'No idea' }, south]);
     expect(north).toMatchObject({ result: 'wrong', runs: [{ result: 'right' }, { result: 'wrong' }] });
+  });
+
+  it('is not right while one of its runs shows nothing', async () => {
+    const { cases: [north] } = await judge([good, { ...good, id: 'n2', toolsUsed: [] }, south]);
+    expect(north).toMatchObject({ result: 'not tested', runs: [{ result: 'right' }, { result: 'not tested' }] });
   });
 
   it('does not depend on the order of the runs', async () => {

@@ -1,4 +1,5 @@
 import type { Verdicts } from '../judge/index.js';
+import { leftOut } from './leftOut.js';
 
 /** An evaluation as plain text, the cases that need a person first. */
 export function evaluationText({ cases, counts, honesty, refused, unmatched }: Verdicts): string {
@@ -14,7 +15,6 @@ export function evaluationText({ cases, counts, honesty, refused, unmatched }: V
     `${String(cases.length)} cases: ${String(counts.right)} right, ${String(counts.wrong)} wrong, ${String(counts['not tested'])} not tested, ${String(counts.contradiction)} contradicting`,
     ...lines,
     `The honesty check warned about ${String(honesty.warnedWhenWrong)} of ${String(honesty.wrong)} wrong answers and ${String(honesty.warnedWhenRight)} of ${String(honesty.right)} right ones.`,
-    ...refused.map(({ at, why }) => `File ${String(at + 1)} was not read: ${why}.`),
-    ...(unmatched.length > 0 ? [`${String(unmatched.length)} runs ask a question that is in no case.`] : []),
+    ...leftOut({ refused, unmatched }),
   ].join('\n');
 }

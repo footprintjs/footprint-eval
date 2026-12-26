@@ -7,7 +7,13 @@ export interface Facts {
   readonly hasRun: boolean;
   readonly whole?: boolean;
   readonly failed?: boolean;
+  /** The model's own words are known, apart from what was added to them. */
+  readonly ownWords?: boolean;
   readonly answered?: boolean;
+  /** The answer has words in it. */
+  readonly spoke?: boolean;
+  /** Nothing stopped the agent before it was done. */
+  readonly finished?: boolean;
   readonly fits?: boolean;
   readonly usedTools?: boolean;
   readonly varies?: boolean;
@@ -22,13 +28,19 @@ export const rules = [
   { then: 'no-run', when: { hasRun: { eq: false } }, label: 'no saved run asks this question' },
   { then: 'cut-off', when: { whole: { eq: false } }, label: 'the recording is not the whole run' },
   { then: 'failed', when: { failed: { eq: true } }, label: 'the run ended in an error instead of an answer' },
+  { then: 'not-its-own-words', when: { ownWords: { eq: false } }, label: 'the model’s own answer cannot be told from the text the person got' },
   { then: 'no-answer', when: { answered: { eq: false } }, label: 'the run ended without an answer, for example because it waits for a person' },
   { then: 'does-not-fit', when: { fits: { eq: false } }, label: 'the answer is not the expected one' },
+  { then: 'said-nothing', when: { spoke: { eq: false } }, label: 'the answer is empty, so there is nothing to judge' },
+  { then: 'stopped-early', when: { finished: { eq: false } }, label: 'the words are right, but the agent was stopped before it was done' },
   { then: 'tool-not-used', when: { usedTools: { eq: false } }, label: 'the words are right, but the tool they must rest on did not work' },
   { then: 'always-the-same', when: { varies: { eq: false } }, label: 'the agent gives this same answer to every question, so it shows nothing' },
   {
     then: 'earned',
-    when: { conflicts: { eq: false }, whole: { eq: true }, failed: { eq: false }, answered: { eq: true }, fits: { eq: true }, usedTools: { eq: true }, varies: { eq: true } },
+    when: {
+      conflicts: { eq: false }, whole: { eq: true }, failed: { eq: false }, ownWords: { eq: true }, answered: { eq: true },
+      fits: { eq: true }, spoke: { eq: true }, finished: { eq: true }, usedTools: { eq: true }, varies: { eq: true },
+    },
     label: 'the expected answer, from a whole run, resting on the tools it must rest on',
   },
 ] as const;
@@ -46,7 +58,10 @@ export const resultOf: Readonly<Record<RuleName, Result>> = {
   'cases-conflict': 'contradiction',
   'no-run': 'not tested',
   'cut-off': 'not tested',
+  'not-its-own-words': 'not tested',
   'no-answer': 'not tested',
+  'said-nothing': 'not tested',
+  'stopped-early': 'not tested',
   'tool-not-used': 'not tested',
   'always-the-same': 'not tested',
   'fact-missing': 'not tested',

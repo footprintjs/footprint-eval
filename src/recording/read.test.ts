@@ -61,6 +61,12 @@ describe('what it will not judge', () => {
     expect(readRecording(await saved(one, 'q'))).toBe('more than one agent or turn answered');
   });
 
+  it.each(['turn_start', 'turn_end'])('a recording with a second %s in it', async (which) => {
+    const file = (await saved(says('Hi.'), 'q')) as { recording: { events: { type: string }[] } };
+    file.recording.events.push(file.recording.events.find(({ type }) => type === `agentfootprint.agent.${which}`)!);
+    expect(readRecording(file)).toBe('more than one agent or turn answered');
+  });
+
   it('a run without an agent', async () => {
     const call = LLMCall.create({ provider: provider({ content: 'x' }), model: 's' }).system('x').build();
     expect(readRecording(await saved(call, 'q'))).toBe('no question is recorded');

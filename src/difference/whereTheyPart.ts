@@ -1,5 +1,6 @@
-import { fields, shape } from './fields.js';
-import { isMeasure, stepsOf, type Step } from './steps.js';
+import { isWithin, shape, type FieldDifference } from './fields.js';
+import { differing, noiseAt } from './noise.js';
+import { kind, stepsOf, type NamedStep, type Step } from './steps.js';
 
 /** The first real difference between two versions. */
 export interface Difference {
@@ -7,39 +8,33 @@ export interface Difference {
   /** Counted from 1. */
   readonly step: number;
   readonly of: number;
-  /** The kind of step, for example `stream.tool_end`. */
+  /** The kind of step and its tool or part of the prompt, for example `stream.tool_end (read_site)`. */
   readonly event: string;
   /** The field that differs. Absent when the new version takes another step here. */
   readonly field?: string;
   readonly before: string;
   readonly after: string;
+  /** Step and field without the place in a list. Two cases with the same place may share a cause. */
+  readonly place: string;
 }
 
 export type Comparison =
   | Difference
-  /** Nothing differs except what also differs between two runs of the old version. */
-  | { readonly found: 'no' }
+  /** Nothing differs except, at most, what also differs between the old runs. `varying` names those places, so a real change that hides there is not denied. */
+  | { readonly found: 'no'; readonly varying: readonly string[] }
   /** Not looked at, or not conclusive. */
   | { readonly found: 'unknown'; readonly why: string };
 
-const kind = (type: string): string => type.replace(/^agentfootprint\./, '');
 const short = (value: unknown): string => {
   const text = JSON.stringify(value) ?? 'nothing';
   return text.length > 80 ? `${text.slice(0, 79)}…` : text;
 };
-const placeOf = (type: string, path: string): string => `${type} ${shape(path)}`;
+const placeOf = (step: NamedStep, path: string): string => `${step.name} ${shape(path)}`.trim();
 
 /** The first step at which two runs do different things, or the end of the shorter one. */
 function forkOf(one: readonly Step[], other: readonly Step[]): number {
   const at = one.findIndex((step, i) => step.type !== other[i]?.type);
   return at === -1 ? one.length : at;
-}
-
-/** Fields that change between runs of the SAME version: ids, live values, a model's wording. They prove nothing. */
-function noiseOf(baseline: readonly Step[], again: readonly (readonly Step[])[]): ReadonlySet<string> {
-  return new Set(
-    again.flatMap((twin) => baseline.flatMap((step, i) => fields(step.payload, twin[i]?.payload).map(({ path }) => placeOf(step.type, path)))),
-  );
 }
 
 /**
@@ -54,17 +49,27 @@ export function whereTheyPart(before: readonly (readonly Step[])[], after: reado
   // Past this step the old version does not even agree with itself.
   const steady = Math.min(...again.map((twin) => forkOf(baseline, twin)));
   const endsAlike = again.every((twin) => twin.length === baseline.length);
-  const noise = noiseOf(baseline.slice(0, steady), again);
   const fork = forkOf(baseline, now);
+  const varying = new Set<string>();
 
   for (const [i, step] of baseline.slice(0, steady).entries()) {
-    const at = { found: 'yes', step: i + 1, of: baseline.length, event: kind(step.type) } as const;
     const other = now[i];
-    if (i === fork || other === undefined) return { ...at, before: kind(step.type), after: other === undefined ? 'the run ends' : kind(other.type) };
-    const first = fields(step.payload, other.payload).find(({ path }) => !isMeasure(path) && !noise.has(placeOf(step.type, path)));
-    if (first) return { ...at, field: first.path, before: short(first.before), after: short(first.after) };
+    const found = (more: { field?: string; before: string; after: string }, place: string): Difference => ({ found: 'yes', step: i + 1, of: baseline.length, event: step.name, ...more, place });
+    if (i === fork || other === undefined) return found({ before: kind(step), after: other === undefined ? 'the run ends' : kind(other) }, `${step.name}: another step`);
+
+    const twins = again.map((twin) => twin[i]);
+    const isNoise = noiseAt(step, twins);
+    const all = differing(step, other);
+    const first = all.find((one) => !isNoise(one));
+    if (first) return found({ field: first.path, before: short(first.before), after: short(first.after) }, placeOf(step, first.path));
+    for (const { path } of all.filter((one) => differsFromEvery(one, twins, other))) varying.add(placeOf(step, path));
   }
   if (steady < baseline.length || !endsAlike) return { found: 'unknown', why: `the old version does not repeat itself after step ${String(steady)}` };
-  if (now.length > baseline.length) return { found: 'yes', step: baseline.length + 1, of: baseline.length, event: 'end', before: 'the run ends', after: kind(now[baseline.length]!.type) };
-  return { found: 'no' };
+  const extra = now[baseline.length];
+  if (extra) return { found: 'yes', step: baseline.length + 1, of: baseline.length, event: 'end', before: 'the run ends', after: kind(extra), place: 'end: another step' };
+  return { found: 'no', varying: [...varying] };
 }
+
+/** The new run's value here is one that no old run had. */
+const differsFromEvery = ({ path }: FieldDifference, twins: readonly (NamedStep | undefined)[], other: NamedStep): boolean =>
+  twins.every((twin) => twin === undefined || differing(twin, other).some((one) => isWithin(one.path, path) || isWithin(path, one.path)));

@@ -3,6 +3,7 @@ import type { Refused, SavedRun } from './types.js';
 
 /** Reads every file it can and names every file it cannot. */
 export function readAll(files: readonly unknown[]): { readonly runs: readonly SavedRun[]; readonly refused: readonly Refused[] } {
+  if (!Array.isArray(files)) throw new TypeError('runs must be a list of parsed recording files');
   const runs: SavedRun[] = [];
   const refused: Refused[] = [];
   for (const [at, file] of files.entries()) {

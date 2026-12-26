@@ -3,13 +3,17 @@ export interface SavedRun {
   readonly id: string;
   /** What the person asked, as the run itself recorded it. */
   readonly question: string;
-  /** The agent's final answer. Absent when the run ended without one. */
+  /** The model's own final words, without the notes AgentFootprint adds under them. Absent when there are none, or when `ownWords` is false. */
   readonly answer?: string;
+  /** False when the person got a text in which the model's own words cannot be told from the rest. */
+  readonly ownWords: boolean;
   /** False when the file says it stops early, or when events were dropped from it. */
   readonly whole: boolean;
   /** The run ended in an error. */
   readonly failed: boolean;
-  /** Tools that ran and did not report an error, each name once. */
+  /** The agent was stopped, for example at its step limit, before it was done. */
+  readonly stoppedEarly: boolean;
+  /** Tools that ran and worked, each name once. A refused or failed one is not here. */
   readonly toolsUsed: readonly string[];
   /** The recording itself, for the checks that need all of it. Never written into an evaluation's own record. */
   readonly recording: Recording;
