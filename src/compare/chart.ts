@@ -1,14 +1,13 @@
 import { decide, flowChart, type TypedScope } from 'footprintjs';
 
 import { mayBeChance } from '../chance/index.js';
-import { isTheAnswer } from '../difference/index.js';
 import type { Case } from '../expectation/index.js';
 import { judgeChart, type Verdicts } from '../judge/index.js';
 import { whatRepeats, type Pattern } from '../patterns/index.js';
 import type { readAll } from '../recording/index.js';
 import { cannotTell, changeRules, changes, type Change, type ChangeFacts } from './changeRules.js';
 import { pairUp, type Pair } from './pair.js';
-import { shareNow } from './tally.js';
+import { shareNow, wasJudged } from './tally.js';
 
 export interface CaseChange extends Pair {
   readonly change: Change;
@@ -22,7 +21,7 @@ export interface Changes {
   readonly cases: readonly CaseChange[];
   /** `broke` and `fixed` include the cases that may be chance. */
   readonly counts: Readonly<Record<Change, number>>;
-  /** Places where the two versions first part ways, for the cases that broke. One place for many cases points to one cause. The answer itself is never one. */
+  /** Places where the two versions first part ways, for the cases that broke. One place for many cases points to one cause. The answer, and what follows from it, is never one. */
   readonly sharedPlaces: readonly Pattern[];
 }
 
@@ -39,15 +38,17 @@ interface PairState extends ChangeFacts {
   tested: boolean;
   share: ChangeFacts['share'];
   allRight: boolean;
+  wasWrong: boolean;
 }
 
 /** What happened to one case, as a flowchart, so the record says which rule decided. */
 const changeOf = () => {
   const chart = flowChart<PairState>('Put the two results side by side', (scope) => {
     const { before, after, runs } = scope.item;
-    scope.tested = [before, after].every((result) => result === 'right' || result === 'wrong');
+    scope.tested = wasJudged(runs.before) && wasJudged(runs.after);
     scope.share = shareNow(runs.before, runs.after);
     scope.allRight = before === 'right' && after === 'right';
+    scope.wasWrong = runs.before.wrong > 0;
   }, 'pair').addDeciderFunction('What changed?', (scope) => decide(scope, [...changeRules], cannotTell), 'change');
   for (const change of changes) {
     chart.addFunctionBranch(change, change, (scope: TypedScope<PairState>): CaseChange => {
@@ -79,7 +80,7 @@ export function compareChart(cases: readonly Case[], before: Read, after: Read) 
       (scope) => {
         const all = scope.changed;
         const broke = all.filter(({ change }) => change === 'broke');
-        const places = broke.flatMap(({ id, difference }) => (difference.found === 'yes' && !isTheAnswer(difference) ? [{ what: difference.place, where: id }] : []));
+        const places = broke.flatMap(({ id, difference }) => (difference.found === 'yes' && !difference.afterTheModel ? [{ what: difference.place, where: id }] : []));
         scope.changes = {
           before: scope.before,
           after: scope.after,

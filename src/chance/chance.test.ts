@@ -32,6 +32,8 @@ it('calls a difference more than luck only when luck makes it in fewer than 1 of
   expect(mayBeChance(runs(5, 5), runs(0, 5))).toBe(false);
   expect(mayBeChance(runs(4, 4), runs(0, 4))).toBe(false);
   expect(mayBeChance(runs(3, 3), runs(0, 3))).toBe(true);
+  // Exactly 1 of 20.
+  expect(mayBeChance(runs(1, 1), runs(0, 19))).toBe(false);
   expect(mayBeChance(runs(5, 5), runs(0, 1))).toBe(true);
   expect(mayBeChance(runs(5, 5), runs(2, 5))).toBe(true);
 });

@@ -1,6 +1,7 @@
-import { shape, upTo } from './fields.js';
+import { shape } from './fields.js';
 import { differing, newAt, noiseAt } from './noise.js';
-import { kind, stepsOf, type NamedStep, type Step } from './steps.js';
+import { short } from './short.js';
+import { kind, lastCallOf, stepsOf, type NamedStep, type Step } from './steps.js';
 
 /** The first real difference between two versions. */
 export interface Difference {
@@ -18,6 +19,8 @@ export interface Difference {
   readonly place: string;
   /** Earlier places that differ between the old runs too, and have a new value now. The real change can hide in one of them. */
   readonly varying: readonly string[];
+  /** It comes after the last call of the model in both runs: it is the answer, or follows from it. It shows a fault, and not where the fault started. */
+  readonly afterTheModel: boolean;
 }
 
 export type Comparison =
@@ -27,13 +30,6 @@ export type Comparison =
   /** Not looked at, or not conclusive. */
   | { readonly found: 'unknown'; readonly why: string };
 
-/** The final answer differs in every case that broke. It shows a fault and never where the fault started. */
-export const isTheAnswer = ({ event, field }: Difference): boolean => event === 'agent.turn_end' && field !== undefined && upTo(field).includes('finalContent');
-
-const short = (value: unknown): string => {
-  const text = JSON.stringify(value) ?? 'nothing';
-  return text.length > 80 ? `${text.slice(0, 79)}…` : text;
-};
 const placeOf = (step: NamedStep, path: string): string => `${step.name} ${shape(path)}`.trim();
 
 /** The first step at which two runs do different things, or the end of the shorter one. */
@@ -44,7 +40,7 @@ function forkOf(one: readonly Step[], other: readonly Step[]): number {
 
 /**
  * Where the new version parts ways with the old one.
- * `before` needs at least two runs of the old version. What differs between them is measured noise, never a guess.
+ * `before` needs at least two runs of the old version that came out alike. What differs between them is measured noise, never a guess.
  */
 export function whereTheyPart(before: readonly (readonly Step[])[], after: readonly Step[]): Comparison {
   const [baseline, ...again] = before.map(stepsOf);
@@ -56,7 +52,11 @@ export function whereTheyPart(before: readonly (readonly Step[])[], after: reado
   const endsAlike = again.every((twin) => twin.length === baseline.length);
   const fork = forkOf(baseline, now);
   const varying = new Set<string>();
-  const found = (difference: Omit<Difference, 'found' | 'of' | 'varying'>): Difference => ({ found: 'yes', of: baseline.length, ...difference, varying: [...varying] });
+  const calls = [lastCallOf(baseline), lastCallOf(now)];
+  const found = (difference: Omit<Difference, 'found' | 'of' | 'varying' | 'afterTheModel'>): Difference => ({
+    found: 'yes', of: baseline.length, ...difference, varying: [...varying],
+    afterTheModel: calls.every((at) => at !== -1 && difference.step - 1 > at),
+  });
 
   for (const [i, step] of baseline.slice(0, steady).entries()) {
     const other = now[i];

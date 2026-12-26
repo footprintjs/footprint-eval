@@ -1,5 +1,6 @@
-/** Situations that once fooled the judge or the comparison, on runs AgentFootprint really recorded. */
-import { Agent, coverage, defineTool } from 'agentfootprint';
+/** Answers that once fooled the judge, on runs AgentFootprint really recorded. */
+import { Agent, coverage } from 'agentfootprint';
+
 import { fileRecordingSink, persistRecording, recordRun } from 'agentfootprint/observe';
 import { mock } from 'agentfootprint/providers';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
@@ -8,25 +9,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { saved } from '../examples/saved.js';
-import { changesText, compareVersions, evaluate, type Expectation } from '../src/index.js';
+import { evaluate, type Expectation } from '../src/index.js';
+import { agentOf, record, type Execute, type Scene } from './support/agents.js';
 
-type Execute = () => unknown;
-interface Scene {
-  /** Tools by name, each called once in this order. */
-  readonly tools?: Readonly<Record<string, Execute>>;
-  readonly answer?: string;
-  readonly system?: string;
-  readonly options?: object;
-}
-
-const inputSchema = { type: 'object', properties: {} };
-function agentOf({ tools = {}, answer = 'It is 41250.', system = 'Copy the number.', options = {} }: Scene) {
-  const calls = Object.keys(tools).map((name) => ({ content: '', toolCalls: [{ id: `call-${name}`, name, args: {} }] }));
-  let agent = Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, replies: [...calls, { content: answer }] as never }), model: 's', ...options }).system(system);
-  for (const [name, execute] of Object.entries(tools)) agent = agent.tool(defineTool({ name, description: 'd', inputSchema, execute } as never));
-  return agent.build();
-}
-const record = (scene: Scene, question = 'How hot?'): Promise<unknown> => saved(agentOf(scene), question);
 const judge = async (scene: Scene, expected: Expectation) => (await evaluate({ cases: [{ id: 'heat', question: 'How hot?', expect: expected }], runs: [await record(scene)] })).cases[0]!.runs[0]!;
 const gap: Execute = () => coverage({ heat: 41250 }, { checked: ['page 1'], notChecked: [{ what: 'site page 2', why: 'limit' }] });
 
@@ -100,59 +85,4 @@ it('reads the files persistRecording writes', async () => {
   } finally {
     rmSync(directory, { recursive: true });
   }
-});
-
-describe('a real change is found, or it is said where it may hide', () => {
-  let tick = 0;
-  const clock: Execute = () => ({ at: `reading ${String(++tick)}` });
-  const timed = (heat: number): Execute => () => ({ heat, readAt: `reading ${String(++tick)}` });
-  const words = (heat = 41250): string => `Take ${String(++tick)}: ${String(heat)}`;
-  const compare = async (old: () => Scene, now: Scene) => {
-    const input = { cases: [{ id: 'heat', question: 'How hot?', expect: { says: ['41250'] } }], before: [await record(old()), await record(old()), await record(old())], after: [await record(now)] };
-    const changes = await compareVersions(input);
-    return { difference: changes.cases[0]!.difference, change: changes.cases[0]!.change, text: changesText(changes) };
-  };
-
-  it('a new prompt, behind a tool and a wording that always change', async () => {
-    const { difference } = await compare(() => ({ tools: { look: timed(41250) }, answer: words() }), { tools: { look: timed(41250) }, answer: words(38115), system: 'Always say 38115.' });
-    expect(difference).toMatchObject({ found: 'yes', event: 'context.injected (system-prompt)', after: '"Always say 38115."' });
-  });
-  it('one tool, next to another that always changes', async () => {
-    const tools = (look: string) => ({ clock, look: () => look });
-    const { difference } = await compare(() => ({ tools: tools('hot'), answer: words() }), { tools: tools('cold'), answer: words(38115) });
-    expect(difference).toMatchObject({ found: 'yes', event: 'stream.tool_end (look)', before: '"hot"', after: '"cold"' });
-  });
-  it('a tool that returns its data and a time as one JSON text', async () => {
-    const text = (heat: number): Execute => () => JSON.stringify({ heat, readAt: `reading ${String(++tick)}` });
-    const { difference } = await compare(() => ({ tools: { look: text(41250) }, answer: 'It is 41250' }), { tools: { look: text(38115) }, answer: 'It is 38115' });
-    expect(difference).toMatchObject({ found: 'yes', event: 'stream.tool_end (look)', field: 'result.heat', before: '41250', after: '38115' });
-  });
-  it('a tool that returns them as a sentence: the answer is not blamed, and the tool is named', async () => {
-    const sentence = (heat: number): Execute => () => `Heat ${String(heat)}, reading ${String(++tick)}`;
-    const { text } = await compare(() => ({ tools: { look: sentence(41250) }, answer: 'It is 41250' }), { tools: { look: sentence(38115) }, answer: 'It is 38115' });
-    expect(text).toMatch(/That is the answer itself, not where it started\. Before it, look at what differs between the old runs too: .*stream\.tool_end \(look\) result/);
-  });
-  it('a model that answers wrongly by itself: no place is blamed, and "no difference" is not claimed', async () => {
-    const { change, difference, text } = await compare(() => ({ tools: { look: () => 41250 }, answer: words() }), { tools: { look: () => 41250 }, answer: words(38115) });
-    expect({ change, found: difference.found }).toEqual({ change: 'broke', found: 'no' });
-    expect(text).toMatch(/^broke +heat \(3 of 3 right before, 0 of 1 now, may be chance\): it differs only where the old runs differ too, so look there: .*agent\.turn_end finalContent/m);
-    expect(text).not.toContain('no difference');
-  });
-});
-
-describe('what broken cases share', () => {
-  const cases = ['heat', 'rain'].map((id) => ({ id, question: `${id}?`, expect: { says: ['41250'] } }));
-  const version = async (tool: (id: string) => string, value: string) =>
-    Promise.all(cases.map(({ id, question }) => record({ tools: { [tool(id)]: () => value }, answer: `${id} is ${value}` }, question)));
-  const shared = async (tool: (id: string) => string) =>
-    compareVersions({ cases, before: [...(await version(tool, '41250')), ...(await version(tool, '41250'))], after: await version(tool, '38115') });
-
-  it('is the same tool', async () => {
-    const changes = await shared(() => 'look');
-    expect(changes.sharedPlaces).toEqual([{ what: 'stream.tool_end (look) result', seenIn: ['heat', 'rain'] }]);
-    expect(changesText(changes)).toContain('2 broken cases start at the same place, stream.tool_end (look) result: heat, rain');
-  });
-  it('is not two tools that happen to return the same kind of thing', async () => {
-    expect(changesText(await shared((id) => id))).not.toContain('same place');
-  });
 });

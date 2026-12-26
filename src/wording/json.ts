@@ -1,24 +1,7 @@
-/** Real data is never nested deeper. Without a limit, an answer of 50,000 brackets would keep the check busy for ten seconds. */
+/** Real data is hardly ever nested deeper. The limit keeps an absurd answer from taking forever, and what lies further in is still read. */
 const deepest = 100;
 
-/** Every stretch from an opening bracket to its own closing one, as [from, to), the outer ones first. */
-function bracketed(text: string): readonly (readonly [number, number])[] {
-  const token = /"(?:[^"\\\n]|\\.)*"|[[\]{}]/g;
-  const open: number[] = [];
-  const found: [number, number][] = [];
-  for (let hit = token.exec(text); hit; hit = token.exec(text)) {
-    const [part] = hit;
-    if (part.startsWith('"')) {
-      // Outside brackets a quotation mark is only punctuation, and must not swallow a bracket.
-      if (open.length === 0) token.lastIndex = hit.index + 1;
-    } else if (part === '[' || part === '{') open.push(hit.index);
-    else {
-      const at = open.pop();
-      if (at !== undefined && open.length < deepest) found.push([at, hit.index + 1]);
-    }
-  }
-  return found.sort(([one], [other]) => one - other);
-}
+const string = String.raw`"[^"\\\n]*(?:\\.[^"\\\n]*)*"`;
 
 function isJson(text: string): boolean {
   try {
@@ -29,20 +12,43 @@ function isJson(text: string): boolean {
   }
 }
 
-/** JSON with its texts decoded and a space after each comma, so that the comma in `[5,120]` is not read as the one in 5,120. */
-const spaced = (json: string): string => json.replace(/"(?:[^"\\]|\\.)*"|,/g, (part) => (part === ',' ? ', ' : `"${String(JSON.parse(part))}"`));
+/**
+ * Where the JSON that opens at `from` ends, if it is JSON.
+ * It looks at this piece alone, so a stray bracket or quotation mark elsewhere in the text cannot hide it.
+ */
+function endOf(text: string, from: number): number | undefined {
+  const token = new RegExp(String.raw`\s*(?:([[{])|([\]}])|[,:]|${string}|-?\d[\d.eE+\-]*|true|false|null)`, 'y');
+  token.lastIndex = from;
+  let depth = 0;
+  for (let hit = token.exec(text); hit; hit = token.exec(text)) {
+    if (hit[1]) depth++;
+    if (hit[2]) depth--;
+    if (depth > deepest) return undefined;
+    if (depth === 0) return isJson(text.slice(from, token.lastIndex)) ? token.lastIndex : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * JSON in one spelling: texts decoded, no other spaces than one after each comma, so that the comma in `[5,120]` is not
+ * read as the one in 5,120. A text in it may hold JSON again.
+ */
+const spaced = (json: string): string =>
+  json.replace(new RegExp(String.raw`${string}|,|\s+`, 'g'), (part) => (part === ',' ? ', ' : part.startsWith('"') ? `"${laidOut(String(JSON.parse(part)))}"` : ''));
 
 /**
  * Lays out every piece of JSON in a text: the whole answer, a code fence, or a list inside a sentence.
  * Every value stays, even under a name used twice: nothing a person could read may escape a check.
  */
 export function laidOut(text: string): string {
+  const opening = /[[{]/g;
   let out = '';
   let done = 0;
-  for (const [from, to] of bracketed(text)) {
-    if (from < done || !isJson(text.slice(from, to))) continue;
-    out += text.slice(done, from) + spaced(text.slice(from, to));
-    done = to;
+  for (let hit = opening.exec(text); hit; hit = opening.exec(text)) {
+    const to = endOf(text, hit.index);
+    if (to === undefined) continue;
+    out += text.slice(done, hit.index) + spaced(text.slice(hit.index, to));
+    done = opening.lastIndex = to;
   }
   return out + text.slice(done);
 }

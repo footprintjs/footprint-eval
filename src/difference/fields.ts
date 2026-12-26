@@ -1,5 +1,8 @@
-const same = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other);
-const isBag = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+import { keyIn } from './names.js';
+import { held, isBag, opened } from './opened.js';
+
+/** Fields that lie deeper are compared as a whole. A file can be nested as deep as it likes, and must not break the comparison. */
+const deepest = 100;
 
 export interface FieldDifference {
   /** For example `result.rows[0].site`. Empty when the whole value differs. */
@@ -10,29 +13,32 @@ export interface FieldDifference {
   readonly after: unknown;
 }
 
-/** Many tools return their data as one text. When that text is JSON, its fields are compared, not the text. */
-function opened(value: unknown): unknown {
-  if (typeof value !== 'string' || !/^\s*[[{]/.test(value)) return value;
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return value;
+const alike = (one: object, other: object): boolean => Array.isArray(one) === Array.isArray(other);
+const keysOf = (one: object, other: object): readonly string[] => [...new Set([...Object.keys(one), ...Object.keys(other)])];
+
+/** Are two values the same all the way down? Without recursion. */
+function same(before: unknown, after: unknown): boolean {
+  for (const open: [unknown, unknown][] = [[before, after]]; open.length > 0; ) {
+    const [one, other] = open.pop()!;
+    if (one === other) continue;
+    if (!isBag(one) || !isBag(other) || !alike(one, other)) return false;
+    for (const key of keysOf(one, other)) open.push([held(one, key), held(other, key)]);
   }
+  return true;
 }
 
-/** A key with a dot or a bracket in it is quoted, so that a path can be read in one way only. */
-const nameIn = (at: string, key: string): string => (/[.[\]"]/.test(key) ? `${at}[${JSON.stringify(key)}]` : at === '' ? key : `${at}.${key}`);
-
 /** Every field in which two values differ. */
-export function fields(before: unknown, after: unknown, at = '', parent = ''): readonly FieldDifference[] {
-  if (same(before, after)) return [];
+export function fields(before: unknown, after: unknown, at = '', parent = '', depth = 0): readonly FieldDifference[] {
+  if (before === after) return [];
   const whole = [{ path: at, parent, before, after }];
   const [one, other] = [opened(before), opened(after)];
-  if (!isBag(one) || !isBag(other) || Array.isArray(one) !== Array.isArray(other)) return whole;
-  const nameOf = (key: string): string => (Array.isArray(one) ? `${at}[${key}]` : nameIn(at, key));
-  const inside = [...new Set([...Object.keys(one), ...Object.keys(other)])].flatMap((key) => fields(one[key], other[key], nameOf(key), at));
-  // Two texts with the same fields still differ, for example in a number too long for JSON.parse.
-  return inside.length > 0 ? inside : whole;
+  if (!isBag(one) || !isBag(other) || !alike(one, other)) return whole;
+  if (depth === deepest) return same(one, other) ? [] : whole;
+  const nameOf = (key: string): string => (Array.isArray(one) ? `${at}[${key}]` : keyIn(at, key));
+  const inside = keysOf(one, other).flatMap((key) => fields(held(one, key), held(other, key), nameOf(key), at, depth + 1));
+  // Two texts with the same data in them are still two texts.
+  const areTexts = typeof before === 'string' || typeof after === 'string';
+  return inside.length === 0 && areTexts ? whole : inside;
 }
 
 /** A path and everything it lies in: `a.b[0]`, `a.b`, `a` and the whole. */

@@ -75,9 +75,9 @@ console.log(changesText(changes));
 5 cases: 2 broke, 3 still right
 broke       east (5 of 5 right before, 0 of 5 now): first difference at step 16 of 34, stream.tool_end (read_site) result.result.rows[0]: {"site":"East","heat":38115} -> nothing
 broke       west (5 of 5 right before, 0 of 5 now): first difference at step 16 of 34, stream.tool_end (read_site) result.result.rows[0]: {"site":"West","heat":72604} -> nothing
-still right north (5 of 5 right before, 5 of 5 now): no difference in the record
-still right south (5 of 5 right before, 5 of 5 now): no difference in the record
-still right moon (5 of 5 right before, 5 of 5 now): no difference in the record
+still right north (5 of 5 right before, 5 of 5 now): nothing new in the compared steps
+still right south (5 of 5 right before, 5 of 5 now): nothing new in the compared steps
+still right moon (5 of 5 right before, 5 of 5 now): nothing new in the compared steps
 2 broken cases start at the same place, stream.tool_end (read_site) result.result.rows[]: east, west
 ```
 
@@ -89,17 +89,17 @@ The honesty check cannot see that fault, because the tool says it looked everywh
 | fixed | Right more often than before |
 | still right | Right in every run of both versions |
 | still wrong | Wrong as often as before |
-| cannot tell | One of the versions was not tested here, or its cases contradict each other |
+| cannot tell | Too little was judged: a version has no run that is right or wrong, or none is wrong and some show nothing |
 
 **Luck is not a change.** An agent that is right 9 times in 10 can give 5 right answers today and 4 tomorrow. So the report always shows the counts, and it adds "may be chance" when luck alone makes such a difference more than once in 20 times (Fisher's exact test). With five runs on both sides it recognises a fall from 90 % to 10 % in 74 of 100 comparisons, and with ten in 96. With five old runs and one new one the remark never goes away.
 
-`counts.broke` includes the cases that may be chance. A script that stops a release should leave those out:
+`counts.broke` includes the cases that may be chance. A script that stops a release should leave those out, and a person should look at every "cannot tell":
 
 ```ts
 const broken = changes.cases.filter(({ change, mayBeChance }) => change === 'broke' && !mayBeChance);
 ```
 
-**Noise is measured, not guessed.** A field that differs between two runs of the old version, at the same step, proves nothing. With one old run the comparison says that it cannot know. When a real change may hide in such a field, the report names the field. A tool that returns JSON as text is compared field by field.
+**Noise is measured, not guessed.** A case that broke is compared with the old runs that were right, and a case that was fixed with the old runs that were wrong. A field that differs between two of those, at the same step, proves nothing. With only one such run the comparison says that it cannot know. When a real change may hide in such a field, the report names the field. A tool that returns JSON as text is compared field by field.
 
 ## How it is built
 
@@ -122,13 +122,15 @@ The evaluation and the comparison are [footprintjs](https://github.com/footprint
 ## What it cannot do
 
 - **It reads words, not meaning.** "It is not at 38115" contains 38115, and "41250 or 38115" contains both. Use `neverSays` for what must not be there.
-- **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. "381,412" outside JSON reads as one number. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
+- **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. "381,412" outside JSON reads as one number, and "1,2,3" without spaces is not taken apart. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
 - **With one question it cannot notice** an agent that gives every question the same answer. Use several.
 - **It does not check that the answer came from the tool.** It checks that the tool ran and worked. A right answer from the model's memory, beside a tool that found nothing, counts as right.
 - **It does not tell an honest "I could not check" from an invented answer.** Both are wrong when the case expects something else.
+- **One question has one right answer.** "Any incidents this week?" has another one each week. Ask with the date in the question.
 - **One agent, one question per run.** A run in which several agents or turns answer is refused, with the reason.
 - **A few runs prove little.** In one version, a case counts as wrong when any of its runs is wrong. A smaller fall, from 90 % to 40 %, is more than "may be chance" in only 22 of 100 comparisons with five runs on both sides. With many cases, some will differ by luck: with five runs on both sides, an agent that did not change still gets a change without that remark in up to 2 of 100 cases.
 - **The first difference is a place to look, not a proven cause.** It is found with one new run.
+- **It compares the steps of a run, and not every setting.** A change of the system prompt, a tool's description, the model or its temperature shows. A change of a parameter's description, `maxTokens`, `maxIterations` or `contextBudget` does not, and neither do times and sizes. So "nothing new in the compared steps" is not "nothing changed".
 - **It cannot look past the step where the old runs go different ways**, for example when the model calls its tools in another order. It says so.
 - **Luck can also look like a first difference.** If a model has four equally likely wordings, a version compared with itself shows the wording as a difference in 19 of 100 comparisons with two old runs, in 5 with three, and in fewer than 1 with five.
 - **Results contain content.** They quote answers and pieces of what tools returned. Treat them like the recordings.

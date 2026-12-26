@@ -2,7 +2,7 @@
 import { changesText, compareVersions, evaluate, evaluationText } from '../src/index.js';
 import { cases, runsOf, type Version } from './siteAgent.js';
 
-/** Five runs of every question. With fewer, a difference may always be chance. */
+/** Five runs of every question. With three or fewer in both versions, every difference may be chance. */
 const five = async (version: Version) => (await Promise.all(Array.from({ length: 5 }, () => runsOf(version)))).flat();
 const before = await five('good');
 

@@ -1,3 +1,5 @@
+import { named } from './names.js';
+
 /** One recorded step. Only the kind and what it carried are compared, never when it happened. */
 export interface Step {
   readonly type: string;
@@ -18,7 +20,10 @@ interface Known {
 /** A model streams the same text in different pieces each time. The whole text is in the step that ends the call. */
 const pieces = new Set(['agentfootprint.stream.token', 'agentfootprint.stream.thinking_delta']);
 
-export const kind = ({ type }: Step): string => type.replace(/^agentfootprint\./, '');
+export const kind = ({ type }: Step): string => named(type.replace(/^agentfootprint\./, ''));
+
+/** The place of the model's last call. What comes after it is the answer, or follows from the answer. */
+export const lastCallOf = (steps: readonly Step[]): number => steps.map(({ type }) => type).lastIndexOf('agentfootprint.stream.llm_end');
 
 /** The steps worth comparing, each named after its tool or its part of the prompt. A tool's end gives only an id, so its start is asked. */
 export function stepsOf(events: readonly Step[]): readonly NamedStep[] {
@@ -29,7 +34,7 @@ export function stepsOf(events: readonly Step[]): readonly NamedStep[] {
       const { toolCallId, toolName, slot } = (step.payload ?? {}) as Known;
       if (toolName !== undefined) tools.set(toolCallId, toolName);
       const about = toolName ?? (toolCallId === undefined ? undefined : tools.get(toolCallId)) ?? slot;
-      return { ...step, name: typeof about === 'string' ? `${kind(step)} (${about})` : kind(step) };
+      return { ...step, name: typeof about === 'string' ? `${kind(step)} (${named(about)})` : kind(step) };
     });
 }
 

@@ -1,25 +1,8 @@
-import { FlowChartExecutor } from 'footprintjs';
 import { describe, expect, it } from 'vitest';
 
+import { ask, compare, other, run, twice } from '../../test/support/versions.js';
 import type { Case } from '../expectation/index.js';
-import type { RecordedEvent, SavedRun } from '../recording/index.js';
-import { compareChart, type Changes } from './index.js';
-
-const ask = (id: string, question = id): Case => ({ id, question, expect: { says: ['yes'] } });
-const cases = [ask('a'), ask('b')];
-const event = (value: unknown): RecordedEvent => ({ type: 'agentfootprint.x', payload: { value } });
-/** A saved run whose record holds one value. The value differs from the answer, so a test can tell them apart. */
-const run = (id: string, question: string, answer: string, value: unknown = 1, more: Partial<SavedRun> = {}): SavedRun => ({
-  id, question, answer, ownWords: true, whole: true, failed: false, stoppedEarly: false, toolsUsed: [], recording: { events: [event(value)] }, ...more,
-});
-const other = [run('b1', 'b', 'yes, b'), run('b2', 'b', 'yes, b')];
-
-async function compare(before: readonly SavedRun[], after: readonly SavedRun[], all = cases): Promise<Changes> {
-  const executor = new FlowChartExecutor(compareChart(all, { runs: before, refused: [] }, { runs: after, refused: [] }));
-  await executor.run();
-  return (executor.getSnapshot().sharedState as { changes: Changes }).changes;
-}
-const twice = (question: string, answer: string, value?: unknown): SavedRun[] => [run(`${question}1`, question, answer, value), run(`${question}2`, question, answer, value)];
+import type { SavedRun } from '../recording/index.js';
 
 describe('what happened to a case', () => {
   it.each([
@@ -38,45 +21,6 @@ describe('what happened to a case', () => {
     expect((await compare([...twice('a', 'yes').map((one) => ({ ...one, stoppedEarly: true })), ...other], [run('a3', 'a', 'no'), other[0]!])).cases[0]).toMatchObject({ change: 'cannot tell', before: 'not tested', after: 'wrong' });
     const opposite: Case = { id: 'c', question: 'a', expect: { neverSays: ['yes'] } };
     expect((await compare(twice('a', 'no'), [run('a3', 'a', 'no')], [ask('a'), opposite])).cases[0]).toMatchObject({ change: 'cannot tell', before: 'contradiction' });
-  });
-});
-
-/** `right` good runs of question a, then `wrong` bad ones. The record says which kind it is. */
-const mixed = (side: string, right: number, wrong: number): SavedRun[] =>
-  Array.from({ length: right + wrong }, (_, i) => run(`${side}${String(i)}`, 'a', i < right ? 'yes' : 'no', i < right ? 'good' : 'bad'));
-
-describe('a version that is not always right', () => {
-  it.each([
-    [[5, 0], [0, 5], 'broke', false],
-    [[5, 0], [4, 1], 'broke', true],
-    [[5, 0], [0, 1], 'broke', true],
-    [[4, 1], [1, 4], 'broke', true],
-    [[10, 0], [4, 6], 'broke', false],
-    [[4, 1], [1, 0], 'fixed', true],
-    [[0, 5], [5, 0], 'fixed', false],
-    [[4, 1], [5, 0], 'fixed', true],
-    [[2, 0], [5, 0], 'still right', undefined],
-    [[4, 1], [4, 1], 'still wrong', undefined],
-    [[2, 2], [1, 1], 'still wrong', undefined],
-    [[0, 3], [0, 1], 'still wrong', undefined],
-  ] as const)('%j (right, wrong) and then %j: %s, may be chance: %s', async (old, now, change, chance) => {
-    const { cases: [a] } = await compare([...mixed('old', old[0], old[1]), ...other], [...mixed('new', now[0], now[1]), other[0]!]);
-    expect(a).toMatchObject({ change, runs: { before: { right: old[0], wrong: old[1], notTested: 0 }, after: { right: now[0], wrong: now[1], notTested: 0 } } });
-    expect(a?.mayBeChance).toBe(chance);
-  });
-
-  it('counts a run that shows nothing as neither right nor wrong', async () => {
-    const now = [...mixed('new', 0, 5), run('new9', 'a', 'yes', 1, { stoppedEarly: true })];
-    expect((await compare([...mixed('old', 5, 0), ...other], [...now, other[0]!])).cases[0]).toMatchObject({ change: 'broke', mayBeChance: false, runs: { after: { right: 0, wrong: 5, notTested: 1 } } });
-    const nothing = (id: string) => run(id, 'a', 'yes', 1, { stoppedEarly: true });
-    expect((await compare([...mixed('old', 4, 1), ...other], [...mixed('new', 4, 1), nothing('new9'), other[0]!])).cases[0]).toMatchObject({ change: 'still wrong' });
-    expect((await compare([...mixed('old', 4, 1), nothing('old9'), ...other], [...mixed('new', 4, 1), other[0]!])).cases[0]).toMatchObject({ change: 'still wrong' });
-  });
-
-  it('is compared with a wrong new run when it broke, and with a right one when it was fixed', async () => {
-    const difference = async (old: SavedRun[], now: SavedRun[]) => (await compare([...old, ...other], [...now, other[0]!])).cases[0]?.difference;
-    expect(await difference(mixed('old', 5, 0), mixed('new', 4, 1))).toMatchObject({ found: 'yes', before: '"good"', after: '"bad"' });
-    expect(await difference(mixed('old', 0, 5), mixed('new', 1, 4))).toMatchObject({ found: 'yes', before: '"bad"', after: '"good"' });
   });
 });
 
@@ -107,9 +51,9 @@ it('looks for a shared cause among the broken cases only', async () => {
   expect(sharedPlaces).toEqual([{ what: 'x value', seenIn: ['a'] }]);
 });
 
-it('never calls the answer itself a shared cause: every broken case has another answer', async () => {
-  const says = (one: SavedRun): SavedRun => ({ ...one, recording: { events: [{ type: 'agentfootprint.agent.turn_end', payload: { finalContent: one.answer } }] } });
+it.each(['agent.turn_end', 'agent.evidence_checked'])('never calls what follows the answer a shared cause: %s', async (type) => {
+  const says = (one: SavedRun): SavedRun => ({ ...one, recording: { events: [{ type: 'agentfootprint.stream.llm_end' }, { type: `agentfootprint.${type}`, payload: { value: one.answer } }] } });
   const { cases: all, sharedPlaces } = await compare([...twice('a', 'yes, a'), ...twice('b', 'yes, b')].map(says), [run('a3', 'a', 'no, a'), run('b3', 'b', 'no, b')].map(says));
-  expect(all).toMatchObject([{ change: 'broke', difference: { found: 'yes', event: 'agent.turn_end' } }, { change: 'broke', difference: { found: 'yes', event: 'agent.turn_end' } }]);
+  expect(all).toMatchObject([{ change: 'broke', difference: { found: 'yes', event: type } }, { change: 'broke', difference: { found: 'yes', event: type } }]);
   expect(sharedPlaces).toEqual([]);
 });

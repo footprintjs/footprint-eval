@@ -1,6 +1,7 @@
 import type { CaseChange, Changes, Tally } from '../compare/index.js';
-import { isTheAnswer, type Difference } from '../difference/index.js';
+import type { Difference } from '../difference/index.js';
 import { leftOut } from './leftOut.js';
+import { countOf, linesOf } from './lines.js';
 
 const some = (places: readonly string[]): string => [...places.slice(0, 5), ...(places.length > 5 ? [`and ${String(places.length - 5)} more`] : [])].join(', ');
 
@@ -15,20 +16,20 @@ function results({ before, after, runs, mayBeChance }: CaseChange): string {
 }
 
 function firstDifference(difference: Difference): string {
-  const { step, of, event, field, before, after, varying } = difference;
-  const [isAnswer, hides] = [isTheAnswer(difference), varying.length > 0];
+  const { step, of, event, field, before, after, varying, afterTheModel } = difference;
+  const hides = varying.length > 0;
   return [
     `first difference at step ${String(step)} of ${String(of)}, ${event}${field === undefined ? '' : ` ${field}`}: ${before} -> ${after}`,
-    ...(isAnswer ? [`That is the answer itself${hides ? ', not where it started' : ''}`] : []),
-    ...(hides ? [`Before it, look at what differs between the old runs too: ${some(varying)}`] : isAnswer ? ['Nothing before it differs'] : []),
+    ...(afterTheModel ? [`That is the answer or follows from it${hides ? ', not where the change started' : ''}`] : []),
+    ...(hides ? [`Before it, look at what differs between the old runs too: ${some(varying)}`] : afterTheModel ? ['Nothing before it differs in the compared steps'] : []),
   ].join('. ');
 }
 
 function place({ change, difference }: CaseChange): string {
   if (difference.found === 'unknown') return `where it started is unknown: ${difference.why}`;
   if (difference.found === 'yes') return firstDifference(difference);
-  if (difference.varying.length === 0) return 'no difference in the record';
-  // Never "no difference" here: the real change can hide in a place that varies anyway.
+  if (difference.varying.length === 0) return 'nothing new in the compared steps';
+  // Never "nothing new" here: the real change can hide in a place that varies anyway.
   return change === 'still right' ? 'it differs only where the old runs differ too' : `it differs only where the old runs differ too, so look there: ${some(difference.varying)}`;
 }
 
@@ -47,11 +48,11 @@ export function changesText({ before: old, after: now, cases, counts, sharedPlac
     return count > 0 ? ` (${String(count)} may be chance)` : '';
   };
   const summary = Object.entries(counts).filter(([, count]) => count > 0).map(([change, count]) => `${String(count)} ${change}${lucky(change)}`);
-  return [
-    `${String(cases.length)} ${cases.length === 1 ? 'case' : 'cases'}: ${summary.join(', ')}`,
+  return linesOf([
+    `${countOf(cases.length, 'case')}: ${summary.join(', ')}`,
     ...lines,
     ...sharedPlaces.filter(({ seenIn }) => seenIn.length > 1).map(({ what, seenIn }) => `${String(seenIn.length)} broken cases start at the same place, ${what}: ${seenIn.join(', ')}`),
     ...leftOut(old, 'old'),
     ...leftOut(now, 'new'),
-  ].join('\n');
+  ]);
 }

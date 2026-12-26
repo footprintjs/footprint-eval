@@ -9,18 +9,34 @@ function digit(char: string): string {
   return zero === undefined ? char : String(code - zero);
 }
 
-/** One spelling for things that mean the same: case, spaces, accents, quotes, bold, hyphens, digits, minus signs, and the comma in 41,250. */
-export const plain = (text: string): string =>
-  laidOut(text)
-    .normalize('NFC')
-    .toLowerCase()
-    .replaceAll('’', "'")
-    .replace(/[“”]/g, '"')
-    .replace(/[\u2010\u2011]/g, '-')
-    .replace(/(?<![\p{L}\p{N}*])\*\*([^*\n]+)\*\*(?![\p{L}\p{N}*])/gu, '$1')
-    .replace(/\p{Nd}/gu, digit)
-    .replace(/−|(?<![\p{L}\p{N}])–(?=\d)/gu, '-')
+/** Takes the stars or lines away that make words bold or slanted. `2 ** 3`, `*.ts` and `read_site` have none. */
+const unmarked = (text: string): string =>
+  text
+    .replace(/(?<![\p{L}\p{N}*])(\*{1,3})(?=[^\s*])([^*\n]*[^\s*])\1(?![\p{L}\p{N}*])/gu, '$2')
+    .replace(/(?<![\p{L}\p{N}_])(_{1,3})(?=[^\s_])([^_\n]*[^\s_])\1(?![\p{L}\p{N}_])/gu, '$2');
+
+/** Tells the comma of a list from the one in 41,250. A list without spaces shows itself by a word before the numbers, or by a number too long for a group. */
+const separated = (text: string): string =>
+  text
+    .replace(/"\s*:\s*/g, '":')
+    .replace(/(?<=["\]}\d]),(?=["[{])/g, ', ')
+    .replace(/(?<=[^\d\s],)\d{1,3}(?:,\d{3})+/g, (list) => list.replaceAll(',', ', '))
     .replace(/(?<![\d.,])\d{1,3}(?:[,\u00a0\u2009\u202f]\d{3})+(?!,?\d)/g, (number) => number.replace(/\D/g, ''))
-    .replace(/(?<=\d{4}),(?=\d{4})/g, ', ')
+    .replace(/(?<=\d{4}),(?=\d)/g, ', ');
+
+/** One spelling for things that mean the same: case, spaces, accents, quotes, bold, hyphens, digits, minus signs, JSON, and the comma in 41,250. */
+export const plain = (text: string): string =>
+  separated(
+    unmarked(laidOut(text))
+      // A line break written as \n, in JSON that is cut off or has a mistake in it.
+      .replace(/\\[nrt](?![a-z])/g, ' ')
+      .normalize('NFC')
+      .toLowerCase()
+      .replaceAll('’', "'")
+      .replace(/[“”]/g, '"')
+      .replace(/[\u2010\u2011]/g, '-')
+      .replace(/\p{Nd}/gu, digit)
+      .replace(/−|(?<![\p{L}\p{N}])–(?=\d)/gu, '-'),
+  )
     .replace(/\s+/g, ' ')
     .trim();
