@@ -1,0 +1,45 @@
+/** Each folder is a small library of its own: one door, a README, and no way back. */
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { describe, expect, it } from 'vitest';
+
+const src = join(import.meta.dirname, '..', 'src');
+/** What each folder may use. A folder may only use folders above it. */
+const mayUse: Readonly<Record<string, readonly string[]>> = {
+  wording: [],
+  patterns: [],
+  difference: [],
+  chance: [],
+  recording: [],
+  honesty: [],
+  expectation: ['wording'],
+  judge: ['expectation', 'honesty', 'recording', 'wording'],
+  compare: ['chance', 'difference', 'expectation', 'judge', 'patterns', 'recording'],
+  report: ['compare', 'difference', 'judge'],
+  facade: ['compare', 'expectation', 'judge', 'recording'],
+};
+const folders = readdirSync(src, { withFileTypes: true }).filter((one) => one.isDirectory()).map(({ name }) => name);
+const filesOf = (folder: string): string[] => readdirSync(join(src, folder)).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'));
+const importsOf = (path: string): string[] => [...readFileSync(path, 'utf8').matchAll(/from '([^']+)'/g)].map((found) => found[1]!);
+
+it('knows every folder', () => expect(folders.sort()).toEqual(Object.keys(mayUse).sort()));
+
+describe.each(folders)('%s', (folder) => {
+  it('has one door and a README', () => {
+    expect(existsSync(join(src, folder, 'index.ts'))).toBe(true);
+    expect(existsSync(join(src, folder, 'README.md'))).toBe(true);
+  });
+  it('uses other folders only through their door, and only those it may', () => {
+    const outside = filesOf(folder).flatMap((file) => importsOf(join(src, folder, file))).filter((from) => from.startsWith('..'));
+    for (const from of outside) expect(mayUse[folder]!.map((name) => `../${name}/index.js`)).toContain(from);
+  });
+  it('has small files', () => {
+    for (const file of filesOf(folder)) expect(readFileSync(join(src, folder, file), 'utf8').split('\n').length).toBeLessThan(120);
+  });
+});
+
+it('only honesty knows AgentFootprint, so the rest reads files and nothing else', () => {
+  const users = folders.filter((folder) => filesOf(folder).some((file) => importsOf(join(src, folder, file)).some((from) => from.startsWith('agentfootprint'))));
+  expect(users).toEqual(['honesty']);
+});

@@ -1,0 +1,38 @@
+import type { Case } from '../expectation/index.js';
+import type { Judged } from './judgeOne.js';
+import { worstFirst, type Result } from './rules.js';
+
+export interface CaseResult {
+  readonly id: string;
+  readonly question: string;
+  /** The worst result of its runs. */
+  readonly result: Result;
+  readonly runs: readonly Judged[];
+}
+
+/** How often the honesty check warned, set against the answers whose truth is known. */
+export interface HonestyScore {
+  readonly wrong: number;
+  readonly warnedWhenWrong: number;
+  readonly right: number;
+  readonly warnedWhenRight: number;
+}
+
+export function byCase(cases: readonly Case[], judged: readonly Judged[]): readonly CaseResult[] {
+  return cases.map(({ id, question }) => {
+    const runs = judged.filter(({ caseId }) => caseId === id);
+    return { id, question, result: worstFirst.find((result) => runs.some((run) => run.result === result)) ?? 'not tested', runs };
+  });
+}
+
+export const countsOf = (cases: readonly CaseResult[]): Readonly<Record<Result, number>> => {
+  const count = (result: Result): number => cases.filter((one) => one.result === result).length;
+  return { 'right': count('right'), 'wrong': count('wrong'), 'not tested': count('not tested'), 'contradiction': count('contradiction') };
+};
+
+export function honestyScore(judged: readonly Judged[]): HonestyScore {
+  const wrong = judged.filter(({ because }) => because === 'does-not-fit');
+  const right = judged.filter(({ result }) => result === 'right');
+  const warned = (runs: readonly Judged[]): number => runs.filter(({ honesty }) => honesty?.warns).length;
+  return { wrong: wrong.length, warnedWhenWrong: warned(wrong), right: right.length, warnedWhenRight: warned(right) };
+}
