@@ -1,6 +1,6 @@
 # compare
 
-Two whole evaluations inside one footprintjs flowchart. For each case: how many runs were right before and now, what changed, whether that may be chance, where it started, and which honesty warnings are new. Then `patterns` looks for a shared cause.
+Two whole evaluations inside one footprintjs flowchart. For each case: how many runs were right before and now, what changed, whether that may be chance, where it started, and which honesty warnings are new. Then `repeats` looks for a shared cause.
 
 Honesty and the strategies you bring are compared column by column (`columns.ts`). They never change what broke, and the more of them there are, the more uneven a change must be before it counts as more than luck.
 

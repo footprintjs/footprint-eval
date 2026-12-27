@@ -9,7 +9,7 @@ const src = join(import.meta.dirname, '..', 'src');
 /** What each folder may use. A folder may only use folders above it. */
 const mayUse: Readonly<Record<string, readonly string[]>> = {
   wording: [],
-  patterns: [],
+  repeats: [],
   difference: [],
   chance: [],
   recording: [],
@@ -18,8 +18,9 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   expectation: ['wording'],
   strategy: ['expectation', 'recording'],
   judge: ['expectation', 'honesty', 'recording', 'strategy', 'wording'],
-  compare: ['chance', 'difference', 'expectation', 'judge', 'patterns', 'recording', 'strategy'],
+  compare: ['chance', 'difference', 'expectation', 'judge', 'recording', 'repeats', 'strategy'],
   report: ['compare', 'difference', 'judge', 'strategy'],
+  patterns: ['difference', 'recording', 'repeats', 'report', 'running'],
   dashboard: ['judge', 'report', 'strategy'],
   aiJudge: ['judge', 'running', 'strategy'],
   facade: ['compare', 'expectation', 'judge', 'recording', 'report', 'running', 'strategy'],
@@ -101,6 +102,7 @@ it('only a few folders use another library, and each only its own', () => {
     ['dashboard', 'react', 'react-dom', 'vizfootprint'],
     ['honesty', 'agentfootprint'],
     ['judge', 'footprintjs'],
+    ['patterns', 'footprintjs'],
     ['running', 'footprintjs'],
   ]);
 });
@@ -121,7 +123,7 @@ describe('opening a door loads nothing big', () => {
     }
     return new Set([...seen].filter((name) => !name.startsWith(src) && !name.startsWith('node:')));
   }
-  it.each(['index.ts', 'dashboard/index.ts', 'aiJudge/index.ts'])('%s', (door) => expect([...loadedWith(join(src, door))]).toEqual([]));
+  it.each(['index.ts', 'dashboard/index.ts', 'aiJudge/index.ts', 'patterns/index.ts'])('%s', (door) => expect([...loadedWith(join(src, door))]).toEqual([]));
   it('and what is needed comes with the first run', () => {
     expect([...loadedWith(join(src, 'judge/index.ts'))]).toEqual(['footprintjs']);
     expect([...loadedWith(join(src, 'honesty/index.ts'))]).toEqual(['agentfootprint/observe']);

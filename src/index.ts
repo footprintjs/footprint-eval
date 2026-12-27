@@ -6,6 +6,6 @@ export type { Change, CaseChange, Changes, ColumnChange, ColumnTally, Tally } fr
 export type { Comparison, Difference } from './difference/index.js';
 export type { Honesty } from './honesty/index.js';
 export type { CaseResult, Column, HonestyScore, Judged, Result, RuleName, Verdicts } from './judge/index.js';
-export type { Pattern } from './patterns/index.js';
+export type { Pattern } from './repeats/index.js';
 export type { RecordedEvent, Recording, Refused, RefusedWhy } from './recording/index.js';
 export { InvalidStrategyError, type Cell, type Look, type Opinion, type Strategy, type Verdict } from './strategy/index.js';

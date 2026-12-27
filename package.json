@@ -19,6 +19,10 @@
       "types": "./dist/dashboard/index.d.ts",
       "default": "./dist/dashboard/index.js"
     },
+    "./patterns": {
+      "types": "./dist/patterns/index.d.ts",
+      "default": "./dist/patterns/index.js"
+    },
     "./ai-judge": {
       "types": "./dist/aiJudge/index.d.ts",
       "default": "./dist/aiJudge/index.js"
