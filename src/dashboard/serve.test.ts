@@ -1,4 +1,5 @@
 import { request } from 'node:http';
+import { connect } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { serveDashboard, type Board, type Version } from './index.js';
@@ -59,6 +60,14 @@ describe('the dashboard on this computer', () => {
     await expect(serve('y', port)).rejects.toThrow(`port ${String(port)} is taken`);
     await open.pop()!.close();
     expect((await ask((await serve('z', port)).url)).text).toContain('<title>z</title>');
+  });
+  it('closes although a browser holds a connection on which it has asked for half a page', async () => {
+    const board = await serve('x');
+    const socket = connect(Number(new URL(board.url).port), '127.0.0.1');
+    await new Promise<void>((ready) => socket.write('GET / HTTP/1.1\r\n', () => ready()));
+    const ended = new Promise((end) => socket.on('error', end).on('close', end));
+    await open.pop()!.close();
+    await ended;
   });
   it('refuses a page that would mislead before it opens a port', async () => expect(serveDashboard({ versions: [] })).rejects.toThrow('at least one version'));
 });

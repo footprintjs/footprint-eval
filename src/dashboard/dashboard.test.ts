@@ -33,6 +33,11 @@ describe('what the page gets', () => {
     expect(first!.remarks).toEqual(['tone: 0 runs good, 0 bad, 1 cannot tell. It broke down in 1 run, first: \\u{202e}no key', 'File 1 was not read: not a saved recording.']);
   });
 
+  it('says which verdicts may differ next time', () => {
+    const { versions: [first] } = dataOf({ versions: [version('A', { columns: [column('correctness', 1, 1, 0), column('tone', 1, 1, 0, { sameEveryTime: false })] })] });
+    expect(first!.remarks).toEqual([expect.stringContaining('Asked again, it may say something else')]);
+  });
+
   it.each<[string, unknown, string]>([
     ['no versions', [], 'at least one version'],
     ['something else than a list', { name: 'A' }, 'must be a list'],

@@ -74,6 +74,11 @@ describe('the page that is drawn', () => {
     expect(html).toContain('aria-label="Good, loud: bad. How hot is Moon?" aria-pressed="true"');
     expect(html).toContain('Good, loud: 100 % bad, 0 % cannot tell');
   });
+  it('writes no 0 above runs that cannot be told, because it would read as praise', () => {
+    const [version] = one.versions;
+    const above = (bad: number, open: number) => mapped({ ...one, versions: [{ ...version!, runs: 5, counts: version!.counts.map(() => ({ 'good': 5 - bad - open, 'bad': bad, 'cannot tell': open })) }] }).match(/class="percent"[^>]*>[^<]*/g)!.map((text) => text.split('>')[1]);
+    expect([above(0, 0)[0], above(0, 5)[0], above(1, 4)[0]]).toEqual(['0', '?', '20']);
+  });
   it('names the columns instead of the versions when there is only one', () => {
     const html = mapped(one);
     expect(html.match(/role="button"/g)).toHaveLength(5 * 4);
