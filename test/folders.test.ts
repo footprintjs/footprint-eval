@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const src = join(import.meta.dirname, '..', 'src');
@@ -29,21 +30,42 @@ const filesOf = (folder: string): string[] =>
   readdirSync(join(src, folder), { recursive: true, encoding: 'utf8' }).filter((name) => /\.(tsx?|css)$/.test(name) && !/\.(test\.tsx?|d\.ts)$/.test(name)).map((name) => join(src, folder, name));
 
 interface Import { readonly from: string; /** Only types, which are gone when the program runs. */ readonly typesOnly: boolean; /** Loaded when a step gets there, not together with the file. */ readonly later: boolean }
+/** Read with TypeScript's own reader, so no way of writing an import gets past it. */
 function importsIn(code: string): readonly Import[] {
-  const atOnce = [...code.matchAll(/^(?:import|export)\s+(type\s)?(?:[^'";]*?\sfrom\s+)?['"]([^'"]+)['"]/gm)].map(([, type, from]) => ({ from: from!, typesOnly: type !== undefined, later: false }));
-  const later = [...code.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)].map(([, from]) => ({ from: from!, typesOnly: false, later: true }));
-  return [...atOnce, ...later];
+  const found: Import[] = [];
+  const add = (from: ts.Node | undefined, typesOnly: boolean, later: boolean): void => void found.push({ from: from !== undefined && ts.isStringLiteralLike(from) ? from.text : 'a name that is worked out', typesOnly, later });
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node)) add(node.moduleSpecifier, node.importClause?.isTypeOnly ?? false, false);
+    else if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined) add(node.moduleSpecifier, node.isTypeOnly, false);
+    else if (ts.isImportTypeNode(node)) add(ts.isLiteralTypeNode(node.argument) ? node.argument.literal : undefined, true, false);
+    else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) add(node.arguments[0], false, true);
+    ts.forEachChild(node, visit);
+  };
+  visit(ts.createSourceFile('file.tsx', code, ts.ScriptTarget.Latest));
+  return found;
 }
 const importsOf = (path: string): readonly Import[] => (path.endsWith('.css') ? [] : importsIn(readFileSync(path, 'utf8')));
 const isOwn = ({ from }: Import): boolean => from.startsWith('.');
 const target = (path: string, { from }: Import): string => join(dirname(path), from);
 const folderOf = (path: string): string => relative(src, path).split(sep)[0]!;
 
-it('reads every way to import something', () => {
-  const code = `import { a } from './a.js';\nimport type { B } from './b.js';\nimport './c.css';\nexport { d } from './d.js';\nimport {\n  e,\n} from './e.js';\nconst f = async () => import('./f.js');\nimport { type G } from './g.js';`;
-  expect(importsIn(code).map(({ from, typesOnly, later }) => [from.slice(2, 3), typesOnly, later])).toEqual([
-    ['a', false, false], ['b', true, false], ['c', false, false], ['d', false, false], ['e', false, false], ['g', false, false], ['f', false, true],
-  ]);
+const [atOnce, later, types] = [{ typesOnly: false, later: false }, { typesOnly: false, later: true }, { typesOnly: true, later: false }];
+it.each([
+  [`import { a } from './a.js';`, atOnce],
+  [`import {\n  a,\n} from './a.js';`, atOnce],
+  [`import './a.js';`, atOnce],
+  [`export { a } from './a.js';`, atOnce],
+  // This one still loads the file, because only the name in it is a type.
+  [`import { type A } from './a.js';`, atOnce],
+  [`import type { A } from './a.js';`, types],
+  [`type A = import('./a.js').A;`, types],
+  [`const a = async () => import('./a.js');`, later],
+  ['const a = async () => import(`./a.js`);', later],
+  [`const a = async () => import(/* why */ './a.js');`, later],
+])('reads %s', (code, how) => expect(importsIn(code)).toEqual([{ from: './a.js', ...how }]));
+it('reads two on one line, and does not trust a name that is worked out', () => {
+  expect(importsIn(`import './a.js'; import './b.js';`).map(({ from }) => from)).toEqual(['./a.js', './b.js']);
+  expect(importsIn('const a = async (b) => import(`./${b}.js`);')).toEqual([{ from: 'a name that is worked out', ...later }]);
 });
 it('knows every folder', () => expect(folders.sort()).toEqual(Object.keys(mayUse).sort()));
 it('has no way back: a folder uses only folders above it', () => {
@@ -67,9 +89,20 @@ describe.each(folders)('%s', (folder) => {
   });
 });
 
-it('only honesty and the AI judge know AgentFootprint, so the rest reads files and nothing else', () => {
-  const users = folders.filter((folder) => filesOf(folder).some((path) => importsOf(path).some(({ from }) => from.startsWith('agentfootprint'))));
-  expect(users.sort()).toEqual(['aiJudge', 'honesty']);
+it('only a few folders use another library, and each only its own', () => {
+  const used = folders.sort().flatMap((folder) => {
+    const names = filesOf(folder).flatMap((path) => importsOf(path).filter((one) => !isOwn(one) && !one.from.startsWith('node:')).map(({ from }) => from.split('/')[0]!));
+    return names.length === 0 ? [] : [[folder, ...[...new Set(names)].sort()]];
+  });
+  expect(used).toEqual([
+    // Only these two know AgentFootprint. The rest reads files and nothing else.
+    ['aiJudge', 'agentfootprint', 'footprintjs'],
+    ['compare', 'footprintjs'],
+    ['dashboard', 'react', 'react-dom', 'vizfootprint'],
+    ['honesty', 'agentfootprint'],
+    ['judge', 'footprintjs'],
+    ['running', 'footprintjs'],
+  ]);
 });
 
 it('nobody gets the AI judge without asking at its own door, because it can spend money', () => {

@@ -222,7 +222,7 @@ const broken = changes.cases.filter(({ change, mayBeChance }) => change === 'bro
 
 ## How it is built
 
-The evaluation, the comparison and the AI judge are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. What only calculates is a plain function. Every folder in [`src`](src) is a small library with one door and a README, and it is loaded when a step needs it:
+The evaluation, the comparison and the AI judge are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. What only calculates is a plain function. Every folder in [`src`](src) is a small library with one door and a README. What is big, such as AgentFootprint and footprintjs, is loaded when a step needs it:
 
 | Folder | One job |
 |---|---|
