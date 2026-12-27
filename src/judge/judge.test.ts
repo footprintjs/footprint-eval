@@ -55,6 +55,12 @@ describe('one run, judged', () => {
     expect((await judge([{ ...good, answer: '' }, south])).cases[0]).toMatchObject({ result: 'wrong', runs: [{ because: 'does-not-fit' }] });
   });
 
+  it('notices cases that only together leave no right answer', async () => {
+    const all: Case[] = [{ id: 'half', question: 'How many?', expect: { says: [['2', 'two']], neverSays: ['two'] } }, { id: 'rest', question: 'How many?', expect: { neverSays: ['2'] } }];
+    const { cases: judged } = await judge([{ ...good, question: 'How many?', answer: '2 are open.' }], { all });
+    expect(judged.map(({ result }) => result)).toEqual(['contradiction', 'contradiction']);
+  });
+
   it('says exactly what is missing', async () => {
     expect((await judge([{ ...good, answer: 'No idea' }, south])).cases[0]?.runs[0]?.why).toBe('it does not say "41250"');
     expect((await judge([{ ...good, toolsUsed: [] }, south])).cases[0]?.runs[0]?.why).toBe('look did not both run and work');

@@ -62,7 +62,7 @@ Without the inner list, `says: ['2', 'two']` asks for both. Two words are never 
 | right | The expected answer, from a whole run, and every tool it must use (`uses`) ran and worked |
 | wrong | Another answer, no words where the case demands some (`says`), or an error instead of an answer |
 | not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case only forbids words (`neverSays`), an agent stopped early, the right words while the tool was refused or failed, or the same answer to every question |
-| contradiction | Another case asks the same question and expects the opposite. That is a fault of the cases |
+| contradiction | Other cases ask the same question, and no answer could be right for all of them. That is a fault of the cases |
 
 "Right" has to be earned. When a fact is missing, the result is "not tested", never "right".
 

@@ -24,6 +24,15 @@ describe('several wordings of one thing', () => {
     expect(conflictsOf(neither, [either, neither])).toEqual(['either']);
     expect(() => admitCases([ask('a', { says: [['2', 'two']], neverSays: ['two'] })])).not.toThrow();
   });
+  it('is a contradiction when several cases forbid them together', () => {
+    const [half, rest] = [ask('half', { says: [['2', 'two']], neverSays: ['two'] }), ask('rest', { neverSays: ['2'] })];
+    expect(conflictsOf(half, [half, rest])).toEqual(['rest']);
+    expect(conflictsOf(rest, [half, rest])).toEqual(['half']);
+    const innocent = ask('no word either', { neverSays: ['two'] });
+    expect(conflictsOf(innocent, [half, rest, innocent])).toEqual([]);
+    const three = [ask('either', { says: [['2', 'two']] }), ask('no digit', { neverSays: ['2'] }), ask('no word', { neverSays: ['two'] }), ask('place', { says: ['Vestmark'] })];
+    expect(three.map((one) => conflictsOf(one, three))).toEqual([['no digit', 'no word'], ['either', 'no word'], ['either', 'no digit'], []]);
+  });
 });
 
 it('names the tools that did not work', () => {
@@ -40,6 +49,12 @@ describe('cases that contradict each other', () => {
   });
   it('leaves other questions and cases that fit together alone', () => {
     expect(conflictsOf(yes, [yes, ask('other', { neverSays: ['41250'] }, 'another question'), ask('more', { says: ['North'] })])).toEqual([]);
+  });
+  it('knows that North can be said without North Pole, but not the other way round', () => {
+    const [north, pole] = [ask('north', { says: ['North'], neverSays: ['South'] }), ask('pole', { says: ['North Pole'] })];
+    const [noPole, noNorth] = [ask('no pole', { neverSays: ['North Pole'] }), ask('no north', { neverSays: ['North'] })];
+    expect(conflictsOf(north, [north, noPole])).toEqual([]);
+    expect(conflictsOf(pole, [pole, noNorth])).toEqual(['no north']);
   });
 });
 
@@ -67,6 +82,9 @@ describe('a list of cases that could not judge anything is refused', () => {
     ['an expectation in the wrong place', [{ ...ask('a', { says: ['x'] }), uses: ['t'] } as never]],
     ['a case nobody can get right', [ask('a', { says: ['41250'], neverSays: ['41,250'] })]],
   ])('%s', (_, cases) => expect(() => admitCases(cases)).toThrow(InvalidCaseError));
+
+  it('and says what is wrong with an empty list of wordings', () => expect(() => admitCases([ask('a', { says: ['x', []] })])).toThrow('one is enough'));
+  it.each([['of phrases', new Array(1)], ['of wordings', [['x', , 'y']]]])('a hole in a list %s', (_, says) => expect(() => admitCases([ask('a', { says: says as never })])).toThrow(InvalidCaseError));
 
   it('lets a good list through', () => expect(() => admitCases([ask('a', { says: ['x'] }), ask('b', { neverSays: ['x'] })])).not.toThrow());
 });

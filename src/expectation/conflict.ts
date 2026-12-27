@@ -1,18 +1,34 @@
 import { mentions } from '../wording/index.js';
-import type { Case, Expectation } from './types.js';
+import type { Case } from './types.js';
 import { wordings } from './wordings.js';
 
-/** Something must be said, and every wording of it is forbidden. */
-const demandsWhatIsForbidden = (one: Expectation, other: Expectation): boolean =>
-  (one.says ?? []).map(wordings).some((some) => some.every((said) => (other.neverSays ?? []).some((never) => mentions(said, never))));
+const forbids = ({ expect }: Case, said: string): boolean => (expect.neverSays ?? []).some((never) => mentions(said, never));
+
+/** What a case must say, each thing with the wordings that the case itself allows. */
+const wantedBy = (one: Case): readonly (readonly string[])[] => (one.expect.says ?? []).map((wanted) => wordings(wanted).filter((said) => !forbids(one, said)));
+
+/**
+ * The cases that together forbid every wording of one thing. Empty as long as one wording is allowed.
+ * A case whose part the others do anyway is left out: it is not to blame.
+ */
+const forbidders = (some: readonly string[], among: readonly Case[]): readonly Case[] =>
+  among.filter((one) =>
+    some.some((mine) => forbids(one, mine) && some.every((said) => forbids(one, said) || among.some((other) => !forbids(other, mine) && forbids(other, said)))),
+  );
 
 /** Says and never says the same thing, so no answer could ever be right. */
-export const contradictsItself = (expect: Expectation): boolean => demandsWhatIsForbidden(expect, expect);
+export const contradictsItself = (one: Case): boolean => wantedBy(one).some((some) => some.length === 0);
 
-/** The other cases that ask the same question and can never be right together with this one. */
+/** The other cases that ask the same question and, taken together, can never be right with this one. */
 export function conflictsOf(mine: Case, all: readonly Case[]): readonly string[] {
-  return all
-    .filter((other) => other !== mine && other.question === mine.question)
-    .filter((other) => demandsWhatIsForbidden(mine.expect, other.expect) || demandsWhatIsForbidden(other.expect, mine.expect))
-    .map((other) => other.id);
+  const same = all.filter(({ question }) => question === mine.question);
+  const against = same.flatMap((one) =>
+    wantedBy(one).flatMap((some) => {
+      const together = forbidders(some, same);
+      if (one === mine) return together;
+      const left = some.filter((said) => !forbids(mine, said));
+      return together.includes(mine) ? [one, ...together.filter((other) => left.some((said) => forbids(other, said)))] : [];
+    }),
+  );
+  return same.filter((other) => other !== mine && against.includes(other)).map(({ id }) => id);
 }
