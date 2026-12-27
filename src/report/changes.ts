@@ -1,5 +1,6 @@
 import type { CaseChange, Changes, Tally } from '../compare/index.js';
 import type { Difference } from '../difference/index.js';
+import { columnLines, shifts } from './columns.js';
 import { leftOut } from './leftOut.js';
 import { countOf, linesOf } from './lines.js';
 
@@ -41,7 +42,7 @@ export function changesText({ before: old, after: now, cases, counts, sharedPlac
     .map((one) => {
       const { id, change, newWarnings } = one;
       const warnings = newWarnings.length > 0 ? `. New honesty warning: ${newWarnings.join(', ')}` : '';
-      return `${change.padEnd(11)} ${id} ${results(one)}: ${place(one)}${warnings}`;
+      return `${change.padEnd(11)} ${id} ${results(one)}: ${place(one)}${warnings}${shifts(one).map((text) => `. ${text}`).join('')}`;
     });
   const lucky = (change: string): string => {
     const count = cases.filter((one) => one.change === change && one.mayBeChance).length;
@@ -52,6 +53,8 @@ export function changesText({ before: old, after: now, cases, counts, sharedPlac
     `${countOf(cases.length, 'case')}: ${summary.join(', ')}`,
     ...lines,
     ...sharedPlaces.filter(({ seenIn }) => seenIn.length > 1).map(({ what, seenIn }) => `${String(seenIn.length)} broken cases start at the same place, ${what}: ${seenIn.join(', ')}`),
+    ...columnLines(old, 'old'),
+    ...columnLines(now, 'new'),
     ...leftOut(old, 'old'),
     ...leftOut(now, 'new'),
   ]);

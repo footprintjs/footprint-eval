@@ -38,6 +38,15 @@ it('calls a difference more than luck only when luck makes it in fewer than 1 of
   expect(mayBeChance(runs(5, 5), runs(2, 5))).toBe(true);
 });
 
+it('shares out the one time in 20 when several things are looked at', () => {
+  // 1 of 126, against 1 of 120 and 1 of 140.
+  expect(mayBeChance(runs(5, 5), runs(0, 5), 6)).toBe(false);
+  expect(mayBeChance(runs(5, 5), runs(0, 5), 7)).toBe(true);
+  // Exactly 1 of 20, and exactly 1 of 40.
+  expect(mayBeChance(runs(1, 1), runs(0, 39), 2)).toBe(false);
+  expect(mayBeChance(runs(1, 1), runs(0, 19), 2)).toBe(true);
+});
+
 it('gives an agent that did not change a false alarm in at most 3 of 100 comparisons, however often it is right', () => {
   const choose = (n: number, k: number): number => (k === 0 ? 1 : (choose(n - 1, k - 1) * n) / k);
   const odds = (n: number, k: number, p: number): number => choose(n, k) * p ** k * (1 - p) ** (n - k);

@@ -2,7 +2,7 @@
 
 **Is my agent right, and what changed since the last version?**
 
-Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions whose answers you know. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time.
+Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions whose answers you know. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, such as an AI judge.
 
 > Early version. It was tested with scripted models and with faults its author made up, not yet with a real model in daily use. It is not on npm.
 
@@ -68,16 +68,49 @@ Without the inner list, `says: ['2', 'two']` asks for both. Two words are never 
 
 **Honesty stands beside the result and never changes it.** Only the model's own words are judged, without the honesty line AgentFootprint adds below them. AgentFootprint checks an answer against the run's own record, without knowing the truth. Here the truth is known, so the report also says how often that check warned about wrong answers, and how often about right ones.
 
+## Bring your own strategy
+
+A **strategy** is one way to judge a run: a rule, an AI judge, or what a person wrote down. Each fills a **column** beside correctness and honesty, and they look at the runs side by side.
+
+```ts
+import { evaluate, evaluationText, type Strategy } from 'footprint-eval';
+
+const short: Strategy = {
+  name: 'short',
+  sameEveryTime: true, // a fixed rule: the same run always gets the same verdict
+  judge: ({ answer }) => ({ verdict: answer.length <= 200 ? 'good' : 'bad', why: `${answer.length} characters` }),
+};
+
+const helpful: Strategy = {
+  name: 'helpful',
+  judge: async ({ question, answer }) => JSON.parse(await askMyModel(`Is this answer helpful? …`)), // your model, your key, your bill
+};
+
+const evaluation = await evaluate({ cases, runs, strategies: [short, helpful], atOnce: 4 });
+console.log(evaluationText(evaluation));
+```
+
+A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole `recording`. It gives back `verdict`, which is `'good'`, `'bad'` or `'cannot tell'`, and `why`, one sentence. For a person's verdicts, look them up by `runId`. `npx tsx examples/strategies.ts` shows all three kinds, for free.
+
+- **Only correctness decides what is right.** A friendly wrong answer stays wrong, and there is no total score, because it would hide which column is bad.
+- **A strategy that crashes spoils only its own column.** Those runs say "cannot tell", never "good", and the report says how often it broke down.
+- **It is asked only about whole runs that ended with an answer.** The others say "cannot tell", with the reason.
+- **At most 8 looks run at once**, or what you set with `atOnce`. There is no time limit, so give a strategy that uses the network its own.
+- **Nothing is remembered.** Every `evaluate` asks again, and `compareVersions` asks about the runs of both versions. If that costs money, keep the verdicts yourself, by `runId`.
+
+`evaluation.columns` counts every column, and `runs[…].cells` holds one cell per column. There, `verdict` is one of the three words above, and `word` is the column's own: a run without an honesty warning is `good` in the sense of "nothing to object to", and its word is `no warning`. A run without an answer is `not checked`, unless its record gives a warning.
+
 ### The same in common words
 
 | Common word | Here |
 |---|---|
 | metric: correctness | The result. Does the answer say what you expect, and did the tools it must use work? |
 | metric: honesty | The honesty check. Does the run's own record give a reason to doubt the answer, such as a failed tool or a search with gaps? No warning does not mean that the answer is supported. Invented numbers are noticed only when the agent was built with `.namesAndNumbersFromEvidence()` |
+| evaluator, scorer | A strategy. It fills one column |
 | rubric | `says`, `neverSays` and `uses`: the written rule for what counts as right |
 | benchmark, reference data set | `cases` |
-| code-based metric | How everything is judged here: by rules, never by a model |
-| LLM judge | None. So helpfulness and tone are not measured, because fixed words cannot tell them |
+| code-based metric | How correctness and honesty are judged: by rules, never by a model |
+| LLM judge | None is built in, so helpfulness and tone are not measured unless you bring a strategy for them |
 
 ## Compare two versions
 
@@ -118,6 +151,8 @@ The honesty check cannot see that fault, because the tool says it looked everywh
 const broken = changes.cases.filter(({ change, mayBeChance }) => change === 'broke' && !mayBeChance);
 ```
 
+**Your strategies are compared too.** Pass `strategies` to `compareVersions`, and every case also says in which column it got worse or better. Honesty does so without any strategy. That never changes whether the case broke. With many columns, one of them looks worse by luck more easily, so all columns beside correctness share the one time in 20. With five runs on both sides, that leaves room for six of them, honesty included. With four runs it is honesty alone. With more columns than that, every change in them may be chance.
+
 **Noise is measured, not guessed.** A case that broke is compared with the old runs that were right, and a case that was fixed with the old runs that were wrong. A field that differs between two of those, at the same step, proves nothing. With only one such run the comparison says that it cannot know. When a real change may hide in such a field, the report names the field. A tool that returns JSON as text is compared field by field.
 
 ## How it is built
@@ -130,6 +165,7 @@ The evaluation and the comparison are [footprintjs](https://github.com/footprint
 | [`wording`](src/wording) | Does a text contain this phrase or number? |
 | [`expectation`](src/expectation) | The questions whose answers you know |
 | [`honesty`](src/honesty) | What the run's own record says about its answer |
+| [`strategy`](src/strategy) | One way to judge that you bring yourself |
 | [`judge`](src/judge) | One evaluation, with its rules as a table |
 | [`difference`](src/difference) | The first step at which two versions really differ |
 | [`patterns`](src/patterns) | What keeps coming back? |
@@ -142,6 +178,8 @@ The evaluation and the comparison are [footprintjs](https://github.com/footprint
 
 - **It reads words, not meaning.** "It is not at 38115" contains 38115, and "41250 or 38115" contains both. Use `neverSays` for what must not be there. The more wordings a case accepts, the easier a wrong answer slips through: "Three are open, two are resting" contains "two".
 - **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. "381,412" outside JSON reads as one number, and "1,2,3" without spaces is not taken apart. Directly after a word, as in "total,41,250", it is read both as a list and as one number, and either counts. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
+- **It cannot check a strategy you bring.** It shows the verdicts as they come. An AI judge can be wrong, and an answer can try to talk it into "good". Compare some of its verdicts with your own before you trust it.
+- **Every case needs an expected answer**, also when you only care about the other columns.
 - **With one question it cannot notice** an agent that gives every question the same answer. Use several.
 - **It does not check that the answer came from the tool.** It checks that the tool ran and worked. A right answer from the model's memory, beside a tool that found nothing, counts as right.
 - **It does not tell an honest "I could not check" from an invented answer.** Both are wrong when the case expects something else.
@@ -161,6 +199,7 @@ The evaluation and the comparison are [footprintjs](https://github.com/footprint
 npm ci
 npm run verify
 npx tsx examples/compare.ts
+npx tsx examples/strategies.ts
 ```
 
 MIT licensed.

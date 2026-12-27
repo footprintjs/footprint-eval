@@ -5,10 +5,10 @@ import type { CaseResult, Judged, Verdicts } from '../judge/index.js';
 import { changesText, evaluationText } from './index.js';
 
 const honesty = { standing: 'not-sure', reasons: ['coverage-gap'], warns: true };
-const run = (caseId: string, result: Judged['result'], more: Partial<Judged> = {}): Judged => ({ caseId, runId: `${caseId}-1`, result, because: 'earned', why: `why ${caseId}`, ...more });
+const run = (caseId: string, result: Judged['result'], more: Partial<Judged> = {}): Judged => ({ caseId, runId: `${caseId}-1`, result, because: 'earned', why: `why ${caseId}`, cells: [], ...more });
 const one = (id: string, result: Judged['result'], more: Partial<Judged> = {}): CaseResult => ({ id, question: `${id}?`, result, runs: [run(id, result, more)] });
 const verdicts = (more: Partial<Verdicts> = {}): Verdicts => ({
-  cases: [], counts: { 'right': 1, 'wrong': 2, 'not tested': 3, 'contradiction': 4 }, honesty: { wrong: 5, warnedWhenWrong: 4, right: 3, warnedWhenRight: 2 }, refused: [], unmatched: [], ...more,
+  cases: [], columns: [], counts: { 'right': 1, 'wrong': 2, 'not tested': 3, 'contradiction': 4 }, honesty: { wrong: 5, warnedWhenWrong: 4, right: 3, warnedWhenRight: 2 }, refused: [], unmatched: [], ...more,
 });
 
 describe('an evaluation', () => {
@@ -41,14 +41,16 @@ describe('nothing in a file can add a line to a report, or steer the screen', ()
     expect(text).not.toMatch(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u2028-\u202e\u2066-\u2069\u200e\u200f]/);
   };
   it('an evaluation', () => {
-    const cases = [{ ...one(evil, 'wrong', { why: evil, honesty: { ...honesty, reasons: [evil] } }) }];
-    isClean(evaluationText(verdicts({ cases, refused: [{ at: 0, why: evil as never }] })), 4);
+    const cells = [{ column: evil, verdict: 'bad', word: 'bad', why: evil }] as const;
+    const cases = [{ ...one(evil, 'wrong', { why: evil, honesty: { ...honesty, reasons: [evil] }, cells }) }];
+    const columns = [{ name: evil, sameEveryTime: false, counts: { 'good': 0, 'bad': 1, 'cannot tell': 0 }, failed: 0 }];
+    isClean(evaluationText(verdicts({ cases, columns, refused: [{ at: 0, why: evil as never }] })), 5);
   });
   it('a comparison', () => {
     const difference = { found: 'yes', step: 1, of: 1, event: evil, field: evil, before: evil, after: evil, place: evil, varying: [evil], afterTheModel: true } as const;
     const text = changesText({
       before: verdicts(), after: verdicts(), counts: { 'broke': 1, 'fixed': 0, 'still right': 0, 'still wrong': 0, 'cannot tell': 0 }, sharedPlaces: [{ what: evil, seenIn: [evil, evil] }],
-      cases: [{ id: evil, change: 'broke', before: 'right', after: 'wrong', runs: { before: { right: 1, wrong: 0, notTested: 0 }, after: { right: 0, wrong: 1, notTested: 0 } }, newWarnings: [evil], difference }],
+      cases: [{ id: evil, change: 'broke', before: 'right', after: 'wrong', runs: { before: { right: 1, wrong: 0, notTested: 0 }, after: { right: 0, wrong: 1, notTested: 0 } }, newWarnings: [evil], columns: [{ column: evil, change: 'worse', before: { good: 1, bad: 0, cannotTell: 0 }, after: { good: 0, bad: 1, cannotTell: 0 } }], difference }],
     });
     isClean(text, 3);
     expect(text).toContain('x\\u{a}right y\\u{d}\\u{1b}[2K');
@@ -56,7 +58,7 @@ describe('nothing in a file can add a line to a report, or steer the screen', ()
 });
 
 describe('a comparison', () => {
-  const change = (id: string, what: CaseChange['change'], more: Partial<CaseChange> = {}): CaseChange => ({ id, change: what, before: 'right', after: 'wrong', runs: { before: { right: 5, wrong: 0, notTested: 0 }, after: { right: 1, wrong: 4, notTested: 0 } }, newWarnings: [], difference: { found: 'no', varying: [] }, ...more });
+  const change = (id: string, what: CaseChange['change'], more: Partial<CaseChange> = {}): CaseChange => ({ id, change: what, before: 'right', after: 'wrong', runs: { before: { right: 5, wrong: 0, notTested: 0 }, after: { right: 1, wrong: 4, notTested: 0 } }, newWarnings: [], columns: [], difference: { found: 'no', varying: [] }, ...more });
   const changes = (cases: readonly CaseChange[], more: Partial<Changes> = {}): Changes => ({
     before: verdicts(), after: verdicts(), cases, counts: { 'broke': 1, 'fixed': 0, 'still right': 2, 'still wrong': 0, 'cannot tell': 0 }, sharedPlaces: [], ...more,
   });

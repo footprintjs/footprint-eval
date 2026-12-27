@@ -1,22 +1,37 @@
 import { admitCases, type Case } from '../expectation/index.js';
-import { EACH, judgeChart, type Verdicts } from '../judge/index.js';
+import { EACH, judgeChart, LOOKS, type LookItem, type Verdicts } from '../judge/index.js';
 import { readAll } from '../recording/index.js';
+import { linesOf } from '../report/index.js';
+import { admitStrategies, type Strategy } from '../strategy/index.js';
 import { runChart } from './runChart.js';
 
 export interface Evaluation extends Verdicts {
-  /** How one case got its result, told from the evaluation's own record. */
+  /** How one case got its result, and what every strategy said, told from the evaluation's own record. Long texts are cut there. The cells keep all of them. */
   readonly why: (caseId: string) => readonly string[];
 }
 
+/** The strategies you bring, for both functions. */
+export interface Bring {
+  /** Your own ways to judge. Each fills a column beside correctness and honesty, and none changes what is right. */
+  readonly strategies?: readonly Strategy[];
+  /** How many looks run at the same time, 8 unless you say otherwise. Fewer when an AI judge runs into the limits of its provider. */
+  readonly atOnce?: number;
+}
+
+export const usualAtOnce = 8;
+
 /**
  * Judges saved runs against questions whose answers you know.
- * It reads files only: no agent, no model and no network.
+ * It reads files only and calls no agent, no model and no network. Only a strategy you bring may do so.
  *
  * @param input.runs parsed files from AgentFootprint's `persistRecording`, in any order.
  */
-export async function evaluate(input: { readonly cases: readonly Case[]; readonly runs: readonly unknown[] }): Promise<Evaluation> {
-  admitCases(input.cases);
-  const { state, tell } = await runChart<{ verdicts: Verdicts }>(judgeChart({ cases: input.cases, ...readAll(input.runs) }));
-  const judged = state.verdicts.cases.flatMap(({ runs }) => runs);
-  return { ...state.verdicts, why: (caseId) => judged.flatMap((one, i) => (one.caseId === caseId ? tell(`${EACH}~${String(i)}/`) : [])) };
+export async function evaluate(input: { readonly cases: readonly Case[]; readonly runs: readonly unknown[] } & Bring): Promise<Evaluation> {
+  const { cases, runs, strategies = [], atOnce = usualAtOnce } = input;
+  admitCases(cases);
+  const own = admitStrategies(strategies, atOnce);
+  const { state, tell } = await runChart<{ verdicts: Verdicts; looks: readonly LookItem[] }>(judgeChart({ cases, ...readAll(runs), strategies: own, atOnce }));
+  const partsOf = (step: string, all: readonly { readonly caseId: string }[], caseId: string) => all.flatMap((one, i) => (one.caseId === caseId ? tell(`${step}~${String(i)}/`).map((line) => linesOf([line])) : []));
+  const judged = state.verdicts.cases.flatMap(({ runs: mine }) => mine);
+  return { ...state.verdicts, why: (caseId) => [...partsOf(EACH, judged, caseId), ...partsOf(LOOKS, state.looks, caseId)] };
 }

@@ -5,6 +5,7 @@ import type { Case } from '../expectation/index.js';
 import { judgeChart, type Verdicts } from '../judge/index.js';
 import { whatRepeats, type Pattern } from '../patterns/index.js';
 import type { readAll } from '../recording/index.js';
+import type { Strategy } from '../strategy/index.js';
 import { cannotTell, changeRules, changes, type Change, type ChangeFacts } from './changeRules.js';
 import { pairUp, type Pair } from './pair.js';
 import { shareNow, wasJudged } from './tally.js';
@@ -62,10 +63,10 @@ const changeOf = () => {
 type Read = ReturnType<typeof readAll>;
 
 /** Two whole evaluations inside one flowchart, then case by case what changed and where it started. */
-export function compareChart(cases: readonly Case[], before: Read, after: Read) {
+export function compareChart(cases: readonly Case[], before: Read, after: Read, strategies: readonly Strategy[] = [], atOnce = 1) {
   return flowChart<State>('Take both versions', () => undefined, 'start')
-    .addSubFlowChartNext('before', judgeChart({ cases, ...before }), 'Judge the old version', { outputMapper: (out) => ({ before: out['verdicts'] }) })
-    .addSubFlowChartNext('after', judgeChart({ cases, ...after }), 'Judge the new version', { outputMapper: (out) => ({ after: out['verdicts'] }) })
+    .addSubFlowChartNext('before', judgeChart({ cases, ...before, strategies, atOnce }), 'Judge the old version', { outputMapper: (out) => ({ before: out['verdicts'] }) })
+    .addSubFlowChartNext('after', judgeChart({ cases, ...after, strategies, atOnce }), 'Judge the new version', { outputMapper: (out) => ({ after: out['verdicts'] }) })
     .addFunction(
       'Find where they part ways',
       (scope) => {

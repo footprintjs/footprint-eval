@@ -4,8 +4,8 @@ import type { Honesty } from '../honesty/index.js';
 import type { Item } from './facts.js';
 import { otherwise, resultOf, rules, type Facts, type Result, type Rule, type RuleName } from './rules.js';
 
-/** One run, judged against one case. */
-export interface Judged {
+/** What the fixed rules say about one run and one case. */
+export interface Ruling {
   readonly caseId: string;
   readonly runId?: string;
   readonly result: Result;
@@ -22,9 +22,9 @@ interface State extends Facts {
   item: Item;
 }
 
-const sentenceOf = (rule: RuleName): string => rules.find(({ then }) => then === rule)?.label ?? otherwise.label;
+export const sentenceOf = (rule: RuleName): string => rules.find(({ then }) => then === rule)?.label ?? otherwise.label;
 
-const verdict = (because: RuleName) => (scope: TypedScope<State>): Judged => {
+const verdict = (because: RuleName) => (scope: TypedScope<State>): Ruling => {
   const { caseId, runId, answer, honesty, details } = scope.item;
   return {
     caseId,
