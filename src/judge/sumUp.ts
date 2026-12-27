@@ -1,5 +1,5 @@
 import type { Case } from '../expectation/index.js';
-import type { Judged } from './judgeOne.js';
+import type { Judged } from './columns.js';
 import { worstFirst, type Result } from './rules.js';
 
 export interface CaseResult {

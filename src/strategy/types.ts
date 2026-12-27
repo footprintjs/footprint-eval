@@ -1,0 +1,44 @@
+import type { Expectation } from '../expectation/index.js';
+import type { Recording } from '../recording/index.js';
+
+/** `good`: nothing to object to. `bad`: something is. `cannot tell`: neither can be said, and it never counts as good. */
+export type Verdict = 'good' | 'bad' | 'cannot tell';
+
+/** What a strategy says about one run. Only these two are kept. */
+export interface Opinion {
+  readonly verdict: Verdict;
+  /** One sentence for the person who reads the report. */
+  readonly why: string;
+}
+
+/** What a strategy gets to see: one whole run that ended with an answer. */
+export interface Look {
+  readonly caseId: string;
+  readonly runId: string;
+  readonly question: string;
+  /** The model's own words, never empty. */
+  readonly answer: string;
+  readonly expect: Expectation;
+  /** Everything the run recorded. It is a copy, made when you first ask for it, so changing it changes nothing else. */
+  readonly recording: Recording;
+}
+
+/**
+ * One way to judge a run, and the name of the column it fills. Bring your own: a rule, an AI judge, a person's list.
+ * It never changes whether an answer is right.
+ */
+export interface Strategy {
+  readonly name: string;
+  readonly judge: (look: Look) => Opinion | Promise<Opinion>;
+  /** Say `true` when the same run always gets the same verdict, as with a fixed rule. An AI judge does not. Otherwise the report adds a remark. */
+  readonly sameEveryTime?: boolean;
+}
+
+/** One opinion in its column. */
+export interface Cell extends Opinion {
+  readonly column: string;
+  /** The column's own word for the verdict, such as `right` or `no warning`. */
+  readonly word: string;
+  /** The strategy itself broke down. This says nothing about the run. */
+  readonly failed?: true;
+}

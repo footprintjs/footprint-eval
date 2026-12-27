@@ -1,0 +1,5 @@
+# strategy
+
+One way to judge a run that you bring yourself: a fixed rule, an AI judge, a list of a person's verdicts. It gets one run and gives back good, bad or cannot tell, with a reason.
+
+Here is what a strategy sees (`look.ts`), which ones are refused before anything runs (`admit.ts`), and what becomes of its answer (`ask.ts`). A strategy that crashes, or gives back something else than a verdict, spoils only its own column and never counts as good. It works on copies, so it cannot change a file or what another strategy sees.

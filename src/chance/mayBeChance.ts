@@ -29,5 +29,8 @@ export function chanceOf(before: Count, after: Count): number {
   return Math.min(sum, 1);
 }
 
-/** True when luck alone makes such a difference more than once in 20 times. */
-export const mayBeChance = (before: Count, after: Count): boolean => chanceOf(before, after) > 0.05 * (1 + rounding);
+/**
+ * True when luck alone makes such a difference more than once in 20 times.
+ * When you look at several things at once, one of them differs by luck more easily. So `among` how many you look shares out that one time in 20 (Bonferroni).
+ */
+export const mayBeChance = (before: Count, after: Count, among = 1): boolean => chanceOf(before, after) > (0.05 / among) * (1 + rounding);

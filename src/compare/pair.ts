@@ -1,6 +1,7 @@
 import { whereTheyPart, type Comparison } from '../difference/index.js';
 import type { CaseResult, Result } from '../judge/index.js';
 import type { SavedRun } from '../recording/index.js';
+import { columnChanges, type ColumnChange } from './columns.js';
 import { shareNow, tallyOf, type Share, type Tally } from './tally.js';
 
 /** One case in both versions, side by side. */
@@ -12,6 +13,8 @@ export interface Pair {
   readonly runs: { readonly before: Tally; readonly after: Tally };
   /** Honesty reasons the new version gives and the old one did not. They can show up while the answer is still right. */
   readonly newWarnings: readonly string[];
+  /** Honesty, and one for every strategy you brought. */
+  readonly columns: readonly ColumnChange[];
   readonly difference: Comparison;
 }
 
@@ -53,6 +56,7 @@ export function pairUp(before: CaseResult, after: CaseResult, runs: Versions): P
     after: after.result,
     runs: tallies,
     newWarnings: [...new Set(reasonsOf(after))].filter((reason) => !known.includes(reason)),
+    columns: columnChanges(before, after),
     difference: differenceOf(before, after, shareNow(tallies.before, tallies.after), runs),
   };
 }
