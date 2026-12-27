@@ -24,7 +24,7 @@ export interface Facts {
  * The order matters: a wrong answer stays wrong, even when a tool did not run.
  */
 export const rules = [
-  { then: 'cases-conflict', when: { conflicts: { eq: true } }, label: 'another case asks the same and expects the opposite' },
+  { then: 'cases-conflict', when: { conflicts: { eq: true } }, label: 'other cases ask the same, and no answer could be right for all of them' },
   { then: 'no-run', when: { hasRun: { eq: false } }, label: 'no saved run asks this question' },
   { then: 'cut-off', when: { whole: { eq: false } }, label: 'the recording is not the whole run' },
   { then: 'failed', when: { failed: { eq: true } }, label: 'the run ended in an error instead of an answer' },

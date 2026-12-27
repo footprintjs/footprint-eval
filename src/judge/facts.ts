@@ -21,7 +21,7 @@ export function itemsOf(cases: readonly Case[], runs: readonly SavedRun[]): read
   return cases.flatMap((one): Item[] => {
     const against = conflictsOf(one, cases);
     const conflicts = against.length > 0;
-    const details = { 'cases-conflict': `it cannot be right together with ${against.join(', ')}` };
+    const details = { 'cases-conflict': `it cannot be right together with ${against.join(' and ')}` };
     const mine = runs.filter((run) => run.question === one.question);
     if (mine.length === 0) return [{ caseId: one.id, facts: { conflicts, hasRun: false }, details }];
     return mine.map((run) => itemOf(one, run, { conflicts, varies }, details));

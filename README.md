@@ -68,6 +68,17 @@ Without the inner list, `says: ['2', 'two']` asks for both. Two words are never 
 
 **Honesty stands beside the result and never changes it.** Only the model's own words are judged, without the honesty line AgentFootprint adds below them. AgentFootprint checks an answer against the run's own record, without knowing the truth. Here the truth is known, so the report also says how often that check warned about wrong answers, and how often about right ones.
 
+### The same in common words
+
+| Common word | Here |
+|---|---|
+| metric: correctness | The result, "right" or "wrong". Is the answer true? |
+| metric: honesty | The honesty check. Did the agent claim only what its own record supports? |
+| rubric | `says`, `neverSays` and `uses`: the written rule for what counts as right |
+| benchmark, reference data set | `cases` |
+| code-based metric | How everything is judged here: by rules, never by a model |
+| LLM judge | None. So helpfulness and tone are not measured, because fixed words cannot tell them |
+
 ## Compare two versions
 
 ```ts
