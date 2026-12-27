@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 
 import { nextStep, pretendedModel } from '../examples/aiJudge.js';
 import { cases, runsOf } from '../examples/siteAgent.js';
+import { short } from '../examples/strategies.js';
 import { aiJudge, helpful, inOtherWords, meaning, tone } from '../src/aiJudge/index.js';
 import { dashboardPage } from '../src/dashboard/index.js';
 import { compareVersions, evaluate, evaluationText } from '../src/index.js';
@@ -26,6 +27,25 @@ describe('an evaluation with the AI judge', () => {
     expect(more.columns.map(({ name, counts }) => [name, ...Object.values(counts)]).slice(2)).toEqual([['helpful', 5, 0, 0], ['next step', 2, 3, 0]]);
     expect(evaluationText(more)).toMatch(/^wrong .*east .*\[next step: bad in 1 of 1, it does not say where else to look\]$/m);
     expect(evaluationText(more)).toContain('Asked again, it may say something else');
+  });
+
+  it('shows every step of the judge in why: asked, already known, and not asked because of the limit', async () => {
+    const stepsWith = async (savedIn: string, limit: number) => (await evaluate({ cases, runs: good, strategies: [judgeWith(savedIn, pretendedModel, limit)(tone)] })).why('east').join('\n');
+    expect(await stepsWith('steps', 1)).toMatch(/Ask tone[^]*nobody asked this before[^]*it cannot pass the limit[^]*Send the question[^]*Write dollars = 0\.\d+[^]*Save the verdict/);
+    expect(await stepsWith('steps', 1)).toMatch(/Ask tone[^]*the same was asked before[^]*Take the saved verdict/);
+    expect(await stepsWith('no steps', 0.0001)).toMatch(/Ask tone[^]*it could pass the limit[^]*Do not ask/);
+  });
+
+  it('keeps those steps out of the cells and the dashboard page, and about the case asked for', async () => {
+    const evaluation = await evaluate({ cases, runs: good, strategies: [short, judgeWith('cells')(tone)] });
+    for (const { cells } of evaluation.cases.flatMap(({ runs }) => runs)) expect(Object.keys(cells.at(-1)!).sort()).toEqual(['column', 'verdict', 'why', 'word']);
+    expect(dashboardPage({ versions: [{ name: 'One', evaluation }] })).not.toContain('Send the question');
+    // Each case has its own steps, and they stand below the verdict of the judge, not below that of the rule.
+    for (const { id } of cases) {
+      const lines = evaluation.why(id);
+      const [rule, judge, sent] = ['Ask short', 'Ask tone', 'Send the question'].map((name) => lines.findIndex((line) => line.includes(name)));
+      expect([rule! >= 0, judge! > rule!, sent! > judge!], id).toEqual([true, true, true]);
+    }
   });
 
   it('costs nothing the second time, also when two versions are compared', async () => {

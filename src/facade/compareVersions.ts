@@ -1,9 +1,8 @@
-import { compareChart, type Changes } from '../compare/index.js';
+import type { Changes } from '../compare/index.js';
 import { admitCases, type Case } from '../expectation/index.js';
 import { readAll } from '../recording/index.js';
 import { admitStrategies } from '../strategy/index.js';
 import { usualAtOnce, type Bring } from './evaluate.js';
-import { runChart } from './runChart.js';
 
 /**
  * Judges two versions of an agent on the same questions, and shows for each case what changed and where it started.
@@ -19,6 +18,9 @@ export async function compareVersions(input: {
   const { before, after, strategies = [], atOnce = usualAtOnce } = input;
   const cases = admitCases(input.cases);
   const own = admitStrategies(strategies, atOnce);
-  const { state } = await runChart<{ changes: Changes }>(compareChart(cases, readAll(before), readAll(after), own, atOnce));
+  const read = [readAll(before), readAll(after)] as const;
+  // Loaded only now, so that a program that never compares does not wait for it.
+  const [{ compareChart }, { runChart }] = await Promise.all([import('../compare/index.js'), import('../running/index.js')]);
+  const { state } = await runChart<{ changes: Changes }>(compareChart(cases, ...read, own, atOnce));
   return state.changes;
 }

@@ -2,7 +2,7 @@ import { flowChart } from 'footprintjs';
 
 import type { Case } from '../expectation/index.js';
 import type { SavedRun } from '../recording/index.js';
-import { ask, lookAt, type Cell, type Strategy } from '../strategy/index.js';
+import { ask, lookAt, type Strategy, type ToldCell } from '../strategy/index.js';
 import type { Item } from './facts.js';
 import type { Facts, RuleName } from './rules.js';
 
@@ -32,9 +32,9 @@ export const looksOf = (items: readonly Item[], strategies: readonly Strategy[])
 export function lookOnce(strategies: readonly Strategy[], items: readonly Item[], cases: readonly Case[], runs: readonly SavedRun[]) {
   const [strategyOf, caseOf, runOf] = [new Map(strategies.map((one) => [one.name, one])), new Map(cases.map((one) => [one.id, one])), new Map(runs.map((one) => [one.id, one]))];
   return ({ at, column }: LookItem) =>
-    flowChart<Cell>(
+    flowChart<ToldCell>(
       `Ask ${column}`,
-      async (scope): Promise<Cell> => {
+      async (scope): Promise<ToldCell> => {
         const { caseId, runId } = items[at]!;
         const cell = await ask(strategyOf.get(column)!, lookAt(caseOf.get(caseId)!, runOf.get(runId!)!));
         return Object.assign(scope, cell) && cell;

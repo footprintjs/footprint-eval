@@ -1,5 +1,5 @@
 import { conflictsOf, misfits, unusedTools, type Case } from '../expectation/index.js';
-import { honestyOf, type Honesty } from '../honesty/index.js';
+import type { Honesty } from '../honesty/index.js';
 import type { SavedRun } from '../recording/index.js';
 import { sameWords } from '../wording/index.js';
 import type { Facts, RuleName } from './rules.js';
@@ -36,7 +36,6 @@ function itemOf(one: Case, run: SavedRun, shared: Pick<Facts, 'conflicts'> & { v
     caseId: one.id,
     runId: run.id,
     ...(answer !== undefined && { answer }),
-    honesty: honestyOf(run.recording),
     facts: {
       ...shared,
       hasRun: true,
@@ -51,6 +50,17 @@ function itemOf(one: Case, run: SavedRun, shared: Pick<Facts, 'conflicts'> & { v
     },
     details: { ...details, 'does-not-fit': wrong?.join(', and ') ?? '', 'tool-not-used': `${unused.join(' and ')} did not both run and work` },
   };
+}
+
+/**
+ * Adds what each run's own record says about its answer. Only this check needs AgentFootprint,
+ * which takes longer to load than everything else together. So it is loaded here, and only when there is a run.
+ */
+export async function withHonesty(items: readonly Item[], runs: readonly SavedRun[]): Promise<readonly Item[]> {
+  if (items.every(({ runId }) => runId === undefined)) return items;
+  const { honestyOf } = await import('../honesty/index.js');
+  const recordings = new Map(runs.map(({ id, recording }) => [id, recording]));
+  return items.map((item) => (item.runId === undefined ? item : { ...item, honesty: honestyOf(recordings.get(item.runId)!) }));
 }
 
 /** At least two different questions, and one and the same answer to all of them. */

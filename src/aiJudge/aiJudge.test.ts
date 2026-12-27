@@ -44,6 +44,11 @@ describe('what leaves the computer', () => {
     expect(JSON.parse(sent[0]!.messages[0]!.content)).toMatchObject({ expected: { says: [['38115', '38,115']], neverSays: ['North'] } });
     expect(JSON.stringify(sent[1])).not.toMatch(/38,115|North/);
   });
+  it.each([{ says: ['38115'] }, { neverSays: ['North'] }])('is asked when the case expects anything to compare with: %j', async (expected) => {
+    const { sent, provider } = pretended();
+    await aiJudge(settings(provider))(meaning).judge(look({ expect: expected }));
+    expect(sent.map(({ messages }) => (JSON.parse(messages[0]!.content) as { expected: unknown }).expected)).toEqual([expected]);
+  });
   it('is nothing when a case expects no words to compare with', async () => {
     const { sent, provider } = pretended();
     for (const expected of [{}, { says: [], uses: ['read_site'] }]) expect(await aiJudge(settings(provider))(meaning).judge(look({ expect: expected }))).toMatchObject({ verdict: 'cannot tell', why: 'the case does not say what the answer should say' });

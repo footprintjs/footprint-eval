@@ -54,3 +54,25 @@ export function purseWith(limit: number): Purse {
     spent: () => counted,
   };
 }
+
+/** The money of one call. */
+export interface OneCall {
+  /** False when the limit could be passed. Then nothing is set aside. */
+  readonly setAside: (most: number) => Promise<boolean>;
+  /** Gives back what it did not cost. Only the first time counts, so it can always be called at the end. */
+  readonly close: (real?: number) => void;
+}
+
+export function oneCallOn({ take }: Pick<Purse, 'take'>): OneCall {
+  let giveBack: ((real?: number) => void) | undefined;
+  return {
+    setAside: async (most) => {
+      giveBack = await take(most);
+      return giveBack !== undefined;
+    },
+    close: (real) => {
+      giveBack?.(real);
+      giveBack = undefined;
+    },
+  };
+}

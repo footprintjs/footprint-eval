@@ -1,4 +1,4 @@
-import { cannotTell, type Cell, type Strategy, type Verdict } from '../strategy/index.js';
+import { cannotTell, withoutSteps, type Cell, type Strategy, type ToldCell, type Verdict } from '../strategy/index.js';
 import type { Item } from './facts.js';
 import { sentenceOf, type Ruling } from './judgeOne.js';
 import { nothingToSee, type LookItem } from './looks.js';
@@ -37,9 +37,9 @@ function honesty({ honesty: said }: Ruling, unseen: RuleName | undefined): Cell 
 }
 
 /** Puts every opinion into its row and its column. A run without an answer gets the reason instead. */
-export function withCells(rulings: readonly Ruling[], items: readonly Item[], strategies: readonly Strategy[], looks: readonly LookItem[], cells: readonly Cell[]): readonly Judged[] {
+export function withCells(rulings: readonly Ruling[], items: readonly Item[], strategies: readonly Strategy[], looks: readonly LookItem[], cells: readonly ToldCell[]): readonly Judged[] {
   const own = rulings.map((): Cell[] => []);
-  looks.forEach(({ at }, i) => own[at]!.push(cells[i]!));
+  looks.forEach(({ at }, i) => own[at]!.push(withoutSteps(cells[i]!)));
   return rulings.map((ruling, at) => {
     const unseen = nothingToSee(items[at]!.facts);
     return { ...ruling, cells: [correctness(ruling), honesty(ruling, unseen), ...(unseen === undefined ? own[at]! : strategies.map(({ name }) => cannotTell(name, sentenceOf(unseen))))] };
