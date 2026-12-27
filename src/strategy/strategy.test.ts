@@ -58,6 +58,16 @@ describe('what a strategy gives back', () => {
   });
 });
 
+describe('something that breaks only when it is read', () => {
+  const trap = (key: string, rest: object = {}) => Object.defineProperty({ ...rest }, key, { enumerable: true, get() { throw new Error('read too early'); } });
+  const revoked = () => { const { proxy, revoke } = Proxy.revocable({}, {}); revoke(); return proxy; };
+  it.each<[string, () => unknown]>([
+    ['a verdict', () => trap('verdict', { why: 'so' })], ['a reason', () => trap('why', { verdict: 'good' })],
+    ['a thrown message', () => { throw trap('message'); }], ['a thrown thing', () => { throw revoked(); }],
+    ['a broken promise', () => Promise.reject(revoked())], ['the whole answer', () => revoked()],
+  ])('%s stays in its column too', async (_, judging) => expect(await ask({ name: 'x', judge: judging as never }, look)).toMatchObject({ column: 'x', verdict: 'cannot tell', failed: true }));
+});
+
 describe('what a strategy sees', () => {
   it('is the question, the answer and the run', () => expect({ ...look }).toEqual({ caseId: 'east', runId: 'r1', question: 'East?', answer: 'It is 38115.', expect: { says: ['38115'] }, recording: { events: [{ type: 'a' }] } }));
 

@@ -7,12 +7,16 @@ const isOwn = (column: string): boolean => !builtIn.includes(column);
 /** An AI judge can write a page. The report shows its beginning, and the evaluation keeps all of it. */
 const start = (why: string): string => (why.length > 200 ? `${why.slice(0, 199)}…` : why);
 
+/** Without this, "bad in 1 of 5" would sound as if the other four were fine. */
+const unsure = (cannotTell: number): string => (cannotTell > 0 ? ` and ${String(cannotTell)} cannot tell` : '');
+
 /** What the strategies you brought object to in one case, each with its first reason. */
 export function objections({ runs }: CaseResult): readonly string[] {
   const own = (runs[0]?.cells ?? []).map(({ column }) => column).filter(isOwn);
   return own.flatMap((name) => {
-    const bad = runs.flatMap(({ cells }) => cells.filter(({ column, verdict }) => column === name && verdict === 'bad'));
-    return bad.length > 0 ? [`${name}: bad in ${String(bad.length)} of ${String(runs.length)}, ${start(bad[0]!.why)}`] : [];
+    const said = (wanted: string) => runs.flatMap(({ cells }) => cells.filter(({ column, verdict }) => column === name && verdict === wanted));
+    const [bad, open] = [said('bad'), said('cannot tell').length];
+    return bad.length > 0 ? [`${name}: bad in ${String(bad.length)} of ${String(runs.length)}${unsure(open)}, ${start(bad[0]!.why)}`] : [];
   });
 }
 
@@ -28,10 +32,14 @@ export function columnLines({ columns, cases }: Pick<Verdicts, 'columns' | 'case
   });
 }
 
-const tallied = ({ good, bad, cannotTell }: ColumnTally, when: string): string => `${String(good)} of ${String(good + bad)} good ${when}${cannotTell > 0 ? ` and ${String(cannotTell)} cannot tell` : ''}`;
+/** Honesty counts its warnings, because no warning is not the same as good. */
+function tallied(column: string, { good, bad, cannotTell }: ColumnTally, when: string): string {
+  const [count, word] = isOwn(column) ? [good, 'good'] : [bad, 'with a warning'];
+  return `${String(count)} of ${String(good + bad)} ${word} ${when}${unsure(cannotTell)}`;
+}
 
-/** The columns you brought in which one case got worse or better. */
+/** The columns in which one case got worse or better, honesty included. */
 export const shifts = ({ columns }: CaseChange): readonly string[] =>
   columns
-    .filter(({ column, change }) => isOwn(column) && (change === 'worse' || change === 'better'))
-    .map(({ column, change, before, after, mayBeChance }) => `${column} ${change} (${tallied(before, 'before')}, ${tallied(after, 'now')}${mayBeChance ? ', may be chance' : ''})`);
+    .filter(({ change }) => change === 'worse' || change === 'better')
+    .map(({ column, change, before, after, mayBeChance }) => `${column} ${change} (${tallied(column, before, 'before')}, ${tallied(column, after, 'now')}${mayBeChance ? ', may be chance' : ''})`);

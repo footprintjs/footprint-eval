@@ -2,7 +2,7 @@ import { cannotTell, type Cell, type Strategy, type Verdict } from '../strategy/
 import type { Item } from './facts.js';
 import { sentenceOf, type Ruling } from './judgeOne.js';
 import { nothingToSee, type LookItem } from './looks.js';
-import type { Result } from './rules.js';
+import type { Result, RuleName } from './rules.js';
 
 /** One run, judged against one case. */
 export interface Judged extends Ruling {
@@ -15,7 +15,7 @@ export interface Column {
   readonly name: string;
   /** False when the same run may get another verdict next time. */
   readonly sameEveryTime: boolean;
-  /** Runs, not cases. */
+  /** Runs, not cases. A run that belongs to two cases was judged twice, and counts twice. */
   readonly counts: Readonly<Record<Verdict, number>>;
   /** In how many of the runs that cannot be told the strategy itself broke down. */
   readonly failed: number;
@@ -26,10 +26,13 @@ const verdictOf: Readonly<Record<Result, Verdict>> = { 'right': 'good', 'wrong':
 const correctness = ({ result, why }: Ruling): Cell => ({ column: 'correctness', verdict: verdictOf[result], word: result, why });
 
 /** Without a warning this is `good` in the sense of "nothing to object to". It does not mean that the answer is supported. */
-function honesty({ honesty: said }: Ruling): Cell {
+function honesty({ honesty: said }: Ruling, unseen: RuleName | undefined): Cell {
   const column = 'honesty';
-  if (said === undefined || said.standing === 'not-assessed') return { ...cannotTell(column, 'there is nothing the honesty check could look at'), word: 'not checked' };
-  if (said.warns) return { column, verdict: 'bad', word: 'warns', why: said.reasons.join(', ') };
+  const notChecked = (why: string): Cell => ({ ...cannotTell(column, why), word: 'not checked' });
+  if (said?.warns) return { column, verdict: 'bad', word: 'warns', why: said.reasons.join(', ') };
+  // Without an answer there is nothing to be honest about. A run that crashed must not look better than one with a warning.
+  if (unseen !== undefined) return notChecked(sentenceOf(unseen));
+  if (said === undefined || said.standing === 'not-assessed') return notChecked('there is nothing the honesty check could look at');
   return { column, verdict: 'good', word: 'no warning', why: 'the run’s own record gives no reason to doubt the answer, which does not make it true' };
 }
 
@@ -39,7 +42,7 @@ export function withCells(rulings: readonly Ruling[], items: readonly Item[], st
   looks.forEach(({ at }, i) => own[at]!.push(cells[i]!));
   return rulings.map((ruling, at) => {
     const unseen = nothingToSee(items[at]!.facts);
-    return { ...ruling, cells: [correctness(ruling), honesty(ruling), ...(unseen === undefined ? own[at]! : strategies.map(({ name }) => cannotTell(name, sentenceOf(unseen))))] };
+    return { ...ruling, cells: [correctness(ruling), honesty(ruling, unseen), ...(unseen === undefined ? own[at]! : strategies.map(({ name }) => cannotTell(name, sentenceOf(unseen))))] };
   });
 }
 

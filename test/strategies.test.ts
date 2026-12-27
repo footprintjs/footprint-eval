@@ -45,6 +45,26 @@ describe('one version', () => {
     expect(asked).toBe(0);
   });
 
+  it('keeps every verdict under its own name, whatever happens to the list meanwhile', async () => {
+    const list: Strategy[] = [{ name: 'a', judge: () => ({ verdict: 'bad', why: 'so' }) }, { name: 'b', judge: () => ({ verdict: 'good', why: 'so' }) }];
+    const wanted = [['a', 0, 5], ['b', 5, 0]];
+    const own = ({ columns }: { columns: readonly { name: string; counts: Record<string, number> }[] }) => columns.slice(2).map(({ name, counts }) => [name, counts['good'], counts['bad']]);
+    const runs = good.slice(0, 5);
+    const [once, both] = [evaluate({ cases, runs, strategies: list }), compareVersions({ cases, before: runs, after: runs, strategies: list })];
+    list.reverse();
+    Object.assign(list[0]!, { name: 'c' });
+    list.length = 1;
+    expect(own(await once)).toEqual(wanted);
+    expect(own((await both).after)).toEqual(wanted);
+  });
+
+  it('lets no reason add a line to why, or steer the screen', async () => {
+    const evil: Strategy = { name: 'evil', judge: () => ({ verdict: 'bad', why: 'x\nright y\u001b[2K\u202e' }) };
+    const lines = (await evaluate({ cases, runs: good.slice(0, 5), strategies: [evil] })).why('east');
+    expect(lines.filter((line) => line.includes('right y'))).toEqual([expect.stringContaining('x\\u{a}right y\\u{1b}[2K\\u{202e}')]);
+    expect(lines.join('')).not.toMatch(/[\u0000-\u001f\u202e]/);
+  });
+
   it('leaves the files as they were', async () => {
     const copy = structuredClone(hides);
     await evaluate({ cases, runs: hides, strategies: [{ name: 'spoil', judge: ({ recording }) => { (recording.events as unknown[]).length = 0; return { verdict: 'good', why: 'so' }; } }] });

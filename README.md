@@ -98,7 +98,7 @@ A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole 
 - **At most 8 looks run at once**, or what you set with `atOnce`. There is no time limit, so give a strategy that uses the network its own.
 - **Nothing is remembered.** Every `evaluate` asks again, and `compareVersions` asks about the runs of both versions. If that costs money, keep the verdicts yourself, by `runId`.
 
-`evaluation.columns` counts every column, and `runs[…].cells` holds one cell per column. There, `verdict` is one of the three words above, and `word` is the column's own: a run without an honesty warning is `good` in the sense of "nothing to object to", and its word is `no warning`.
+`evaluation.columns` counts every column, and `runs[…].cells` holds one cell per column. There, `verdict` is one of the three words above, and `word` is the column's own: a run without an honesty warning is `good` in the sense of "nothing to object to", and its word is `no warning`. A run without an answer is `not checked`, unless its record gives a warning.
 
 ### The same in common words
 
@@ -151,7 +151,7 @@ The honesty check cannot see that fault, because the tool says it looked everywh
 const broken = changes.cases.filter(({ change, mayBeChance }) => change === 'broke' && !mayBeChance);
 ```
 
-**Your strategies are compared too.** Pass `strategies` to `compareVersions`, and every case also says in which column it got worse or better. That never changes whether the case broke. With many columns, one of them looks worse by luck more easily, so all columns beside correctness share the one time in 20. With five runs on both sides, that leaves room for six of them, honesty included. With more, every change in them may be chance.
+**Your strategies are compared too.** Pass `strategies` to `compareVersions`, and every case also says in which column it got worse or better. Honesty does so without any strategy. That never changes whether the case broke. With many columns, one of them looks worse by luck more easily, so all columns beside correctness share the one time in 20. With five runs on both sides, that leaves room for six of them, honesty included. With four runs it is honesty alone. With more columns than that, every change in them may be chance.
 
 **Noise is measured, not guessed.** A case that broke is compared with the old runs that were right, and a case that was fixed with the old runs that were wrong. A field that differs between two of those, at the same step, proves nothing. With only one such run the comparison says that it cannot know. When a real change may hide in such a field, the report names the field. A tool that returns JSON as text is compared field by field.
 
