@@ -1,0 +1,30 @@
+body { margin: 0; }
+main { box-sizing: border-box; min-height: 100vh; padding: 32px max(20px, calc((100% - 1040px) / 2)) 48px; color: var(--vzf-ink); font-family: var(--vzf-font-body, system-ui); background: var(--vzf-paper); }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 20px; text-wrap: balance; }
+h2 { font-size: 18px; margin: 0 0 6px; }
+h3 { font-size: 14px; margin: 16px 0 0; }
+/* Words from a file may be long, or turn the direction of the writing. Neither may reach what stands beside them. */
+.text, li, button { unicode-bidi: isolate; overflow-wrap: anywhere; }
+blockquote { margin: 10px 0 14px; line-height: 1.5; white-space: pre-wrap; }
+.note, figcaption span, legend, ul { color: var(--vzf-ink-soft); font-size: 14px; line-height: 1.5; margin: 0; max-width: 75ch; }
+nav { display: flex; flex-wrap: wrap; gap: 16px 32px; margin-bottom: 20px; }
+fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+legend { padding: 0 0 6px; }
+button { font: inherit; font-size: 14px; padding: 7px 12px; border: 1px solid var(--vzf-line); border-radius: 6px; background: var(--vzf-surface); color: var(--vzf-ink); cursor: pointer; }
+button[aria-pressed='true'] { background: var(--vzf-brand); border-color: var(--vzf-brand); color: var(--vzf-on-brand, #fff); }
+button:focus-visible { outline: 2px solid var(--vzf-focus); outline-offset: 2px; }
+.top { display: grid; grid-template-columns: minmax(0, 560px) minmax(0, 1fr); gap: 32px; margin-bottom: 32px; }
+figure { margin: 0; }
+figcaption { display: grid; gap: 2px; margin-bottom: 8px; }
+figure, main > section { min-width: 0; overflow-x: auto; }
+aside { border-left: 1px solid var(--vzf-line); padding-left: 24px; max-height: 420px; overflow-y: auto; }
+dl { margin: 0; display: grid; gap: 10px; font-size: 14px; line-height: 1.45; }
+dt { color: var(--vzf-ink-soft); }
+dd { margin: 0; }
+/* With many columns the table scrolls sideways, and the question stays readable. */
+.vzf-table :is(th, td):first-child { min-width: min(280px, 55vw); }
+.vzf-table td:not(:first-child) { white-space: nowrap; }
+.bad { color: var(--vzf-danger-deep); }
+main > section .note { margin-bottom: 12px; }
+ul { margin: 16px 0 12px; padding-left: 18px; }
+@media (max-width: 800px) { .top { grid-template-columns: minmax(0, 1fr); } aside { border-left: 0; padding-left: 0; max-height: none; } }

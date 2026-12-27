@@ -100,6 +100,26 @@ A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole 
 
 `evaluation.columns` counts every column, and `runs[…].cells` holds one cell per column. There, `verdict` is one of the three words above, and `word` is the column's own: a run without an honesty warning is `good` in the sense of "nothing to object to", and its word is `no warning`.
 
+### See it as a page
+
+```ts
+import { writeFileSync } from 'node:fs';
+import { dashboardPage } from 'footprint-eval/dashboard';
+
+writeFileSync('dashboard.html', dashboardPage({
+  versions: [
+    { name: 'Version 1', evaluation: await evaluate({ cases, runs: before, strategies }) },
+    { name: 'Version 2', evaluation: await evaluate({ cases, runs: after, strategies }) },
+  ],
+}));
+```
+
+Open the file in your browser. It shows a bar chart per version, every question with every column, and behind each row the answers with their reasons. One version is enough, too. The page is drawn with [vizfootprint](https://github.com/footprintjs/vizfootprint). It is one file that needs no server and no network, and you install nothing for it. It can neither load anything nor send anything away, but it holds all questions, answers and reasons, so think before you pass it on.
+
+"Cannot tell" has a bar of its own. Otherwise a strategy that broke down everywhere would look like one without objections. The page shows no "may be chance" and no first difference. For those, use `compareVersions`.
+
+`npm run build`, then `npx tsx examples/dashboard.ts` makes one for free.
+
 ### The same in common words
 
 | Common word | Here |
@@ -172,6 +192,7 @@ The evaluation and the comparison are [footprintjs](https://github.com/footprint
 | [`chance`](src/chance) | Could this difference be luck? |
 | [`compare`](src/compare) | Two evaluations, and what changed between them |
 | [`report`](src/report) | The results as plain text |
+| [`dashboard`](src/dashboard) | The results as one HTML page, with a door of its own |
 | [`facade`](src/facade) | The two functions you call |
 
 ## What it cannot do
