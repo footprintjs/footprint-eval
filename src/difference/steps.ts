@@ -20,9 +20,9 @@ interface Known {
 /**
  * Steps that come and go by themselves. A model streams the same text in different pieces each time, and the whole text is
  * in the step that ends the call. Many models also decide anew before each call whether to think, so a thought that is
- * there in one run and not in the next is no other way of working.
+ * there in one run and not in the next is no other way of working. Nor is it one when AgentFootprint drops an old thought.
  */
-const comeAndGo = new Set(['agentfootprint.stream.token', 'agentfootprint.stream.thinking_delta', 'agentfootprint.stream.thinking_end']);
+const comeAndGo = new Set(['stream.token', 'stream.thinking_delta', 'stream.thinking_end', 'agent.thinking_omitted'].map((name) => `agentfootprint.${name}`));
 
 export const kind = ({ type }: Step): string => named(type.replace(/^agentfootprint\./, ''));
 
@@ -43,17 +43,21 @@ export function stepsOf(events: readonly Step[]): readonly NamedStep[] {
 }
 
 /**
- * AgentFootprint's own counts of time and size, and its own call ids. They follow from a change and never cause one, and
- * two runs can agree on a size by chance, so running twice does not always show it as noise. Only its own fields: what a
- * tool returns lies deeper, under `result`, and a `latencyMs` in there is a value like any other.
+ * AgentFootprint's own counts of time, size and money, and its own call ids. They follow from a change and never cause one,
+ * and two runs can agree on a size by chance, so running twice does not always show it as noise. Only its own fields: what
+ * a tool returns lies deeper, under `result`, and a `latencyMs` in there is a value like any other.
  */
-const bookkeeping = /^(\w*(Ms|Chars|Tokens)|usage\..+|budget\..+|sourceBreakdown\..+\.chars|(history\[\d+\]\.(toolCalls\[\d+\]\.)?)?(callOccurrenceKey(\[\d+\])?|toolCallId))$/;
+const bookkeeping =
+  /^(\w*(Ms|Chars|Tokens)|(cumulative\.)?(tokensInput|tokensOutput|estimatedUsd)|usage\..+|budget\..+|sourceBreakdown\..+\.chars|(history\[\d+\]\.(toolCalls\[\d+\]\.)?)?(callOccurrenceKey(\[\d+\])?|toolCallId))$/;
 
 /**
- * The copy of a thought in the conversation, and `replay`: AgentFootprint's notes for sending the message once more. The
- * notes count the thoughts and hold ids and fingerprints. The model, the prompt and the words themselves are compared where they stand.
+ * What a thought leaves behind in other steps:
+ * - `thinkingBlocks` is its copy in the conversation, and Gemini's lies in `providerMeta`.
+ * - `replay` holds the notes for sending a message once more: ids, fingerprints and the order of its parts. Only the name
+ *   of the model in there counts, because an agent that just says "anthropic" has it nowhere else.
+ * - `contextChange` says what is new since the last thought, so it is there only after one. What is new has its own step.
  */
-const thought = /^history\[\d+\]\.(thinkingBlocks|replay)(?![^.[])/;
+const thought = /^(contextChange|history\[\d+\]\.(thinkingBlocks|replay(?!\.binding\.model$)|toolCalls\[\d+\]\.providerMeta))(?![^.[])/;
 
 /** Fields that say nothing about what a version does. */
 export const isBeside = (path: string): boolean => bookkeeping.test(path) || thought.test(path);
