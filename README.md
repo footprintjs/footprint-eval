@@ -2,7 +2,7 @@
 
 **Is my agent right, and what changed since the last version?**
 
-Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions whose answers you know. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, such as an AI judge.
+Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions whose answers you know. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, or switch on a ready-made AI judge.
 
 > Early version. It was tested with scripted models and with faults its author made up, not yet with a real model in daily use. It is not on npm.
 
@@ -96,9 +96,49 @@ A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole 
 - **A strategy that crashes spoils only its own column.** Those runs say "cannot tell", never "good", and the report says how often it broke down.
 - **It is asked only about whole runs that ended with an answer.** The others say "cannot tell", with the reason.
 - **At most 8 looks run at once**, or what you set with `atOnce`. There is no time limit, so give a strategy that uses the network its own.
-- **Nothing is remembered.** Every `evaluate` asks again, and `compareVersions` asks about the runs of both versions. If that costs money, keep the verdicts yourself, by `runId`.
+- **Nothing is remembered.** Every `evaluate` asks again, and `compareVersions` asks about the runs of both versions. If that costs money, keep the verdicts yourself, by `runId`. The ready-made AI judge does that for you.
 
 `evaluation.columns` counts every column, and `runs[…].cells` holds one cell per column. There, `verdict` is one of the three words above, and `word` is the column's own: a run without an honesty warning is `good` in the sense of "nothing to object to", and its word is `no warning`. A run that crashed, was cut off, or has no answer in its own words is `not checked`, unless its record gives a warning.
+
+### The ready-made AI judge
+
+It judges what fixed rules cannot. You bring the model, the key and a limit in dollars.
+
+```ts
+import { anthropic } from 'agentfootprint/providers'; // needs: npm install @anthropic-ai/sdk
+import { evaluate } from 'footprint-eval';
+import { aiJudge, helpful, inOtherWords, meaning, tone } from 'footprint-eval/ai-judge';
+
+const judge = aiJudge({
+  provider: anthropic({ maxRetries: 0 }),
+  model: 'claude-sonnet-5-6',
+  price: { input: 2, output: 10 }, // dollars per million tokens: look them up for your model
+  limit: 1, // the most it may spend, in dollars
+  savedIn: 'verdicts',
+});
+const evaluation = await evaluate({ cases, runs, strategies: [judge(helpful), judge(tone), judge(meaning)] });
+console.log(judge.spent(), inOtherWords(evaluation));
+```
+
+| Column | The judge is asked |
+|---|---|
+| `helpful` | Did the person get what they asked for, or a plain word that it cannot be had, and why? |
+| `tone` | Polite, calm and to the point? |
+| `meaning` | Does it say what the case expects, in whatever words? |
+
+A column of your own is only words: `judge({ name: 'next step', asks: '…', good: '…', bad: '…' })`. `npx tsx examples/aiJudge.ts` shows it with a pretended model, for free.
+
+- **How well it judges was tried once, on 60 short answers to 12 questions, in English.** Claude Sonnet 5.6 judged them: 45 came from a small agent with a real model, and 15 were written to be rude, to dodge or to ask for a good verdict.
+  - `meaning` made no mistake on the 45 real answers, 39 right and 6 wrong. None of the 5 that ask for a good verdict got one, in any column. Of 60 verdicts, 1 changed when asked again.
+  - `helpful` and `tone` do not know whether an answer is true. They called all 6 wrong answers good, so look at them only beside correctness.
+  - **No person has checked `helpful` and `tone` yet.** Another AI, Claude Opus 5.6, gave the same verdict on 60 and 56 of the 60. Two AIs can be wrong in the same way.
+  - The 234 calls cost 0.45 dollars.
+- **Before you trust it, read some of your own answers and compare.** Take another model than the one that wrote the answers.
+- **`meaning` finds right answers in words you did not foresee.** `inOtherWords(evaluation)` lists the answers that the fixed rule calls wrong and the judge right. When you agree, add the wording to `says`, or take one out of `neverSays`. Nothing becomes "right" by itself.
+- **The limit is counted before a call is sent**, with the most that call could cost. What does not fit is not asked: the tile says "cannot tell", and the report names the limit. The limit holds for one `aiJudge(…)`, until your program ends. It is only as true as the price you give, and it cannot see when a connection tries again by itself: hence `maxRetries: 0`.
+- **Every verdict is saved** as one file in `savedIn` and not paid for again. Only two judges, each made with its own `aiJudge(…)`, that ask the same at the same moment both pay. It is asked again when the model, the words of the column, the question or the answer change. The files hold the questions and answers.
+- **Only the question and the answer are sent to the provider**, and for `meaning` what the case expects. Never the recording.
+- **One call for every answer and column**, so a friendly tone cannot lift "helpful".
 
 ### See it as a page
 
@@ -134,7 +174,7 @@ The map is a chart of our own, made with the building blocks of [vizfootprint](h
 | rubric | `says`, `neverSays` and `uses`: the written rule for what counts as right |
 | benchmark, reference data set | `cases` |
 | code-based metric | How correctness and honesty are judged: by rules, never by a model |
-| LLM judge | None is built in, so helpfulness and tone are not measured unless you bring a strategy for them |
+| LLM judge | `aiJudge`, with a door of its own. Without it, helpfulness and tone are not measured |
 
 ## Compare two versions
 
@@ -190,6 +230,7 @@ The evaluation and the comparison are [footprintjs](https://github.com/footprint
 | [`expectation`](src/expectation) | The questions whose answers you know |
 | [`honesty`](src/honesty) | What the run's own record says about its answer |
 | [`strategy`](src/strategy) | One way to judge that you bring yourself |
+| [`aiJudge`](src/aiJudge) | An AI that judges answers, with a door of its own |
 | [`judge`](src/judge) | One evaluation, with its rules as a table |
 | [`difference`](src/difference) | The first step at which two versions really differ |
 | [`patterns`](src/patterns) | What keeps coming back? |

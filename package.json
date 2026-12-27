@@ -18,6 +18,10 @@
     "./dashboard": {
       "types": "./dist/dashboard/index.d.ts",
       "default": "./dist/dashboard/index.js"
+    },
+    "./ai-judge": {
+      "types": "./dist/aiJudge/index.d.ts",
+      "default": "./dist/aiJudge/index.js"
     }
   },
   "files": ["dist"],

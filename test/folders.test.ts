@@ -19,6 +19,7 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   compare: ['chance', 'difference', 'expectation', 'judge', 'patterns', 'recording', 'strategy'],
   report: ['compare', 'difference', 'judge', 'strategy'],
   dashboard: ['judge', 'report', 'strategy'],
+  aiJudge: ['judge', 'strategy'],
   facade: ['compare', 'expectation', 'judge', 'recording', 'report', 'strategy'],
 };
 const folders = readdirSync(src, { withFileTypes: true }).filter((one) => one.isDirectory()).map(({ name }) => name);
@@ -41,7 +42,13 @@ describe.each(folders)('%s', (folder) => {
   });
 });
 
-it('only honesty knows AgentFootprint, so the rest reads files and nothing else', () => {
+it('only honesty and the AI judge know AgentFootprint, so the rest reads files and nothing else', () => {
   const users = folders.filter((folder) => filesOf(folder).some((file) => importsOf(join(src, folder, file)).some((from) => from.startsWith('agentfootprint'))));
-  expect(users).toEqual(['honesty']);
+  expect(users.sort()).toEqual(['aiJudge', 'honesty']);
+});
+
+it('nobody gets the AI judge without asking at its own door, because it can spend money', () => {
+  const doors = [join(src, 'index.ts'), ...folders.flatMap((folder) => filesOf(folder).map((file) => join(src, folder, file)))];
+  const inside = join(src, 'aiJudge');
+  expect(doors.filter((path) => !path.startsWith(inside) && importsOf(path).some((from) => from.includes('aiJudge')))).toEqual([]);
 });
