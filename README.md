@@ -72,8 +72,8 @@ Without the inner list, `says: ['2', 'two']` asks for both. Two words are never 
 
 | Common word | Here |
 |---|---|
-| metric: correctness | The result, "right" or "wrong". Is the answer true? |
-| metric: honesty | The honesty check. Did the agent claim only what its own record supports? |
+| metric: correctness | The result. Does the answer say what you expect, and did the tools it must use work? |
+| metric: honesty | The honesty check. Does the run's own record give a reason to doubt the answer, such as a failed tool or a search with gaps? No warning does not mean that the answer is supported. Invented numbers are noticed only when the agent was built with `.namesAndNumbersFromEvidence()` |
 | rubric | `says`, `neverSays` and `uses`: the written rule for what counts as right |
 | benchmark, reference data set | `cases` |
 | code-based metric | How everything is judged here: by rules, never by a model |

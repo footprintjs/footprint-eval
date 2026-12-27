@@ -60,6 +60,13 @@ describe('one run, judged', () => {
     const { cases: judged } = await judge([{ ...good, question: 'How many?', answer: '2 are open.' }], { all });
     expect(judged.map(({ result }) => result)).toEqual(['contradiction', 'contradiction']);
   });
+  it('names all cases that leave no right answer together, not one of them alone', async () => {
+    const no = (id: string, word: string): Case => ({ id, question: 'How many?', expect: { neverSays: [word] } });
+    const all: Case[] = [{ id: 'either', question: 'How many?', expect: { says: [['2', 'two']] } }, no('no digit', '2'), no('no word', 'two')];
+    const { cases: [either] } = await judge([{ ...good, question: 'How many?', answer: '2 are open.' }], { all });
+    expect(either?.runs[0]?.why).toBe('it cannot be right together with no digit and no word');
+    expect(rules.find(({ then }) => then === 'cases-conflict')?.label).toBe('other cases ask the same, and no answer could be right for all of them');
+  });
 
   it('says exactly what is missing', async () => {
     expect((await judge([{ ...good, answer: 'No idea' }, south])).cases[0]?.runs[0]?.why).toBe('it does not say "41250"');
