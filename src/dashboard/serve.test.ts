@@ -64,7 +64,9 @@ describe('the dashboard on this computer', () => {
   it('closes although a browser holds a connection on which it has asked for half a page', async () => {
     const board = await serve('x');
     const socket = connect(Number(new URL(board.url).port), '127.0.0.1');
-    await new Promise<void>((ready) => socket.write('GET / HTTP/1.1\r\n', () => ready()));
+    // The answer to the first question shows that the half one behind it has arrived too.
+    socket.write('GET / HTTP/1.1\r\nHost: localhost\r\n\r\nGET / HTTP/1.1\r\n');
+    await new Promise((answered) => socket.once('data', answered));
     const ended = new Promise((end) => socket.on('error', end).on('close', end));
     await open.pop()!.close();
     await ended;
