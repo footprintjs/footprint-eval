@@ -47,6 +47,7 @@ interface Versions {
   readonly after: readonly SavedRun[];
 }
 
+/** Puts one case of both versions side by side: its results, its tallies, and where the runs part ways. */
 export function pairUp(before: CaseResult, after: CaseResult, runs: Versions): Pair {
   const known = reasonsOf(before);
   const tallies = { before: tallyOf(before), after: tallyOf(after) };

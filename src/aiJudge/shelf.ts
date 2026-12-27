@@ -13,6 +13,7 @@ export interface Asked {
   readonly message: string;
 }
 
+/** One name for one question to one model. Another model, instruction or answer gets another name. */
 export const nameOf = ({ provider, model, instructions, message }: Asked): string => createHash('sha256').update(JSON.stringify([provider, model, instructions, message])).digest('hex');
 
 /** For the person who opens the file. */

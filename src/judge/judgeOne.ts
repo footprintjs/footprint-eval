@@ -22,6 +22,7 @@ interface State extends Facts {
   item: Item;
 }
 
+/** A rule as a sentence. */
 export const sentenceOf = (rule: RuleName): string => rules.find(({ then }) => then === rule)?.label ?? otherwise.label;
 
 const verdict = (because: RuleName) => (scope: TypedScope<State>): Ruling => {
@@ -39,11 +40,13 @@ const verdict = (because: RuleName) => (scope: TypedScope<State>): Ruling => {
 
 /** The judge for one run, as a flowchart. Its record says which rule decided, and on which facts. */
 export const judgeOne = (theRules: readonly Rule[] = rules) => () => {
-  const chart = flowChart<State>('Read the facts', (scope) => void Object.assign(scope, scope.item.facts), 'facts').addDeciderFunction(
+  const chart = flowChart<State>('Read the facts', (scope) => void Object.assign(scope, scope.item.facts), 'facts', { description: 'Whether the run ended, whether the tools its case asks for worked, and whether the expected answer is there' }).addDeciderFunction(
     'What does this run show?',
     (scope) => decide(scope, [...theRules], otherwise),
     'judge',
+    'Take the first rule that fits. Right is a rule of its own, so a missing fact never counts as right',
   );
-  for (const [rule, result] of Object.entries(resultOf)) chart.addFunctionBranch(rule, `${result} (${rule})`, verdict(rule as RuleName));
+  // In the order in which they are tried, so that the drawing shows it.
+  for (const rule of [...rules.map(({ then }) => then), otherwise.branch]) chart.addFunctionBranch(rule, `${resultOf[rule]} (${rule})`, verdict(rule), `The result is ${resultOf[rule]}: ${sentenceOf(rule)}`);
   return chart.end().build();
 };

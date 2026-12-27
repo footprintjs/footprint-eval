@@ -1,6 +1,7 @@
 /** What a value holds under a key, and nothing that every object has by birth, such as `constructor`. */
 export const held = (bag: Readonly<Record<string, unknown>>, key: string): unknown => (Object.hasOwn(bag, key) ? bag[key] : undefined);
 
+/** Is this something with keys? */
 export const isBag = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === 'object' && value !== null;
 
 /** How many names all objects in a value have together. Without recursion, because a file can be nested as deep as it likes. */
@@ -25,7 +26,7 @@ function losesNothing(text: string, parsed: unknown): boolean {
   return names === namesIn(parsed);
 }
 
-/** Many tools return their data as one text. When that text is JSON, this gives the data. A text that would lose something stays a text. */
+/** Gives the data in a text of JSON, because many tools return their data as one text. A text that would lose something stays a text. */
 export function opened(value: unknown): unknown {
   if (typeof value !== 'string' || !/^\s*[[{]/.test(value)) return value;
   try {

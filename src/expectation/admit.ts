@@ -1,6 +1,7 @@
 import { contradictsItself } from './conflict.js';
 import type { Case } from './types.js';
 
+/** A case cannot be used. The message says which one and why. */
 export class InvalidCaseError extends Error {
   override readonly name = 'InvalidCaseError';
 }

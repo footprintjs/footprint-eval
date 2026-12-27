@@ -43,8 +43,9 @@ export interface JudgeInput {
   readonly atOnce?: number;
 }
 
-/** Where the two for-eachs keep their branches. `why` finds one run's part of the record by these. */
+/** Where the runs that are judged stand in the record. `why` finds one run by it. */
 export const EACH = 'each';
+/** Where the looks of the strategies stand in the record. */
 export const LOOKS = 'looks';
 
 /** The evaluation as a flowchart: line up cases and runs, judge each pair on its own, let every strategy look, sum up. */
@@ -60,9 +61,10 @@ export function judgeChart({ cases, runs, refused, strategies = [], atOnce = 1 }
       scope.unmatched = runs.filter((run) => !cases.some(({ question }) => question === run.question)).map(({ id }) => id);
     },
     'match',
+    { description: 'By the question. The facts about every run are collected here too' },
   )
-    .addParallelForEach('Judge every run', EACH, { items: (scope) => scope.items as Item[], branch: judgeOne(rules), maxBranches: Math.max(items.length, 1), into: 'rulings', failFast: true })
-    .addParallelForEach('Let every strategy look', LOOKS, { items: (scope) => scope.looks as LookItem[], branch: lookOnce(strategies, items, cases, runs), maxBranches: Math.max(looks.length, 1), into: 'cells', failFast: true, concurrency: atOnce })
+    .addParallelForEach('Judge every run', EACH, { items: (scope) => scope.items as Item[], branch: judgeOne(rules), maxBranches: Math.max(items.length, 1), into: 'rulings', failFast: true }, 'Each one on its own, with the same fixed rules')
+    .addParallelForEach('Let every strategy look', LOOKS, { items: (scope) => scope.looks as LookItem[], branch: lookOnce(strategies, items, cases, runs), maxBranches: Math.max(looks.length, 1), into: 'cells', failFast: true, concurrency: atOnce }, 'Every one you brought, at every whole run that ended with an answer')
     .addFunction(
       'Sum up',
       (scope) => {
@@ -71,6 +73,7 @@ export function judgeChart({ cases, runs, refused, strategies = [], atOnce = 1 }
         scope.verdicts = { cases: results, counts: countsOf(results), columns: columnsOf(judged, strategies), honesty: honestyScore(judged), refused: scope.refused, unmatched: scope.unmatched };
       },
       'sum-up',
+      'One result for every case, and one column for every strategy. There is no total, because it would hide which column is bad',
     )
     .build();
 }

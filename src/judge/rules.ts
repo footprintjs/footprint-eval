@@ -20,7 +20,7 @@ export interface Facts {
 }
 
 /**
- * The first rule that fits decides. "Right" has to be earned by a rule of its own.
+ * What a run shows, as a table of which the first rule that fits decides. "Right" has to be earned by a rule of its own.
  * The order matters: a wrong answer stays wrong, even when a tool did not run.
  */
 export const rules = [
@@ -47,10 +47,12 @@ export const rules = [
 
 export type Rule = (typeof rules)[number];
 
+/** What is said when no rule fits. It never counts as right. */
 export const otherwise = { branch: 'fact-missing', label: 'no rule fits, because a fact is missing' } as const;
 
 export type RuleName = (typeof rules)[number]['then'] | typeof otherwise.branch;
 
+/** Which result each rule leads to. */
 export const resultOf: Readonly<Record<RuleName, Result>> = {
   'earned': 'right',
   'does-not-fit': 'wrong',

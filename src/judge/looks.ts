@@ -24,7 +24,7 @@ export function nothingToSee({ hasRun, whole, failed, ownWords, answered, spoke 
   return spoke ? undefined : 'said-nothing';
 }
 
-/** Every strategy with every run that has an answer. */
+/** Every strategy with every whole run that ended with an answer. */
 export const looksOf = (items: readonly Item[], strategies: readonly Strategy[]): readonly LookItem[] =>
   items.flatMap(({ caseId, facts }, at) => (nothingToSee(facts) === undefined ? strategies.map(({ name }) => ({ at, caseId, column: name })) : []));
 
@@ -40,5 +40,6 @@ export function lookOnce(strategies: readonly Strategy[], items: readonly Item[]
         return Object.assign(scope, cell) && cell;
       },
       'ask',
+      { description: `Ask ${column} about one run. If it breaks down, it spoils only its own column` },
     ).build();
 }

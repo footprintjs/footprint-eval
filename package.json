@@ -19,6 +19,10 @@
       "types": "./dist/dashboard/index.d.ts",
       "default": "./dist/dashboard/index.js"
     },
+    "./patterns": {
+      "types": "./dist/patterns/index.d.ts",
+      "default": "./dist/patterns/index.js"
+    },
     "./ai-judge": {
       "types": "./dist/aiJudge/index.d.ts",
       "default": "./dist/aiJudge/index.js"
@@ -32,6 +36,7 @@
     "build": "tsc -p tsconfig.build.json && node scripts/buildDashboard.mjs",
     "prepare": "npm run build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/dashboard/app",
+    "readmes": "node --import tsx scripts/readmes.ts",
     "test": "vitest run",
     "verify": "npm run typecheck && npm run build && npm test"
   },

@@ -1,7 +1,28 @@
+<!-- Made from the code by `npm run readmes`. Change the code, and not this file. -->
+
 # recording
 
-Turns one saved AgentFootprint run into the few facts an evaluation needs: the question, the model's own answer, the tools that worked, and whether the recording is whole.
+One saved AgentFootprint run, read as the few facts an evaluation needs: the question, the model's own answer, the tools, and whether the recording is whole.
 
-AgentFootprint adds its honesty line below the answer. `answer.ts` takes it off again, with the model's text that the recording keeps. A tool that was refused, never started or reported a failure did not work.
+AgentFootprint adds its honesty line below the answer. It is taken off again, with the model's text that the recording keeps. A tool that was refused, never started or reported a failure did not work.
 
-A file it cannot judge is named with its reason, never skipped in silence. This version judges runs of one agent answering one question. Uses no other folder.
+A file it cannot judge is named with its reason, never skipped in silence. This version judges runs of one agent answering one question.
+
+Uses no other folder. Used by [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`patterns`](../patterns), [`strategy`](../strategy).
+
+## What it offers
+
+- **`readAll`** ([readAll.ts](readAll.ts)): Reads every file it can and names every file it cannot.
+- **`isHidden`** ([hidden.ts](hidden.ts)): Were the contents of this run hidden when it was saved?
+- **`toolCalls`** ([tools.ts](tools.ts)): Every call of a tool that started, in order.
+- **`FORMAT`** ([read.ts](read.ts)): The marker `persistRecording` writes.
+- **`readRecording`** ([read.ts](read.ts)): One parsed file from `persistRecording`, read as the facts an evaluation needs, or the reason it cannot be.
+
+Types: [`ToolCall`](tools.ts), [`RecordedEvent`](types.ts), [`Recording`](types.ts), [`Refused`](types.ts), [`RefusedWhy`](types.ts), [`SavedRun`](types.ts)
+
+## What works inside
+
+- **`finalText`** ([answer.ts](answer.ts)): Takes the model's words out of the text the person got.
+- **`toolsThatWorked`** ([tools.ts](tools.ts)): The names of the tools that worked, each once.
+
+Types: [`FinalText`](answer.ts)

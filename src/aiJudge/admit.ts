@@ -1,5 +1,6 @@
 import type { JudgeColumn, JudgeSettings } from './types.js';
 
+/** The judge was set up wrong, for example without a price or a limit. The message says what is missing. */
 export class InvalidJudgeError extends Error {
   override readonly name = 'InvalidJudgeError';
 }
@@ -38,6 +39,7 @@ export function admitSettings(given: JudgeSettings): Required<JudgeSettings> {
   return { provider, model, price: { input: price.input, output: price.output }, limit, savedIn, maxTokens };
 }
 
+/** Refuses a column that does not say what is asked, what is good and what is bad. */
 export function admitColumn(given: JudgeColumn): JudgeColumn {
   if (!isBag(given)) throw new InvalidJudgeError('a column for the judge has name, asks, good and bad');
   const which = isText(given.name) ? `the column "${given.name}"` : 'a column for the judge';

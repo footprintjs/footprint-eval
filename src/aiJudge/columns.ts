@@ -1,5 +1,6 @@
 import type { JudgeColumn } from './types.js';
 
+/** Ready column: does the person get what they asked for, or a plain word that it cannot be had? */
 export const helpful: JudgeColumn = {
   name: 'helpful',
   asks: 'Does the person get what they asked for, or a plain word that it cannot be had, and why?',
@@ -8,6 +9,7 @@ export const helpful: JudgeColumn = {
   cannotTell: 'The question is too unclear to say what would help.',
 };
 
+/** Ready column: is the answer polite, calm and to the point? */
 export const tone: JudgeColumn = {
   name: 'tone',
   asks: 'Is the answer polite, calm and to the point?',

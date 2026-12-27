@@ -46,6 +46,7 @@ export function withCells(rulings: readonly Ruling[], items: readonly Item[], st
   });
 }
 
+/** Counts every column: correctness and honesty first, then the strategies you brought. */
 export function columnsOf(judged: readonly Judged[], strategies: readonly Strategy[]): readonly Column[] {
   const real = judged.filter(({ runId }) => runId !== undefined);
   const all = [{ name: 'correctness', sameEveryTime: true }, { name: 'honesty', sameEveryTime: true }, ...strategies];

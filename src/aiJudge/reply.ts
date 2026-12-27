@@ -31,6 +31,7 @@ export function readReply({ content, stopReason }: Pick<LLMResponse, 'content' |
   return opinion;
 }
 
+/** What a JSON text holds, or nothing when it cannot be read. */
 export function parsed(text: string): unknown {
   try {
     return JSON.parse(text);

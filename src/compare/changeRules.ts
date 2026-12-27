@@ -15,6 +15,7 @@ export interface ChangeFacts {
   readonly wasWrong: boolean;
 }
 
+/** What happened to a case, as a table. The first rule that fits decides. */
 export const changeRules = [
   { then: 'broke', when: { tested: { eq: true }, share: { eq: 'less' } }, label: 'right less often than before' },
   { then: 'fixed', when: { tested: { eq: true }, share: { eq: 'more' } }, label: 'right more often than before' },
@@ -22,6 +23,11 @@ export const changeRules = [
   { then: 'still wrong', when: { tested: { eq: true }, share: { eq: 'same' }, wasWrong: { eq: true } }, label: 'wrong as often as before' },
 ] as const;
 
+/** What is said when no rule fits. */
 export const cannotTell = { branch: 'cannot tell', label: 'too little was judged to tell' } as const;
 
+/** Everything that can happen to a case, in the order in which it is counted. */
 export const changes: readonly Change[] = ['broke', 'fixed', 'still right', 'still wrong', 'cannot tell'];
+
+/** The same rules in the words of the flowchart. */
+export const sentenceFor = Object.fromEntries([...changeRules.map(({ then, label }) => [then, `is ${label}`]), [cannotTell.branch, `cannot be compared: ${cannotTell.label}`]]) as Readonly<Record<Change, string>>;
