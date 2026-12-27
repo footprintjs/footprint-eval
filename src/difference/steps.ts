@@ -17,8 +17,12 @@ interface Known {
   readonly slot?: unknown;
 }
 
-/** A model streams the same text in different pieces each time. The whole text is in the step that ends the call. */
-const pieces = new Set(['agentfootprint.stream.token', 'agentfootprint.stream.thinking_delta']);
+/**
+ * Steps that come and go by themselves. A model streams the same text in different pieces each time, and the whole text is
+ * in the step that ends the call. Many models also decide anew before each call whether to think, so a thought that is
+ * there in one run and not in the next is no other way of working. Nor is it one when AgentFootprint drops an old thought.
+ */
+const comeAndGo = new Set(['stream.token', 'stream.thinking_delta', 'stream.thinking_end', 'agent.thinking_omitted'].map((name) => `agentfootprint.${name}`));
 
 export const kind = ({ type }: Step): string => named(type.replace(/^agentfootprint\./, ''));
 
@@ -29,7 +33,7 @@ export const lastCallOf = (steps: readonly Step[]): number => steps.map(({ type 
 export function stepsOf(events: readonly Step[]): readonly NamedStep[] {
   const tools = new Map<unknown, unknown>();
   return events
-    .filter(({ type }) => !pieces.has(type))
+    .filter(({ type }) => !comeAndGo.has(type))
     .map((step) => {
       const { toolCallId, toolName, slot } = (step.payload ?? {}) as Known;
       if (toolName !== undefined) tools.set(toolCallId, toolName);
@@ -39,9 +43,22 @@ export function stepsOf(events: readonly Step[]): readonly NamedStep[] {
 }
 
 /**
- * AgentFootprint's own counts of time and size, and its own call ids. They follow from a change and never cause one, and
- * two runs can agree on a size by chance, so running twice does not always show it as noise. Only its own fields: what a
- * tool returns lies deeper, under `result`, and a `latencyMs` in there is a value like any other.
+ * AgentFootprint's own counts of time, size and money, and its own call ids. They follow from a change and never cause one,
+ * and two runs can agree on a size by chance, so running twice does not always show it as noise. Only its own fields: what
+ * a tool returns lies deeper, under `result`, and a `latencyMs` in there is a value like any other.
  */
-export const isBookkeeping = (path: string): boolean =>
-  /^(\w*(Ms|Chars|Tokens)|usage\..+|budget\..+|sourceBreakdown\..+\.chars|(history\[\d+\]\.(toolCalls\[\d+\]\.)?)?(callOccurrenceKey(\[\d+\])?|toolCallId))$/.test(path);
+const bookkeeping =
+  /^(\w*(Ms|Chars|Tokens)|(cumulative\.)?(tokensInput|tokensOutput|estimatedUsd)|usage\..+|budget\..+|sourceBreakdown\..+\.chars|(history\[\d+\]\.(toolCalls\[\d+\]\.)?)?(callOccurrenceKey(\[\d+\])?|toolCallId))$/;
+
+/**
+ * What a thought leaves behind in other steps:
+ * - `thinkingBlocks` is its copy in the conversation, and Gemini's lies in `providerMeta`.
+ * - `replay` holds the notes for sending a message once more: ids, fingerprints and the order of its parts. Only the name
+ *   of the model in there counts, because an agent that just says "anthropic" has it nowhere else.
+ * - `contextChange` says what is new since the last thought, so it is there only after one. What is new has
+ *   its own step, except a change of a tool's parameters.
+ */
+const thought = /^(contextChange|history\[\d+\]\.(thinkingBlocks|replay(?!\.binding\.model$)|toolCalls\[\d+\]\.providerMeta))(?![^.[])/;
+
+/** Fields that say nothing about what a version does. */
+export const isBeside = (path: string): boolean => bookkeeping.test(path) || thought.test(path);
