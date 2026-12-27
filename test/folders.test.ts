@@ -2,8 +2,9 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 
-import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+
+import { importsIn, type Import } from '../scripts/imports.js';
 
 const src = join(import.meta.dirname, '..', 'src');
 /** What each folder may use. A folder may only use folders above it. */
@@ -30,22 +31,7 @@ const folders = readdirSync(src, { withFileTypes: true }).filter((one) => one.is
 const filesOf = (folder: string): string[] =>
   readdirSync(join(src, folder), { recursive: true, encoding: 'utf8' }).filter((name) => /\.(tsx?|css)$/.test(name) && !/\.(test\.tsx?|d\.ts)$/.test(name)).map((name) => join(src, folder, name));
 
-interface Import { readonly from: string; /** Only types, which are gone when the program runs. */ readonly typesOnly: boolean; /** Loaded when a step gets there, not together with the file. */ readonly later: boolean }
-/** Read with TypeScript's own reader, so no way of writing an import gets past it. */
-function importsIn(code: string): readonly Import[] {
-  const found: Import[] = [];
-  const add = (from: ts.Node | undefined, typesOnly: boolean, later: boolean): void => void found.push({ from: from !== undefined && ts.isStringLiteralLike(from) ? from.text : 'a name that is worked out', typesOnly, later });
-  const visit = (node: ts.Node): void => {
-    if (ts.isImportDeclaration(node)) add(node.moduleSpecifier, node.importClause?.isTypeOnly ?? false, false);
-    else if (ts.isExportDeclaration(node) && node.moduleSpecifier !== undefined) add(node.moduleSpecifier, node.isTypeOnly, false);
-    else if (ts.isImportTypeNode(node)) add(ts.isLiteralTypeNode(node.argument) ? node.argument.literal : undefined, true, false);
-    else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) add(node.arguments[0], false, true);
-    ts.forEachChild(node, visit);
-  };
-  visit(ts.createSourceFile('file.tsx', code, ts.ScriptTarget.Latest));
-  return found;
-}
-const importsOf = (path: string): readonly Import[] => (path.endsWith('.css') ? [] : importsIn(readFileSync(path, 'utf8')));
+const importsOf = (path: string): readonly Import[] => (path.endsWith('.css') ? [] : importsIn(path, readFileSync(path, 'utf8')));
 const isOwn = ({ from }: Import): boolean => from.startsWith('.');
 const target = (path: string, { from }: Import): string => join(dirname(path), from);
 const folderOf = (path: string): string => relative(src, path).split(sep)[0]!;
@@ -63,10 +49,15 @@ it.each([
   [`const a = async () => import('./a.js');`, later],
   ['const a = async () => import(`./a.js`);', later],
   [`const a = async () => import(/* why */ './a.js');`, later],
-])('reads %s', (code, how) => expect(importsIn(code)).toEqual([{ from: './a.js', ...how }]));
+])('reads %s', (code, how) => expect(importsIn('file.ts', code)).toEqual([{ from: './a.js', ...how }]));
 it('reads two on one line, and does not trust a name that is worked out', () => {
-  expect(importsIn(`import './a.js'; import './b.js';`).map(({ from }) => from)).toEqual(['./a.js', './b.js']);
-  expect(importsIn('const a = async (b) => import(`./${b}.js`);')).toEqual([{ from: 'a name that is worked out', ...later }]);
+  expect(importsIn('file.ts', `import './a.js'; import './b.js';`).map(({ from }) => from)).toEqual(['./a.js', './b.js']);
+  expect(importsIn('file.ts', 'const a = async (b) => import(`./${b}.js`);')).toEqual([{ from: 'a name that is worked out', ...later }]);
+});
+it('reads a file as what it is, because a line of a `.ts` file can mean something else in a `.tsx` file', () => {
+  const code = `const same = <One>(one: One): One => one;\nconst a = async () => import('./a.js');`;
+  expect(importsIn('file.ts', code)).toEqual([{ from: './a.js', ...later }]);
+  expect(() => importsIn('file.tsx', code)).toThrow('file.tsx cannot be read');
 });
 it('knows every folder', () => expect(folders.sort()).toEqual(Object.keys(mayUse).sort()));
 it('has no way back: a folder uses only folders above it', () => {

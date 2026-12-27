@@ -19,12 +19,13 @@ export interface Way {
   readonly crashed: readonly string[];
 }
 
+/** The way of a run that called no tool. */
 export const noTool = 'no tool';
 
 /** The tools of one run in order. Tools asked for together are one step: the model had seen no result of either, so their order says nothing. */
 export function wayOf(calls: readonly ToolCall[]): string {
   const steps = new Map<number, string[]>();
-  for (const { tool, worked, reply } of calls) steps.set(reply, [...(steps.get(reply) ?? []), `${named(tool)}${worked ? '' : ' (failed)'}`]);
+  for (const { tool, end, reply } of calls) steps.set(reply, [...(steps.get(reply) ?? []), `${named(tool)}${end === 'worked' ? '' : ` (${end})`}`]);
   return calls.length === 0 ? noTool : [...steps.values()].map((tools) => tools.sort().join(' + ')).join(', ');
 }
 

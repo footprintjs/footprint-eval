@@ -22,6 +22,7 @@ interface State extends Facts {
   item: Item;
 }
 
+/** A rule as a sentence. */
 export const sentenceOf = (rule: RuleName): string => rules.find(({ then }) => then === rule)?.label ?? otherwise.label;
 
 const verdict = (because: RuleName) => (scope: TypedScope<State>): Ruling => {
@@ -39,7 +40,7 @@ const verdict = (because: RuleName) => (scope: TypedScope<State>): Ruling => {
 
 /** The judge for one run, as a flowchart. Its record says which rule decided, and on which facts. */
 export const judgeOne = (theRules: readonly Rule[] = rules) => () => {
-  const chart = flowChart<State>('Read the facts', (scope) => void Object.assign(scope, scope.item.facts), 'facts', { description: 'Check whether the run ended, its tools worked and the expected answer is there' }).addDeciderFunction(
+  const chart = flowChart<State>('Read the facts', (scope) => void Object.assign(scope, scope.item.facts), 'facts', { description: 'Whether the run ended, whether the tools its case asks for worked, and whether the expected answer is there' }).addDeciderFunction(
     'What does this run show?',
     (scope) => decide(scope, [...theRules], otherwise),
     'judge',

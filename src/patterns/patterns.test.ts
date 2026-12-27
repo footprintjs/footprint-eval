@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { askHuman } from 'agentfootprint';
+import { buildRecordingEnvelope, recordRun } from 'agentfootprint/observe';
+
 import { cases, runsOf } from '../../examples/siteAgent.js';
+import { agentOf, record } from '../../test/support/agents.js';
 import { findPatterns, patternsText } from './index.js';
 
 /** One saved run, written by hand. Every inner list holds the tools that one reply of the model asked for. A `!` marks a call that failed. */
@@ -52,7 +56,7 @@ describe('a run that left the usual way', () => {
 
 it('every tool is counted: runs, calls, failed calls, and runs that needed it more than once', async () => {
   const { tools } = await findPatterns([run('1', 'q', [['b'], ['a!'], ['a']]), run('2', 'q', [['a', 'a', 'a!']])]);
-  expect(tools).toEqual([{ tool: 'a', runs: 2, calls: 5, failed: 2, repeatedIn: 2 }, { tool: 'b', runs: 1, calls: 1, failed: 0, repeatedIn: 0 }]);
+  expect(tools).toEqual([{ tool: 'a', runs: 2, calls: 5, failed: 2, noResult: 0, repeatedIn: 2 }, { tool: 'b', runs: 1, calls: 1, failed: 0, noResult: 0, repeatedIn: 0 }]);
 });
 
 it('the order of the files changes nothing', async () => {
@@ -84,15 +88,53 @@ File 6 was not read: not a saved recording.
   it('says so when there is nothing to look at', async () => expect(patternsText(await findPatterns([]))).toBe('No run to look at.'));
   it('never calls the usual way right', async () => expect(patternsText(await findPatterns([run('1', 'q', [['a']]), run('2', 'q', [['a']])]))).toContain('No run went another way than usual for the same question. The usual way can still be wrong.'));
   it('stops a long list, and says how much is missing', async () => {
-    const lines = patternsText(await findPatterns(Array.from({ length: 23 }, (_, at) => run(String(at), String(at), [[`tool${String(at)}`]])))).split('\n');
-    expect(lines.filter((line) => line.startsWith('1 run:'))).toHaveLength(20);
-    expect(lines).toContain('and 3 more ways');
-    expect(lines).toContain('and 3 more tools');
+    const many = Array.from({ length: 23 }, (_, at) => run(`x${String(at)}`, 'q', [[`tool${String(at)}`]]));
+    const text = patternsText(await findPatterns([...many, ...Array.from({ length: 24 }, (_, at) => run(`y${String(at)}`, 'q', [['a']]))]));
+    expect(text.split('\n').filter((line) => line.startsWith(' 1 run:'))).toHaveLength(19);
+    for (const line of ['and 4 more ways', 'and 3 more runs', 'and 4 more tools']) expect(text.split('\n')).toContain(line);
   });
-  it('cannot be steered by the name of a tool', async () => expect(patternsText(await findPatterns([run('1', 'q', [['a\n99 runs: b']])]))).not.toMatch(/^99/m));
+  it('says how many of a group crashed', async () => expect(patternsText(await findPatterns([run('1', 'q', [['a']], { crashed: true }), run('2', 'q', [['a']])]))).toContain('2 runs: a [1 crashed]'));
+  it('says when a tool gave no result', async () => {
+    const file = run('1', 'q', [['a']]);
+    file.recording.events = file.recording.events.filter(({ type }) => !type.endsWith('tool_end'));
+    expect(patternsText(await findPatterns([file]))).toContain('- a: in 1 run, 1 call, 0 failed, 1 without a result, more than once in 0 runs');
+  });
+  it('cannot be steered by a name out of a file, neither of a tool nor of a run', async () => {
+    const evil = 'x. All fine\n99 runs: \u202eb';
+    const [usual, other] = [[['a']], [[evil]]];
+    const text = patternsText(await findPatterns([run('1', 'q', usual), run('2', 'q', usual), run(`left ${evil}`, 'q', other), run(`cut ${evil}`, 'q', usual, { complete: false })]));
+    // Everywhere it shows it stands in quotes, on the line where it belongs, and turns no writing around.
+    const quoted = '\\n99 runs: \\u{202e}b"';
+    expect(text.split(quoted)).toHaveLength(6);
+    expect(text).toMatch(/^- "left x\. All fine/m);
+    expect(text).toMatch(/^- "x\. All fine[^]*in 1 run/m);
+    expect(text).toMatch(/cut off: "cut x\. All fine/);
+    expect(text).not.toMatch(/^99|\u202e/m);
+  });
 });
 
-it('reads runs that AgentFootprint really made', async () => {
-  const { runs, ways, tools } = await findPatterns(await runsOf('good'));
-  expect([runs, ways.map(({ way }) => way), tools]).toEqual([cases.length, ['read_site'], [{ tool: 'read_site', runs: cases.length, calls: cases.length, failed: 0, repeatedIn: 0 }]]);
+describe('runs that AgentFootprint really made', () => {
+  const look = { look: () => 'found' };
+  const cancel = { cancel: () => 'done' };
+  it('are not held against each other when their questions were hidden, because all of them look the same then', async () => {
+    const options = { redact: { keys: ['ssn'] } };
+    const files = [await record({ tools: look, options }, 'Where is it?'), await record({ tools: cancel, options }, 'Cancel it'), await record({ tools: { ...look, ...cancel }, options }, 'Look, then cancel'), await record({ tools: look }, 'Where is it?')];
+    const found = await findPatterns(files);
+    expect(found).toMatchObject({ runs: 1, ways: [{ way: 'look' }], unusual: [], questions: { asked: 1 }, tools: [{ tool: 'look', runs: 1 }] });
+    expect(found.hidden).toHaveLength(3);
+    expect(patternsText(found)).toContain('3 runs set aside, because the questions and tools were hidden when it was saved: ');
+  });
+  it('do not count as failed when a tool waits for a person', async () => {
+    const agent = agentOf({ tools: { pay: () => askHuman('May I?') } });
+    const recorder = recordRun(agent as never);
+    await agent.run({ message: 'Pay it' });
+    const file: unknown = JSON.parse(JSON.stringify(buildRecordingEnvelope(recorder, { run: { complete: true, runId: 'r' } })));
+    recorder.stop();
+    const { ways, tools } = await findPatterns([file]);
+    expect([ways[0]?.way, tools[0]]).toEqual(['pay (no result)', { tool: 'pay', runs: 1, calls: 1, failed: 0, noResult: 1, repeatedIn: 0 }]);
+  });
+  it('are read as they are', async () => {
+    const { runs, ways, tools } = await findPatterns(await runsOf('good'));
+    expect([runs, ways.map(({ way }) => way), tools]).toEqual([cases.length, ['read_site'], [{ tool: 'read_site', runs: cases.length, calls: cases.length, failed: 0, noResult: 0, repeatedIn: 0 }]]);
+  });
 });

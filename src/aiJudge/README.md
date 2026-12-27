@@ -1,14 +1,14 @@
+<!-- Made from the code by `npm run readmes`. Change the code, and not this file. -->
+
 # aiJudge
 
 An AI that judges answers. It has a door of its own, `footprint-eval/ai-judge`, so the rest of the library never calls a model. Anything that is not a finished verdict is an error. Then the column says "cannot tell", and never "good".
 
-Each flowchart gets only the few things it needs, and knows nothing of files, money or providers. Two files put the parts together: `lookOnce.ts` for one look, which also gives back the money and the turn however it ended, and `asking.ts` for the part that asks. `failure.ts` lets a step fail without breaking the flowchart: the look ends there, and nothing is saved. The flowcharts are loaded with the first look, and the part that asks only when something has to be asked.
+Each flowchart gets only the few things it needs, and knows nothing of files, money or providers. A step that fails ends the look, and nothing is saved. The flowcharts are loaded with the first look, and the part that asks only when something has to be asked.
 
-`aiJudge.ts` makes a strategy out of a column, and `desk.ts` names what all its looks share. `columns.ts` has the three ready columns, `words.ts` what the judge is told and what it gets to see, and `reply.ts` how its reply is read. `money.ts` counts every call before it is sent, `turns.ts` lets a look wait for another one that asks the same, and `shelf.ts` keeps the verdicts, one file each. `admit.ts` refuses a judge without a price, a limit or a folder. `otherWords.ts` finds answers that may be right in words the case did not foresee.
+Uses [`judge`](../judge), [`running`](../running), [`strategy`](../strategy).
 
-<!-- Made from the code by `npm run readmes`. Do not edit. -->
-
-## Its flowcharts
+## Its steps
 
 ### One look
 
@@ -79,4 +79,37 @@ What every step does:
 - **Read the reply**: Only a finished verdict counts. Anything else is an error, and never good.
 - **Save the verdict**: Keep it, so that the same question is not paid for twice.
 
-<!-- Until here. -->
+## What it offers
+
+- **`InvalidJudgeError`** ([admit.ts](admit.ts)): The judge was set up wrong, for example without a price or a limit.
+- **`aiJudge`** ([aiJudge.ts](aiJudge.ts)): An AI that judges answers, for the `strategies` of `evaluate` and `compareVersions`.
+- **`helpful`** ([columns.ts](columns.ts)): Ready column: does the person get what they asked for, or a plain word that it cannot be had?
+- **`meaning`** ([columns.ts](columns.ts)): Finds right answers in words the case did not foresee.
+- **`tone`** ([columns.ts](columns.ts)): Ready column: is the answer polite, calm and to the point?
+- **`inOtherWords`** ([otherWords.ts](otherWords.ts)): The answers that may be right in words the case did not foresee, found with the column `meaning`.
+
+Types: [`OtherWords`](otherWords.ts), [`AiJudge`](types.ts), [`JudgeColumn`](types.ts), [`JudgeSettings`](types.ts), [`Price`](types.ts), [`Spent`](types.ts)
+
+## What works inside
+
+- **`admitSettings`** ([admit.ts](admit.ts)): Refuses a judge without a price or a limit, before anything is spent.
+- **`admitColumn`** ([admit.ts](admit.ts)): Refuses a column that does not say what is asked, what is good and what is bad.
+- **`askChart`** ([askChart.ts](askChart.ts)): Asks the model, but only when the call fits into the limit.
+- **`sendChart`** ([askChart.ts](askChart.ts)): Sends the question, reads the reply, and saves the verdict.
+- **`asking`** ([asking.ts](asking.ts)): Puts together what is needed to ask the model.
+- **`keepFailure`** ([failure.ts](failure.ts)): Keeps the error of a step for whoever asked.
+- **`lookChart`** ([lookChart.ts](lookChart.ts)): One look of the AI judge, as a flowchart.
+- **`lookOnce`** ([lookOnce.ts](lookOnce.ts)): Puts one look together: runs its flowchart, tells its story, and lets go of everything it held on to, however it ends.
+- **`mostItCanCost`** ([money.ts](money.ts)): The most a request can cost.
+- **`costOf`** ([money.ts](money.ts)): What it did cost, or nothing when the provider gave no usable receipt.
+- **`purseWith`** ([money.ts](money.ts)): Counts every call before it is sent, so that many calls at once cannot pass the limit together.
+- **`oneCallOn`** ([money.ts](money.ts)): The money of one call: sets it aside, counts what it really cost, and gives back the rest however the call ends.
+- **`opinionIn`** ([reply.ts](reply.ts)): An opinion, if these words are one: from the judge, or from a saved file.
+- **`readReply`** ([reply.ts](reply.ts)): Reads the reply strictly.
+- **`parsed`** ([reply.ts](reply.ts)): JSON as an object, or nothing when it cannot be read.
+- **`nameOf`** ([shelf.ts](shelf.ts)): One name for one question to one model.
+- **`shelfIn`** ([shelf.ts](shelf.ts)): The saved verdicts, one file each, so that a person can read them.
+- **`takeTurns`** ([turns.ts](turns.ts)): The same question while its first call is still out waits for that one, instead of paying twice.
+- **`instructionsOf`** ([words.ts](words.ts)): What the judge is told.
+- **`messageOf`** ([words.ts](words.ts)): Only this leaves the computer: the question, the answer and, for a column that asks for it, what the case expects.
+- **`replyForm`** ([words.ts](words.ts)): The same demand as a form, for the providers that can hold a model to one.

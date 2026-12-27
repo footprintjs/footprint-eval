@@ -1,6 +1,7 @@
 import { boundTo } from './telling.js';
 import type { Strategy } from './types.js';
 
+/** A strategy cannot be used. The message says which one and why. */
 export class InvalidStrategyError extends Error {
   override readonly name = 'InvalidStrategyError';
 }

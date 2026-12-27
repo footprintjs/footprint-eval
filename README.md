@@ -188,7 +188,7 @@ console.log(changesText(changes));
 
 `npx tsx examples/compare.ts` compares a good agent with one that reads only the first page and claims it read everything:
 
-```
+```text
 5 cases: 2 broke, 3 still right
 broke       east (5 of 5 right before, 0 of 5 now): first difference at step 16 of 34, stream.tool_end (read_site) result.result.rows[0]: {"site":"East","heat":38115} -> nothing
 broke       west (5 of 5 right before, 0 of 5 now): first difference at step 16 of 34, stream.tool_end (read_site) result.result.rows[0]: {"site":"West","heat":72604} -> nothing
@@ -248,32 +248,37 @@ Tools
 ```
 
 - **It counts and does not judge.** A wrong answer that took the usual way is not on the list, and a run on the list can be right.
-- **"Usual" means more than half** of the runs with the same question, word for word. A question that was asked once has no usual way.
-- **A way is the tools in order.** Tools that the model asked for together are one step, written with a plus: it had seen no result of either. The more tools an agent calls, the more runs go a way of their own. Then the list of tools tells you more.
+- **"Usual" means more than half** of the runs with the same question, word for word. A question that was asked once has no usual way, and it takes at least three runs before one of them can leave it.
+- **A way is the tools in order.** Tools that the model asked for together are one step, written with a plus: it had seen no result of either. The more tools an agent calls, the more runs go a way of their own. Then the list of tools tells you more. `(failed)` stands behind a call that was refused or reported a failure, and `(no result)` behind one that never ended, for example because it waits for a person.
 - **Only names of tools and ids of runs come out**, and never what was asked, answered or found.
+- **Runs saved with `redact` are set aside**, and the text says how many. AgentFootprint then hides every question and every name of a tool, so all of them look the same.
 
 ## How it is built
 
-The evaluation, the comparison, the AI judge and the search for patterns are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. What only calculates is a plain function. Every folder in [`src`](src) is a small library with one door and a README. In a folder that is a flowchart, the README shows it, drawn from the code itself, with what every step does. A test fails when the two differ. What is big, such as AgentFootprint and footprintjs, is loaded when a step needs it:
+The evaluation, the comparison, the AI judge and the search for patterns are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. What only calculates is a plain function. Every folder in [`src`](src) is a small library with one door and a README. Nobody writes those READMEs: they are made from the code, with the real flowchart where a folder is one, and a test fails when the two differ. What is big, such as AgentFootprint and footprintjs, is loaded when a step needs it:
+
+<!-- Folders: made from the code by `npm run readmes`. -->
 
 | Folder | One job |
 |---|---|
-| [`recording`](src/recording) | One saved run, read as a few facts |
-| [`wording`](src/wording) | Does a text contain this phrase or number? |
-| [`expectation`](src/expectation) | The questions whose answers you know |
-| [`honesty`](src/honesty) | What the run's own record says about its answer |
-| [`running`](src/running) | Runs one flowchart, and gives back its story |
-| [`strategy`](src/strategy) | One way to judge that you bring yourself |
-| [`aiJudge`](src/aiJudge) | An AI that judges answers, with a door of its own |
-| [`judge`](src/judge) | One evaluation, with its rules as a table |
-| [`difference`](src/difference) | The first step at which two versions really differ |
-| [`repeats`](src/repeats) | Which things come up more than once, and where? |
+| [`aiJudge`](src/aiJudge) | An AI that judges answers. |
 | [`chance`](src/chance) | Could this difference be luck? |
-| [`compare`](src/compare) | Two evaluations, and what changed between them |
-| [`report`](src/report) | The results as plain text |
-| [`patterns`](src/patterns) | Which ways do runs take, and which left the usual one? With a door of its own |
-| [`dashboard`](src/dashboard) | The results as one HTML page, with a door of its own |
-| [`facade`](src/facade) | The two functions you call |
+| [`compare`](src/compare) | Two versions of an agent on the same questions: what broke, what was fixed, and where it started. |
+| [`dashboard`](src/dashboard) | The results as one HTML page. |
+| [`difference`](src/difference) | The first step at which a new version really differs from the old one. |
+| [`expectation`](src/expectation) | The questions whose answers you know, as plain data. |
+| [`facade`](src/facade) | The two functions you call. |
+| [`honesty`](src/honesty) | What the run's own record says about its answer. |
+| [`judge`](src/judge) | One evaluation: every saved run against the cases, with fixed rules. |
+| [`patterns`](src/patterns) | Which ways do runs take, and which left the usual one? |
+| [`recording`](src/recording) | One saved AgentFootprint run, read as the few facts an evaluation needs: the question, the model's own answer, the tools, and whether the recording is whole. |
+| [`repeats`](src/repeats) | Which things come up more than once, and where? |
+| [`report`](src/report) | The results as plain text, with the cases that need a person first. |
+| [`running`](src/running) | Runs one footprintjs flowchart, and gives back what it ended with and its story, one sentence for every step. |
+| [`strategy`](src/strategy) | One way to judge a run that you bring yourself: a fixed rule, an AI judge, or a list of a person's verdicts. |
+| [`wording`](src/wording) | Does a text contain this phrase or number? |
+
+<!-- Until here. -->
 
 ## What it cannot do
 
@@ -302,7 +307,7 @@ npm run verify
 npx tsx examples/compare.ts
 npx tsx examples/strategies.ts
 npx tsx examples/patterns.ts
-npm run readmes # after a change to a flowchart
+npm run readmes # after every change in src, because the READMEs there are made from the code
 ```
 
 MIT licensed.

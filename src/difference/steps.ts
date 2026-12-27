@@ -24,6 +24,7 @@ interface Known {
  */
 const comeAndGo = new Set(['stream.token', 'stream.thinking_delta', 'stream.thinking_end', 'agent.thinking_omitted'].map((name) => `agentfootprint.${name}`));
 
+/** What kind of step this is, without the name of the program that wrote it. */
 export const kind = ({ type }: Step): string => named(type.replace(/^agentfootprint\./, ''));
 
 /** The place of the model's last call. What comes after it is the answer, or follows from the answer. */

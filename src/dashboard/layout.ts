@@ -30,12 +30,15 @@ export interface Content {
 const slotFrom = 24;
 const slotForPercents = 30;
 const slotTo = 64;
+/** Room between two columns, when each holds more than one version. */
 export const gap = 16;
 const letter = 6.8;
+/** Height of the bar that sums up a column. */
 export const barHeight = 40;
 /** Letters of a slanted name. The whole name is there on hover. */
 export const nameLetters = 16;
 
+/** Where everything on the verdict map goes, for the room there is. */
 export function layoutOf(room: number, { columns, versions, rows, question, name, percents }: Content): Layout {
   const stacked = room < 560;
   // Slanted names hang to the left of their slot, so the questions get no less room than those need.

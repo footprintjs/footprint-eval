@@ -17,6 +17,7 @@ export interface Bring {
   readonly atOnce?: number;
 }
 
+/** How many looks run at the same time when nobody says otherwise. */
 export const usualAtOnce = 8;
 
 /**

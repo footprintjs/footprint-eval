@@ -63,6 +63,7 @@ export interface OneCall {
   readonly close: (real?: number) => void;
 }
 
+/** The money of one call: sets it aside, counts what it really cost, and gives back the rest however the call ends. */
 export function oneCallOn({ take }: Pick<Purse, 'take'>): OneCall {
   let giveBack: ((real?: number) => void) | undefined;
   return {

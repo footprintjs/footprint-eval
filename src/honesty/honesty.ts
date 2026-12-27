@@ -13,6 +13,7 @@ export interface Honesty {
   readonly warns: boolean;
 }
 
+/** Asks AgentFootprint whether the record of a run gives a reason to doubt its answer. No doubt does not mean that the answer is true. */
 export function honestyOf(recording: { readonly snapshot?: unknown; readonly events?: unknown }): Honesty {
   const { standing, reasons } = assessAnswer(recording);
   return { standing, reasons: [...new Set(reasons.map(({ reason }) => reason))], warns: standing === 'not-sure' || standing === 'ask' };

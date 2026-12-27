@@ -1,5 +1,24 @@
+<!-- Made from the code by `npm run readmes`. Change the code, and not this file. -->
+
 # expectation
 
-The questions whose answers you know, as plain data. One thing can have several wordings, of which one is enough. It says how an answer misses, which cases contradict each other, and which lists could not judge anything.
+The questions whose answers you know, as plain data. One thing can have several wordings, of which one is enough.
 
-Uses `wording`.
+It says how an answer misses, which cases contradict each other, and which lists could not judge anything.
+
+Uses [`wording`](../wording). Used by [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`strategy`](../strategy).
+
+## What it offers
+
+- **`InvalidCaseError`** ([admit.ts](admit.ts)): A case cannot be used.
+- **`admitCases`** ([admit.ts](admit.ts)): Refuses a list of cases that could not judge anything: a case that expects nothing would call every answer right.
+- **`misfits`** ([check.ts](check.ts)): What is wrong with the words of an answer.
+- **`unusedTools`** ([check.ts](check.ts)): Tools that had to be used and did not run, or ran and failed.
+- **`conflictsOf`** ([conflict.ts](conflict.ts)): The other cases that ask the same question and, taken together, can never be right with this one.
+
+Types: [`Case`](types.ts), [`Expectation`](types.ts)
+
+## What works inside
+
+- **`contradictsItself`** ([conflict.ts](conflict.ts)): Says and never says the same thing, so no answer could ever be right.
+- **`wordings`** ([wordings.ts](wordings.ts)): The wordings that are good enough for one thing an answer must say.

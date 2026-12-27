@@ -47,10 +47,12 @@ export const rules = [
 
 export type Rule = (typeof rules)[number];
 
+/** What is said when no rule fits. It never counts as right. */
 export const otherwise = { branch: 'fact-missing', label: 'no rule fits, because a fact is missing' } as const;
 
 export type RuleName = (typeof rules)[number]['then'] | typeof otherwise.branch;
 
+/** Which result each rule leads to. */
 export const resultOf: Readonly<Record<RuleName, Result>> = {
   'earned': 'right',
   'does-not-fit': 'wrong',

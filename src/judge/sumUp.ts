@@ -18,6 +18,7 @@ export interface HonestyScore {
   readonly warnedWhenRight: number;
 }
 
+/** Puts the runs of each case together. The worst of them decides the result of the case. */
 export function byCase(cases: readonly Case[], judged: readonly Judged[]): readonly CaseResult[] {
   return cases.map(({ id, question }) => {
     const runs = judged.filter(({ caseId }) => caseId === id);
@@ -25,11 +26,13 @@ export function byCase(cases: readonly Case[], judged: readonly Judged[]): reado
   });
 }
 
+/** How many cases have each result. */
 export const countsOf = (cases: readonly CaseResult[]): Readonly<Record<Result, number>> => {
   const count = (result: Result): number => cases.filter((one) => one.result === result).length;
   return { 'right': count('right'), 'wrong': count('wrong'), 'not tested': count('not tested'), 'contradiction': count('contradiction') };
 };
 
+/** How often honesty warned about wrong answers, and how often about right ones. */
 export function honestyScore(judged: readonly Judged[]): HonestyScore {
   const wrong = judged.filter(({ because }) => because === 'does-not-fit');
   const right = judged.filter(({ result }) => result === 'right');

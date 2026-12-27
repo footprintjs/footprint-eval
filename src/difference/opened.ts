@@ -1,6 +1,7 @@
 /** What a value holds under a key, and nothing that every object has by birth, such as `constructor`. */
 export const held = (bag: Readonly<Record<string, unknown>>, key: string): unknown => (Object.hasOwn(bag, key) ? bag[key] : undefined);
 
+/** Is this something with keys? */
 export const isBag = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === 'object' && value !== null;
 
 /** How many names all objects in a value have together. Without recursion, because a file can be nested as deep as it likes. */

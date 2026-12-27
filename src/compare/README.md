@@ -1,14 +1,16 @@
+<!-- Made from the code by `npm run readmes`. Change the code, and not this file. -->
+
 # compare
 
-Two versions of an agent on the same questions: what broke, what was fixed, and where it started. Both are judged with the flowchart of [`judge`](../judge).
+Two versions of an agent on the same questions: what broke, what was fixed, and where it started. Both are judged with the flowchart of `judge`.
 
-Honesty and the strategies you bring are compared column by column (`columns.ts`). They never change what broke, and the more of them there are, the more uneven a change must be before it counts as more than luck.
+Honesty and the strategies you bring are compared column by column. They never change what broke, and the more of them there are, the more uneven a change must be before it counts as more than luck.
 
 Shares are compared, not the worst run, so more runs on one side do not make it look worse. A case that broke is compared with the old runs that were right, so a fault that showed now and then before does not pass for noise.
 
-<!-- Made from the code by `npm run readmes`. Do not edit. -->
+Uses [`chance`](../chance), [`difference`](../difference), [`expectation`](../expectation), [`judge`](../judge), [`recording`](../recording), [`repeats`](../repeats), [`strategy`](../strategy). Used by [`facade`](../facade), [`report`](../report).
 
-## Its flowcharts
+## Its steps
 
 ### Compare two versions
 
@@ -68,4 +70,21 @@ What every step does:
 - **still wrong**: The case is wrong as often as before.
 - **cannot tell**: The case cannot be compared: too little was judged to tell.
 
-<!-- Until here. -->
+## What it offers
+
+- **`compareChart`** ([chart.ts](chart.ts)): Two whole evaluations inside one flowchart, then case by case what changed and where it started.
+
+Types: [`CaseChange`](chart.ts), [`Changes`](chart.ts), [`Change`](changeRules.ts), [`ColumnChange`](columns.ts), [`ColumnTally`](columns.ts), [`Tally`](tally.ts)
+
+## What works inside
+
+- **`changeRules`** ([changeRules.ts](changeRules.ts)): What happened to a case, as a table.
+- **`cannotTell`** ([changeRules.ts](changeRules.ts)): What is said when no rule fits.
+- **`changes`** ([changeRules.ts](changeRules.ts)): Everything that can happen to a case, in the order of the report.
+- **`sentenceFor`** ([changeRules.ts](changeRules.ts)): The same rules in the words of the flowchart.
+- **`changeOf`** ([chart.ts](chart.ts)): What happened to one case, as a flowchart, so the record says which rule decided.
+- **`columnChanges`** ([columns.ts](columns.ts)): Every column but correctness, which is the change of the case itself.
+- **`pairUp`** ([pair.ts](pair.ts)): Puts one case of both versions side by side: its results, its tallies, and where the runs part ways.
+- **`tallyOf`** ([tally.ts](tally.ts)): Counts the runs of one case by their result.
+- **`wasJudged`** ([tally.ts](tally.ts)): Is there a run that is right or wrong?
+- **`shareNow`** ([tally.ts](tally.ts)): Is the new version right less often, more often, or equally often?

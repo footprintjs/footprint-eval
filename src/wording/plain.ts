@@ -56,4 +56,5 @@ export function spelled(text: string): (way: Way) => string {
       .trim();
 }
 
+/** The text in its first spelling, for a plain comparison. */
 export const plain = (text: string): string => spelled(text)({});

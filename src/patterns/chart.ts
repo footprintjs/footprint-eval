@@ -1,6 +1,6 @@
 import { decide, flowChart } from 'footprintjs';
 
-import { toolCalls, type SavedRun, type ToolCall } from '../recording/index.js';
+import { isHidden, toolCalls, type SavedRun, type ToolCall } from '../recording/index.js';
 import { toolUse, type ToolUse } from './toolUse.js';
 import { byQuestion, leftTheUsual, type Questions, type Unusual } from './unusual.js';
 import { sameWay, wayOf, type Taken, type Way } from './ways.js';
@@ -9,6 +9,7 @@ import { sameWay, wayOf, type Taken, type Way } from './ways.js';
 export interface Found {
   looked: number;
   cutOff: readonly string[];
+  hidden: readonly string[];
   ways: readonly Way[];
   questions: Questions;
   unusual: readonly Unusual[];
@@ -22,23 +23,34 @@ interface State extends Found {
 /** Looks for patterns, step by step. Questions and answers stay outside the flowchart, so its record holds only names of tools, ids and counts. */
 export function patternsChart(all: readonly SavedRun[]) {
   // Sorted, so that the order of the files changes nothing.
-  const runs = all.filter(({ whole }) => whole).sort((a, b) => (a.id < b.id ? -1 : 1));
-  const groups = byQuestion(runs);
+  const sorted = [...all].sort((a, b) => (a.id < b.id ? -1 : 1));
   const calls = new Map<string, readonly ToolCall[]>();
-  const taken = (some: readonly SavedRun[]): readonly Taken[] => some.map(({ id, failed }) => ({ run: id, way: wayOf(calls.get(id)!), crashed: failed }));
+  const callsOf = ({ id }: SavedRun): readonly ToolCall[] => calls.get(id)!;
+  const taken = (some: readonly SavedRun[]): readonly Taken[] => some.map((run) => ({ run: run.id, way: wayOf(callsOf(run)), crashed: run.failed }));
+  let runs: readonly SavedRun[] = [];
+  let groups: readonly (readonly SavedRun[])[] = [];
 
   return flowChart<State>(
-    'Set aside runs that were cut off',
-    (scope) => {
-      scope.cutOff = all.filter(({ whole }) => !whole).map(({ id }) => id).sort();
-      scope.looked = runs.length;
-      scope.mostRunsOfOneQuestion = Math.max(0, ...groups.map(({ length }) => length));
-    },
-    'set-aside',
-    { description: 'A tool could be missing from such a recording' },
+    'List the tools of every run',
+    () => { for (const { id, recording } of sorted) calls.set(id, toolCalls(recording.events)); },
+    'list-tools',
+    { description: 'In order. That is the way of the run. Tools the model asked for together are one step' },
   )
-    .addFunction('List the tools of every run', () => { for (const { id, recording } of runs) calls.set(id, toolCalls(recording.events)); }, 'list-tools', 'In order. That is the way of the run. Tools the model asked for together are one step')
-    .addFunction('Count how each tool was used', (scope) => { scope.tools = toolUse([...calls.values()]); }, 'count-tools', 'In how many runs, how often it failed, and how many runs called it more than once')
+    .addFunction(
+      'Set aside runs that cannot be compared',
+      (scope) => {
+        const whole = sorted.filter((run) => run.whole);
+        runs = whole.filter((run) => !isHidden(run, callsOf(run)));
+        groups = byQuestion(runs);
+        scope.cutOff = sorted.filter((run) => !run.whole).map(({ id }) => id);
+        scope.hidden = whole.filter((run) => isHidden(run, callsOf(run))).map(({ id }) => id);
+        scope.looked = runs.length;
+        scope.mostRunsOfOneQuestion = Math.max(0, ...groups.map(({ length }) => length));
+      },
+      'set-aside',
+      'Where a recording was cut off, a tool could be missing. Where its contents were hidden, all questions look the same',
+    )
+    .addFunction('Count how each tool was used', (scope) => { scope.tools = toolUse(runs.map(callsOf)); }, 'count-tools', 'In how many runs, how often it failed, and how many runs called it more than once')
     .addFunction('Group runs that went the same way', (scope) => { scope.ways = sameWay(taken(runs)); }, 'group', 'The most frequent way comes first')
     .addDeciderFunction(
       'Was a question asked more than once?',

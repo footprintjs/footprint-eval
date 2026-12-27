@@ -9,6 +9,7 @@ export function signed({ verdict, word }: Said): string {
   return `${sign} ${word}`;
 }
 
+/** The verdicts, the one that needs a look first. */
 export const worstFirst: readonly Verdict[] = ['bad', 'cannot tell', 'good'];
 
 /** One case in one column: the worst thing said about any of its runs, and about how many. Runs that cannot be told are named, never counted as if they were fine. */

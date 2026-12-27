@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { finalText } from './answer.js';
+import { isHidden } from './hidden.js';
 import { toolCalls, toolsThatWorked } from './tools.js';
 
 describe('the model’s own words', () => {
@@ -32,11 +33,18 @@ describe('every call of a tool', () => {
 
   it('is listed in the order they started, with the reply that asked for it', () => {
     expect(toolCalls([asks, start('1', 'a'), end('1'), start('2', 'b'), end('2', { error: true }), asks, asks, start('3', 'a'), end('3')])).toEqual([
-      { tool: 'a', worked: true, reply: 0 }, { tool: 'b', worked: false, reply: 0 }, { tool: 'a', worked: true, reply: 1 },
+      { tool: 'a', end: 'worked', reply: 0 }, { tool: 'b', end: 'failed', reply: 0 }, { tool: 'a', end: 'worked', reply: 1 },
     ]);
   });
-  it('did not work when it never ended', () => expect(toolCalls([asks, start('1', 'a')])).toEqual([{ tool: 'a', worked: false, reply: 0 }]));
+  it('has no result when it never ended', () => expect(toolCalls([asks, start('1', 'a')])).toEqual([{ tool: 'a', end: 'no result', reply: 0 }]));
   it('is told apart from an older one with the same id, because some models number their calls anew in every reply', () => {
-    expect(toolCalls([asks, start('1', 'a'), end('1', { error: true }), asks, start('1', 'b'), end('1')]).map(({ tool, worked }) => [tool, worked])).toEqual([['a', false], ['b', true]]);
+    expect(toolCalls([asks, start('1', 'a'), end('1', { error: true }), asks, start('1', 'b'), end('1')]).map(({ tool, end: how }) => [tool, how])).toEqual([['a', 'failed'], ['b', 'worked']]);
   });
+});
+
+it('a run is hidden when its question or a tool was, and not because a text only talks about it', () => {
+  const look = { tool: 'look', end: 'worked', reply: 0 } as const;
+  expect(isHidden({ question: '[REDACTED]' }, [])).toBe(true);
+  expect(isHidden({ question: 'q' }, [look, { ...look, tool: '[REDACTED]' }])).toBe(true);
+  expect(isHidden({ question: 'What does [REDACTED] mean?' }, [look])).toBe(false);
 });

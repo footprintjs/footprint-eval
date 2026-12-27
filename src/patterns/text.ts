@@ -14,8 +14,9 @@ const wayLine = (width: number) => ({ way, runs, crashed }: Way): string => {
   return `${String(runs.length).padStart(width)} ${runs.length === 1 ? 'run: ' : 'runs:'} ${way}${note}`;
 };
 const unusualLine = ({ run, way, crashed, usual, wentUsual, of }: Unusual): string => `- ${named(run)}: ${way}${crashed ? ' [crashed]' : ''}. ${String(wentUsual)} of ${String(of)} runs with this question went: ${usual}`;
-const toolLine = ({ tool, runs, calls, failed, repeatedIn }: ToolUse): string =>
-  `- ${named(tool)}: in ${countOf(runs, 'run')}, ${countOf(calls, 'call')}, ${String(failed)} failed, more than once in ${countOf(repeatedIn, 'run')}`;
+const toolLine = ({ tool, runs, calls, failed, noResult, repeatedIn }: ToolUse): string =>
+  `- ${named(tool)}: in ${countOf(runs, 'run')}, ${countOf(calls, 'call')}, ${String(failed)} failed, ${noResult > 0 ? `${String(noResult)} without a result, ` : ''}more than once in ${countOf(repeatedIn, 'run')}`;
+const setAside = (runs: readonly string[], why: string): readonly string[] => (runs.length === 0 ? [] : [`${countOf(runs.length, 'run')} set aside, because ${why}: ${firstOf(runs, named, 'run').join(', ')}`]);
 
 function unusualLines({ unusual, questions: { asked, withUsualWay } }: Patterns): readonly string[] {
   const without = asked - withUsualWay;
@@ -27,15 +28,16 @@ function unusualLines({ unusual, questions: { asked, withUsualWay } }: Patterns)
 
 /** The patterns as plain text. It names tools and ids of runs, and never what was asked, answered or found. */
 export function patternsText(patterns: Patterns): string {
-  const { runs, ways, tools, cutOff } = patterns;
+  const { runs, ways, tools, cutOff, hidden, refused } = patterns;
   const width = String(ways[0]?.runs.length ?? 0).length;
   return linesOf([
     runs === 0 ? 'No run to look at.' : `${countOf(runs, 'run')}, ${countOf(ways.length, 'way')}`,
     ...firstOf(ways, wayLine(width), 'way'),
     ...(runs === 0 ? [] : ['', ...unusualLines(patterns)]),
     ...(tools.length > 0 ? ['', 'Tools', ...firstOf(tools, toolLine, 'tool')] : []),
-    ...(patterns.refused.length + cutOff.length > 0 ? [''] : []),
-    ...leftOut({ refused: patterns.refused, unmatched: [] }),
-    ...(cutOff.length > 0 ? [`${countOf(cutOff.length, 'run')} set aside, because the recording was cut off: ${firstOf(cutOff, named, 'run').join(', ')}`] : []),
+    ...(refused.length + cutOff.length + hidden.length > 0 ? [''] : []),
+    ...leftOut({ refused, unmatched: [] }),
+    ...setAside(cutOff, 'the recording was cut off'),
+    ...setAside(hidden, 'the questions and tools were hidden when it was saved'),
   ]);
 }
