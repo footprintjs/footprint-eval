@@ -39,9 +39,11 @@ describe('an evaluation with the AI judge', () => {
     expect(changes.find(({ id }) => id === 'east')!.columns.find(({ column }) => column === 'next step')).toMatchObject({ change: 'worse' });
   });
 
-  it('says "cannot tell" for what it did not ask, and never "good"', async () => {
-    const countsWith = async (limit: number) => (await evaluate({ cases, runs: good, strategies: [judgeWith(`limit ${String(limit)}`, pretendedModel, limit)(tone)] })).columns.at(-1)!.counts;
+  it('says "cannot tell" for what it did not ask, never "good", and the report names the limit', async () => {
+    const evaluationWith = (limit: number) => evaluate({ cases, runs: good, strategies: [judgeWith(`limit ${String(limit)}`, pretendedModel, limit)(tone)] });
+    const countsWith = async (limit: number) => (await evaluationWith(limit)).columns.at(-1)!.counts;
     expect(await countsWith(0.01)).toEqual({ good: 0, bad: 0, 'cannot tell': 5 });
+    expect(evaluationText(await evaluationWith(0.01))).toContain('It broke down in 5 runs, first: the strategy itself failed: not asked, because this call could have passed the limit of 0.01 dollars');
     // Less than two calls set aside at once, but enough for all five one after the other.
     expect(await countsWith(0.06)).toEqual({ good: 5, bad: 0, 'cannot tell': 0 });
   });

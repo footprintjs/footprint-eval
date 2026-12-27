@@ -130,19 +130,20 @@ describe('the limit', () => {
     let [out, most] = [0, 0];
     const { sent, provider } = pretended(async () => { most = Math.max(most, ++out); await new Promise(setImmediate); out--; return {}; });
     const judge = aiJudge(settings(provider, { limit: 0.05 }));
-    const said = await all(judge(tone), many(60));
+    const ends = await Promise.allSettled(many(60).map(async (one) => judge(tone).judge(one)));
     // Three calls set 0.05 aside together. By receipt, each costs 0.0015.
     expect(most).toBeGreaterThan(1);
     expect(sent.length).toBeGreaterThan(20);
     expect(judge.spent().dollars).toBeLessThanOrEqual(0.05);
     expect(judge.spent()).toMatchObject({ calls: sent.length, notAsked: 60 - sent.length });
-    expect(said.filter(({ verdict }) => verdict === 'cannot tell')).toHaveLength(60 - sent.length);
-    expect(said.at(-1)!.why).toBe('not asked, because this call could have passed the limit of 0.05 dollars');
+    expect(ends.filter(({ status }) => status === 'rejected')).toHaveLength(60 - sent.length);
+    expect(ends.at(-1)).toMatchObject({ reason: { message: 'not asked, because this call could have passed the limit of 0.05 dollars' } });
   });
   it('is one for all columns, and what was not asked is asked by a judge with a higher one', async () => {
     const { sent, provider } = pretended(() => ({ usage: { input: 0, output: 0 } }));
     const judge = aiJudge(settings(provider, { limit: 0.03 }));
-    for (const column of [helpful, tone, meaning]) await judge(column).judge(look());
+    for (const column of [helpful, tone]) await judge(column).judge(look());
+    await expect(judge(meaning).judge(look())).rejects.toThrow('not asked');
     // Without a receipt, a call counts with the most it could have cost. So two fit, not twenty.
     expect(judge.spent()).toMatchObject({ calls: 2, notAsked: 1 });
     expect(judge.spent().dollars).toBeGreaterThan(0.02);
@@ -152,15 +153,15 @@ describe('the limit', () => {
   it('counts everyone who waited for a call that was then not sent as not asked', async () => {
     const { provider } = pretended();
     const judge = aiJudge(settings(provider, { limit: 0.001 }));
-    const said = await all(judge(tone), Array.from({ length: 4 }, () => look()));
-    expect(said.map(({ verdict }) => verdict)).toEqual(Array(4).fill('cannot tell'));
+    const ends = await Promise.allSettled(Array.from({ length: 4 }, async () => judge(tone).judge(look())));
+    expect(ends.map(({ status }) => status)).toEqual(Array(4).fill('rejected'));
     expect(judge.spent()).toEqual({ dollars: 0, calls: 0, alreadyKnown: 0, notAsked: 4 });
   });
   it('counts a call that failed with the most it could have cost, and lets the others go on', async () => {
     const { provider } = pretended(() => { throw new Error('connection lost'); });
     const judge = aiJudge(settings(provider, { limit: 0.03 }));
     const ends = await Promise.allSettled(many(5).map(async (one) => judge(tone).judge(one)));
-    expect(ends.map(({ status }) => status).sort()).toEqual(['fulfilled', 'fulfilled', 'fulfilled', 'rejected', 'rejected']);
+    expect(ends.map((end) => (end.status === 'rejected' ? (end.reason as Error).message.slice(0, 9) : 'a verdict')).sort()).toEqual(['connectio', 'connectio', 'not asked', 'not asked', 'not asked']);
     expect(judge.spent()).toMatchObject({ calls: 2, notAsked: 3 });
     expect(readdirSync(folder)).toEqual([]);
   });

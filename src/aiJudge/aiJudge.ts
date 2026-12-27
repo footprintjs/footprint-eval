@@ -60,7 +60,8 @@ export function aiJudge(settings: JudgeSettings): AiJudge {
       if (opinion !== undefined) return opinion;
     }
     notAsked++;
-    return { verdict: 'cannot tell', why: `not asked, because this call could have passed the limit of ${String(limit)} dollars` };
+    // An error and no opinion, so that the report says it, and nobody takes it for something the model said.
+    throw new Error(`not asked, because this call could have passed the limit of ${String(limit)} dollars`);
   };
 
   const judge = (given: Parameters<AiJudge>[0]) => {

@@ -104,7 +104,7 @@ describe('a judge is refused before anything is spent', () => {
     const given = { ...right, limit: 0.000001 };
     const judge = aiJudge(given);
     given.limit = 100;
-    expect(await judge(tone).judge({ caseId: 'c', runId: 'r', question: 'Q?', answer: 'A', expect: {}, recording: { events: [] } })).toMatchObject({ verdict: 'cannot tell' });
+    await expect(judge(tone).judge({ caseId: 'c', runId: 'r', question: 'Q?', answer: 'A', expect: {}, recording: { events: [] } })).rejects.toThrow('not asked');
   });
   it.each<[string, unknown, string]>([
     ['no column', undefined, 'has name, asks, good and bad'],

@@ -130,7 +130,7 @@ A column of your own is only words: `judge({ name: 'next step', asks: '…', goo
 
 - **How well it judges is not measured yet.** Read some answers yourself first and compare, before you trust it. Take another model than the one that wrote the answers.
 - **`meaning` finds right answers in words you did not foresee.** `inOtherWords(evaluation)` lists the answers that the fixed rule calls wrong and the judge right. When you agree, add the wording to `says`. Nothing becomes "right" by itself.
-- **The limit is counted before a call is sent**, with the most that call could cost. What does not fit is not asked and says "cannot tell". The limit holds for one `aiJudge(…)`, until your program ends. It is only as true as the price you give, and it cannot see when a connection tries again by itself: hence `maxRetries: 0`.
+- **The limit is counted before a call is sent**, with the most that call could cost. What does not fit is not asked: the tile says "cannot tell", and the report names the limit. The limit holds for one `aiJudge(…)`, until your program ends. It is only as true as the price you give, and it cannot see when a connection tries again by itself: hence `maxRetries: 0`.
 - **Every verdict is saved** as one file in `savedIn` and never paid for again. It is asked again when the model, the words of the column, the question or the answer change. The files hold the questions and answers.
 - **Only the question and the answer are sent to the provider**, and for `meaning` what the case expects. Never the recording.
 - **One call for every answer and column**, so a friendly tone cannot lift "helpful".
