@@ -103,13 +103,15 @@ Types: [`OtherWords`](otherWords.ts), [`AiJudge`](types.ts), [`JudgeColumn`](typ
 - **`mostItCanCost`** ([money.ts](money.ts)): The most a request can cost.
 - **`costOf`** ([money.ts](money.ts)): What it did cost, or nothing when the provider gave no usable receipt.
 - **`purseWith`** ([money.ts](money.ts)): Counts every call before it is sent, so that many calls at once cannot pass the limit together.
-- **`oneCallOn`** ([money.ts](money.ts)): The money of one call: sets it aside, counts what it really cost, and gives back the rest however the call ends.
+- **`oneCallOn`** ([money.ts](money.ts)): The money of one call: sets it aside, counts what it really cost, and gives back the rest.
 - **`opinionIn`** ([reply.ts](reply.ts)): An opinion, if these words are one: from the judge, or from a saved file.
 - **`readReply`** ([reply.ts](reply.ts)): Reads the reply strictly.
-- **`parsed`** ([reply.ts](reply.ts)): JSON as an object, or nothing when it cannot be read.
+- **`parsed`** ([reply.ts](reply.ts)): What a JSON text holds, or nothing when it cannot be read.
 - **`nameOf`** ([shelf.ts](shelf.ts)): One name for one question to one model.
 - **`shelfIn`** ([shelf.ts](shelf.ts)): The saved verdicts, one file each, so that a person can read them.
 - **`takeTurns`** ([turns.ts](turns.ts)): The same question while its first call is still out waits for that one, instead of paying twice.
 - **`instructionsOf`** ([words.ts](words.ts)): What the judge is told.
 - **`messageOf`** ([words.ts](words.ts)): Only this leaves the computer: the question, the answer and, for a column that asks for it, what the case expects.
 - **`replyForm`** ([words.ts](words.ts)): The same demand as a form, for the providers that can hold a model to one.
+
+Types: [`AskParts`](askChart.ts), [`AskState`](askChart.ts), [`Desk`](desk.ts), [`Ticket`](desk.ts), [`OrStop`](failure.ts), [`Failure`](failure.ts), [`Found`](lookChart.ts), [`LookParts`](lookChart.ts), [`Said`](lookChart.ts), [`Purse`](money.ts), [`OneCall`](money.ts), [`Asked`](shelf.ts), [`About`](shelf.ts), [`Shelf`](shelf.ts), [`Turn`](turns.ts), [`Turns`](turns.ts)

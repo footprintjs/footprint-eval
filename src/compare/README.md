@@ -80,7 +80,7 @@ Types: [`CaseChange`](chart.ts), [`Changes`](chart.ts), [`Change`](changeRules.t
 
 - **`changeRules`** ([changeRules.ts](changeRules.ts)): What happened to a case, as a table.
 - **`cannotTell`** ([changeRules.ts](changeRules.ts)): What is said when no rule fits.
-- **`changes`** ([changeRules.ts](changeRules.ts)): Everything that can happen to a case, in the order of the report.
+- **`changes`** ([changeRules.ts](changeRules.ts)): Everything that can happen to a case, in the order in which it is counted.
 - **`sentenceFor`** ([changeRules.ts](changeRules.ts)): The same rules in the words of the flowchart.
 - **`changeOf`** ([chart.ts](chart.ts)): What happened to one case, as a flowchart, so the record says which rule decided.
 - **`columnChanges`** ([columns.ts](columns.ts)): Every column but correctness, which is the change of the case itself.
@@ -88,3 +88,5 @@ Types: [`CaseChange`](chart.ts), [`Changes`](chart.ts), [`Change`](changeRules.t
 - **`tallyOf`** ([tally.ts](tally.ts)): Counts the runs of one case by their result.
 - **`wasJudged`** ([tally.ts](tally.ts)): Is there a run that is right or wrong?
 - **`shareNow`** ([tally.ts](tally.ts)): Is the new version right less often, more often, or equally often?
+
+Types: [`ChangeFacts`](changeRules.ts), [`Pair`](pair.ts), [`Share`](tally.ts)

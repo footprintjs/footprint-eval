@@ -24,3 +24,5 @@ Types: [`ToolCall`](tools.ts), [`RecordedEvent`](types.ts), [`Recording`](types.
 
 - **`finalText`** ([answer.ts](answer.ts)): Takes the model's words out of the text the person got.
 - **`toolsThatWorked`** ([tools.ts](tools.ts)): The names of the tools that worked, each once.
+
+Types: [`FinalText`](answer.ts)

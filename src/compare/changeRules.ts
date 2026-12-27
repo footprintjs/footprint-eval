@@ -26,7 +26,7 @@ export const changeRules = [
 /** What is said when no rule fits. */
 export const cannotTell = { branch: 'cannot tell', label: 'too little was judged to tell' } as const;
 
-/** Everything that can happen to a case, in the order of the report. */
+/** Everything that can happen to a case, in the order in which it is counted. */
 export const changes: readonly Change[] = ['broke', 'fixed', 'still right', 'still wrong', 'cannot tell'];
 
 /** The same rules in the words of the flowchart. */

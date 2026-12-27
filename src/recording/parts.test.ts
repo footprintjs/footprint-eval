@@ -42,9 +42,13 @@ describe('every call of a tool', () => {
   });
 });
 
-it('a run is hidden when its question or a tool was, and not because a text only talks about it', () => {
+it('a run is hidden when its recording says so, or its question or a tool is, and not because a text only talks about it', () => {
+  const recording = { events: [] };
+  const signed = (...recorders: unknown[]) => ({ question: 'ok', recording: { events: [], snapshot: { recorders } } });
+  expect(isHidden(signed({ id: 'other' }, { id: 'agentfootprint.redaction' }), [])).toBe(true);
+  expect(isHidden(signed(null, 'agentfootprint.redaction', { id: 'other' }), [])).toBe(false);
   const look = { tool: 'look', end: 'worked', reply: 0 } as const;
-  expect(isHidden({ question: '[REDACTED]' }, [])).toBe(true);
-  expect(isHidden({ question: 'q' }, [look, { ...look, tool: '[REDACTED]' }])).toBe(true);
-  expect(isHidden({ question: 'What does [REDACTED] mean?' }, [look])).toBe(false);
+  expect(isHidden({ question: '[REDACTED]', recording }, [])).toBe(true);
+  expect(isHidden({ question: 'q', recording }, [look, { ...look, tool: '[REDACTED]' }])).toBe(true);
+  expect(isHidden({ question: 'What does [REDACTED] mean?', recording }, [look])).toBe(false);
 });

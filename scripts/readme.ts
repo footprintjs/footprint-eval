@@ -7,7 +7,7 @@ import type { Folder, Part } from './folders.js';
 
 const note = '<!-- Made from the code by `npm run readmes`. Change the code, and not this file. -->';
 const link = (name: string): string => `[\`${name}\`](../${name})`;
-const line = ({ name, says, file }: Part): string => `- **\`${name}\`** ([${file}](${file})): ${firstSentence(says)}`;
+const line = ({ name, says, file }: Part): string => `- ${name === file ? `**[${file}](${file})**` : `**\`${name}\`** ([${file}](${file}))`}: ${firstSentence(says)}`;
 /** Types are named and not explained, because the editor shows them where they are used. */
 function section(title: string, parts: readonly Part[]): readonly string[] {
   const [works, types] = [parts.filter(({ isType }) => !isType), parts.filter(({ isType }) => isType)];
@@ -25,7 +25,7 @@ export function readmeOf(folder: Folder, all: readonly Folder[], charts: Readonl
     `${folder.uses.length > 0 ? `Uses ${folder.uses.map(link).join(', ')}.` : 'Uses no other folder.'}${usedBy.length > 0 ? ` Used by ${usedBy.map(link).join(', ')}.` : ''}`,
     ...(chartsOf.length > 0 ? ['## Its steps', ...chartsOf.map(([title, chart]) => drawn(title, chart))] : []),
     ...section('What it offers', folder.offers),
-    ...section('What works inside', folder.inside.filter(({ isType }) => !isType)),
+    ...section('What works inside', folder.inside),
   ].join('\n\n')}\n`;
 }
 

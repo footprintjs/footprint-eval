@@ -26,7 +26,7 @@ function losesNothing(text: string, parsed: unknown): boolean {
   return names === namesIn(parsed);
 }
 
-/** Many tools return their data as one text. When that text is JSON, this gives the data. A text that would lose something stays a text. */
+/** Gives the data in a text of JSON, because many tools return their data as one text. A text that would lose something stays a text. */
 export function opened(value: unknown): unknown {
   if (typeof value !== 'string' || !/^\s*[[{]/.test(value)) return value;
   try {

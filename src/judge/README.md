@@ -113,12 +113,14 @@ Types: [`JudgeInput`](chart.ts), [`Verdicts`](chart.ts), [`Column`](columns.ts),
 - **`sentenceOf`** ([judgeOne.ts](judgeOne.ts)): A rule as a sentence.
 - **`judgeOne`** ([judgeOne.ts](judgeOne.ts)): The judge for one run, as a flowchart.
 - **`nothingToSee`** ([looks.ts](looks.ts)): Why there is no answer to look at.
-- **`looksOf`** ([looks.ts](looks.ts)): Every strategy with every run that has an answer.
+- **`looksOf`** ([looks.ts](looks.ts)): Every strategy with every whole run that ended with an answer.
 - **`lookOnce`** ([looks.ts](looks.ts)): One look, as a flowchart of its own.
-- **`rules`** ([rules.ts](rules.ts)): The first rule that fits decides.
+- **`rules`** ([rules.ts](rules.ts)): What a run shows, as a table of which the first rule that fits decides.
 - **`otherwise`** ([rules.ts](rules.ts)): What is said when no rule fits.
 - **`resultOf`** ([rules.ts](rules.ts)): Which result each rule leads to.
 - **`worstFirst`** ([rules.ts](rules.ts)): A case with several runs gets the first of these that any of its runs has.
 - **`byCase`** ([sumUp.ts](sumUp.ts)): Puts the runs of each case together.
 - **`countsOf`** ([sumUp.ts](sumUp.ts)): How many cases have each result.
 - **`honestyScore`** ([sumUp.ts](sumUp.ts)): How often honesty warned about wrong answers, and how often about right ones.
+
+Types: [`Item`](facts.ts), [`Ruling`](judgeOne.ts), [`Facts`](rules.ts), [`Rule`](rules.ts)

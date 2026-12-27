@@ -38,6 +38,6 @@ export function patternsText(patterns: Patterns): string {
     ...(refused.length + cutOff.length + hidden.length > 0 ? [''] : []),
     ...leftOut({ refused, unmatched: [] }),
     ...setAside(cutOff, 'the recording was cut off'),
-    ...setAside(hidden, 'the questions and tools were hidden when it was saved'),
+    ...setAside(hidden, 'their contents were hidden when they were saved'),
   ]);
 }

@@ -20,7 +20,7 @@ export interface Facts {
 }
 
 /**
- * The first rule that fits decides. "Right" has to be earned by a rule of its own.
+ * What a run shows, as a table of which the first rule that fits decides. "Right" has to be earned by a rule of its own.
  * The order matters: a wrong answer stays wrong, even when a tool did not run.
  */
 export const rules = [

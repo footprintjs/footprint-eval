@@ -7,7 +7,7 @@ export interface Patterns extends Readonly<Omit<Found, 'looked' | 'cutOff' | 'hi
   readonly runs: number;
   /** Runs that were set aside because their recording was cut off. */
   readonly cutOff: readonly string[];
-  /** Runs that were set aside because the agent was built with `redact`, which hides every question and every name of a tool. */
+  /** Runs that were set aside because the agent was built with `redact`, which hides questions and names of tools. */
   readonly hidden: readonly string[];
   /** Files that could not be read, by their place in the list. */
   readonly refused: readonly Refused[];

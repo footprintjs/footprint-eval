@@ -48,7 +48,7 @@ export function patternsChart(all: readonly SavedRun[]) {
         scope.mostRunsOfOneQuestion = Math.max(0, ...groups.map(({ length }) => length));
       },
       'set-aside',
-      'Where a recording was cut off, a tool could be missing. Where its contents were hidden, all questions look the same',
+      'Where a recording was cut off, a tool could be missing. Where its contents were hidden, different questions can look the same',
     )
     .addFunction('Count how each tool was used', (scope) => { scope.tools = toolUse(runs.map(callsOf)); }, 'count-tools', 'In how many runs, how often it failed, and how many runs called it more than once')
     .addFunction('Group runs that went the same way', (scope) => { scope.ways = sameWay(taken(runs)); }, 'group', 'The most frequent way comes first')

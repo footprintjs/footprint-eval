@@ -30,9 +30,11 @@ Types: [`Step`](steps.ts), [`Comparison`](whereTheyPart.ts), [`Difference`](wher
 - **`newAt`** ([noise.ts](noise.ts)): Tells whether the new run has a value here that no old run had.
 - **`held`** ([opened.ts](opened.ts)): What a value holds under a key, and nothing that every object has by birth, such as `constructor`.
 - **`isBag`** ([opened.ts](opened.ts)): Is this something with keys?
-- **`opened`** ([opened.ts](opened.ts)): Many tools return their data as one text.
+- **`opened`** ([opened.ts](opened.ts)): Gives the data in a text of JSON, because many tools return their data as one text.
 - **`short`** ([short.ts](short.ts)): A value in at most 80 characters.
 - **`kind`** ([steps.ts](steps.ts)): What kind of step this is, without the name of the program that wrote it.
 - **`lastCallOf`** ([steps.ts](steps.ts)): The place of the model's last call.
 - **`stepsOf`** ([steps.ts](steps.ts)): The steps worth comparing, each named after its tool or its part of the prompt.
 - **`isBeside`** ([steps.ts](steps.ts)): Fields that say nothing about what a version does.
+
+Types: [`FieldDifference`](fields.ts), [`NamedStep`](steps.ts)

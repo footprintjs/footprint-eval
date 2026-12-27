@@ -251,7 +251,7 @@ Tools
 - **"Usual" means more than half** of the runs with the same question, word for word. A question that was asked once has no usual way, and it takes at least three runs before one of them can leave it.
 - **A way is the tools in order.** Tools that the model asked for together are one step, written with a plus: it had seen no result of either. The more tools an agent calls, the more runs go a way of their own. Then the list of tools tells you more. `(failed)` stands behind a call that was refused or reported a failure, and `(no result)` behind one that never ended, for example because it waits for a person.
 - **Only names of tools and ids of runs come out**, and never what was asked, answered or found.
-- **Runs saved with `redact` are set aside**, and the text says how many. AgentFootprint then hides every question and every name of a tool, so all of them look the same.
+- **Runs saved with `redact` are set aside**, and the text says how many. AgentFootprint then hides questions and names of tools, so different ones look the same.
 
 ## How it is built
 

@@ -34,7 +34,7 @@ step_nothing_usual["Call nothing unusual"]
 What every step does:
 
 - **List the tools of every run**: In order. That is the way of the run. Tools the model asked for together are one step.
-- **Set aside runs that cannot be compared**: Where a recording was cut off, a tool could be missing. Where its contents were hidden, all questions look the same.
+- **Set aside runs that cannot be compared**: Where a recording was cut off, a tool could be missing. Where its contents were hidden, different questions can look the same.
 - **Count how each tool was used**: In how many runs, how often it failed, and how many runs called it more than once.
 - **Group runs that went the same way**: The most frequent way comes first.
 - **Was a question asked more than once?**: Only then can a run be held against others with the same question.
@@ -57,3 +57,5 @@ Types: [`Patterns`](findPatterns.ts), [`ToolUse`](toolUse.ts), [`Questions`](unu
 - **`noTool`** ([ways.ts](ways.ts)): The way of a run that called no tool.
 - **`wayOf`** ([ways.ts](ways.ts)): The tools of one run in order.
 - **`sameWay`** ([ways.ts](ways.ts)): Groups the runs that went the same way, the most frequent way first.
+
+Types: [`Found`](chart.ts), [`Taken`](ways.ts)

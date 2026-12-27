@@ -25,6 +25,7 @@ Types: [`Version`](data.ts), [`Board`](serve.ts)
 - **`Row`** ([app/Row.tsx](app/Row.tsx)): One question and its tiles.
 - **`Table`** ([app/Table.tsx](app/Table.tsx)): One version in words, to sort and to read aloud.
 - **`VerdictMap`** ([app/VerdictMap.tsx](app/VerdictMap.tsx)): Our own chart, made with the building blocks of vizfootprint: every question, in every version, in every column.
+- **[app/main.tsx](app/main.tsx)**: The page itself.
 - **`lettersOf`** ([cut.ts](cut.ts)): How much room a text takes, counted in letters.
 - **`cut`** ([cut.ts](cut.ts)): Leaves out the middle, because questions of one kind often begin alike and differ near the end.
 - **`dataOf`** ([data.ts](data.ts)): Picks out what the page shows.
@@ -38,3 +39,5 @@ Types: [`Version`](data.ts), [`Board`](serve.ts)
 - **`worstFirst`** ([words.ts](words.ts)): The verdicts, the one that needs a look first.
 - **`worst`** ([words.ts](words.ts)): One case in one column: the worst thing said about any of its runs, and about how many.
 - **`percent`** ([words.ts](words.ts)): Whole numbers, but one objection in 300 runs is not 0 %, and 299 are not 100 %.
+
+Types: [`Chosen`](app/Drawing.tsx), [`MapProps`](app/VerdictMap.tsx), [`PageData`](data.ts), [`PageVersion`](data.ts), [`PageRow`](data.ts), [`Layout`](layout.ts), [`Content`](layout.ts), [`Tile`](map.ts), [`Slot`](map.ts), [`MapRow`](map.ts), [`VerdictMap`](map.ts)

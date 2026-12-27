@@ -32,9 +32,11 @@ describe('offersIn', () => {
   });
 });
 
+it.each(['export default 1;', 'export default function () {}', 'export default class A {}'])('offersIn refuses an export without a name of its own: %s', (code) => expect(() => offersIn('a.ts', code)).toThrow('needs a name of its own'));
+
 describe('passedOn', () => {
   it('finds what a door passes on, and from where', () => expect(passedOn('index.ts', `export { a, type B } from './a.js';\nexport type { C } from './c.js';`)).toEqual([{ name: 'a', from: './a.js' }, { name: 'B', from: './a.js' }, { name: 'C', from: './c.js' }]));
-  it.each([`export * from './a.js';`, `export { a as b } from './a.js';`, 'const a = 1;\nexport { a };'])('refuses what would go missing: %s', (code) => expect(() => passedOn('index.ts', code)).toThrow('a door says by name what it passes on'));
+  it.each([`export * from './a.js';`, `export { a as b } from './a.js';`, 'const a = 1;\nexport { a };'])('refuses what would go missing: %s', (code) => expect(() => passedOn('index.ts', code)).toThrow('say where it is declared what a file exports'));
 });
 
 describe('commentOn', () => {
@@ -65,6 +67,7 @@ describe('foldersIn', () => {
     write({
       'b/index.ts': `/** Does b. */\nexport { b } from './deep/b.js';\n/** Here. */\nexport const here = 1;`,
       'b/deep/b.ts': `import { a } from '../../a/index.js';\n/** Is b. */\nexport const b = a;\n/** Helps. */\nexport const help = 1;`,
+      'b/start.ts': `/** Starts. Now. */\nimport './deep/b.js';`,
       'b/b.test.ts': `import '../c/index.js';\nexport const test = 1;`,
       'a/index.ts': `/** Does a. */\nexport { a } from './a.js';`,
       'a/a.ts': 'export const a = 1;',
@@ -73,7 +76,7 @@ describe('foldersIn', () => {
     });
     expect(foldersIn(src)).toEqual([
       { name: 'a', says: 'Does a.', offers: [{ name: 'a', says: '', isType: false, file: 'a.ts' }], inside: [], uses: [] },
-      { name: 'b', says: 'Does b.', offers: [{ name: 'b', says: 'Is b.', isType: false, file: 'deep/b.ts' }, { name: 'here', says: 'Here.', isType: false, file: 'index.ts' }], inside: [{ name: 'help', says: 'Helps.', isType: false, file: 'deep/b.ts' }], uses: ['a'] },
+      { name: 'b', says: 'Does b.', offers: [{ name: 'b', says: 'Is b.', isType: false, file: 'deep/b.ts' }, { name: 'here', says: 'Here.', isType: false, file: 'index.ts' }], inside: [{ name: 'help', says: 'Helps.', isType: false, file: 'deep/b.ts' }, { name: 'start.ts', says: 'Starts. Now.', isType: false, file: 'start.ts' }], uses: ['a'] },
     ]);
   });
   it('refuses a folder without a door, and a door that passes on what is not there', () => {
@@ -82,13 +85,16 @@ describe('foldersIn', () => {
     rmSync(src, { recursive: true });
     write({ 'a/index.ts': `export { gone } from './a.js';`, 'a/a.ts': 'export const other = 1;' });
     expect(() => foldersIn(src)).toThrow('a/index.ts passes on "gone", which ./a.js does not declare');
+    rmSync(src, { recursive: true });
+    write({ 'a/index.ts': `export { a } from './a.js';`, 'a/a.ts': 'export const a = 1;', 'a/side.ts': `export { a } from './a.js';` });
+    expect(() => foldersIn(src)).toThrow('a/side.ts: only the door passes on what another file declares');
   });
 });
 
 describe('a README', () => {
   const part = (name: string, says = 'Does it. In detail.', isType = false) => ({ name, says, isType, file: `${name}.ts` });
   const folder = (name: string, more: Partial<Folder> = {}): Folder => ({ name, says: 'Is for this. And that.', offers: [], inside: [], uses: [], ...more });
-  const b = folder('b', { offers: [part('go'), part('Shape', '', true)], inside: [part('help'), part('Hidden', '', true)], uses: ['a'] });
+  const b = folder('b', { offers: [part('go'), part('Shape', '', true)], inside: [part('help'), { ...part('start.ts'), file: 'start.ts' }, part('Hidden', '', true)], uses: ['a'] });
   it('says what a folder is for, who uses it, what it offers and what works inside', () => {
     expect(readmeOf(b, [folder('a'), b, folder('c', { uses: ['b'] })])).toBe(`<!-- Made from the code by \`npm run readmes\`. Change the code, and not this file. -->
 
@@ -107,6 +113,9 @@ Types: [\`Shape\`](Shape.ts)
 ## What works inside
 
 - **\`help\`** ([help.ts](help.ts)): Does it.
+- **[start.ts](start.ts)**: Does it.
+
+Types: [\`Hidden\`](Hidden.ts)
 `);
   });
   it('shows the steps when the folder is a flowchart, and says when it uses nothing', () => {

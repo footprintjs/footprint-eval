@@ -16,7 +16,7 @@ export interface Folder {
   readonly says: string;
   /** What other folders and people get from it. */
   readonly offers: readonly Part[];
-  /** What only its own files use. */
+  /** What only its own files use. A file that exports nothing stands here under its own name. */
   readonly inside: readonly Part[];
   /** The folders it uses. */
   readonly uses: readonly string[];
@@ -28,7 +28,11 @@ function folderAt(src: string, name: string): Folder {
   const files = readdirSync(join(src, name), { recursive: true, encoding: 'utf8' }).filter(isCode).sort().map((file) => ({ file: file.split(sep).join('/'), code: readFileSync(join(src, name, file), 'utf8') }));
   const door = files.find(({ file }) => file === 'index.ts');
   if (door === undefined) throw new Error(`${name} has no door: index.ts is missing`);
-  const parts = files.flatMap(({ file, code }) => offersIn(file, code).map((one) => ({ ...one, file })));
+  const parts = files.flatMap(({ file, code }): readonly Part[] => {
+    if (file !== door.file && passedOn(file, code).length > 0) throw new Error(`${name}/${file}: only the door passes on what another file declares`);
+    const own = offersIn(file, code).map((one) => ({ ...one, file }));
+    return own.length > 0 || file === door.file ? own : [{ name: file, says: commentOn(code), isType: false, file }];
+  });
   const offers = passedOn(door.file, door.code).map(({ name: one, from }) => {
     const found = parts.find((part) => part.name === one && `./${part.file.replace(/\.tsx?$/, '.js')}` === from);
     if (found === undefined) throw new Error(`${name}/index.ts passes on "${one}", which ${from} does not declare`);

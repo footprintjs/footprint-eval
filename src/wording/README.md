@@ -20,3 +20,5 @@ Uses no other folder. Used by [`expectation`](../expectation), [`judge`](../judg
 - **`laidOut`** ([json.ts](json.ts)): Lays out every piece of JSON in a text: the whole answer, a code fence, or a list inside a sentence.
 - **`spelled`** ([plain.ts](plain.ts)): One spelling for things that mean the same: case, spaces, accents, quotes, bold, hyphens, digits, minus signs, JSON, and the comma in 41,250.
 - **`plain`** ([plain.ts](plain.ts)): The text in its first spelling, for a plain comparison.
+
+Types: [`Way`](plain.ts)

@@ -122,7 +122,17 @@ describe('runs that AgentFootprint really made', () => {
     const found = await findPatterns(files);
     expect(found).toMatchObject({ runs: 1, ways: [{ way: 'look' }], unusual: [], questions: { asked: 1 }, tools: [{ tool: 'look', runs: 1 }] });
     expect(found.hidden).toHaveLength(3);
-    expect(patternsText(found)).toContain('3 runs set aside, because the questions and tools were hidden when it was saved: ');
+    expect(patternsText(found)).toContain('3 runs set aside, because their contents were hidden when they were saved: ');
+  });
+  it('are set aside too when a question stayed readable, because then the tools are missing', async () => {
+    // AgentFootprint leaves some words of its own readable, and "ok" is one of them.
+    const found = await findPatterns([await record({ tools: look, options: { redact: { emitPatterns: [/tool/] } } }, 'ok')]);
+    expect([found.runs, found.hidden.length]).toEqual([0, 1]);
+  });
+  it('are named once when they are hidden and cut off', async () => {
+    const file = (await record({ tools: look, options: { redact: { keys: ['ssn'] } } })) as { run: object };
+    const found = await findPatterns([{ ...file, run: { ...file.run, complete: false } }]);
+    expect([found.cutOff.length, found.hidden]).toEqual([1, []]);
   });
   it('do not count as failed when a tool waits for a person', async () => {
     const agent = agentOf({ tools: { pay: () => askHuman('May I?') } });
