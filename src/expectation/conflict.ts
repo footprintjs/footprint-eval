@@ -1,8 +1,10 @@
 import { mentions } from '../wording/index.js';
 import type { Case, Expectation } from './types.js';
+import { wordings } from './wordings.js';
 
+/** Something must be said, and every wording of it is forbidden. */
 const demandsWhatIsForbidden = (one: Expectation, other: Expectation): boolean =>
-  (one.says ?? []).some((said) => (other.neverSays ?? []).some((never) => mentions(said, never)));
+  (one.says ?? []).map(wordings).some((some) => some.every((said) => (other.neverSays ?? []).some((never) => mentions(said, never))));
 
 /** Says and never says the same thing, so no answer could ever be right. */
 export const contradictsItself = (expect: Expectation): boolean => demandsWhatIsForbidden(expect, expect);

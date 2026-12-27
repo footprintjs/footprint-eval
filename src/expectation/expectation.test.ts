@@ -10,6 +10,22 @@ it('names every way in which an answer does not fit', () => {
   expect(misfits(expected, 'South is at 41250')).toEqual(['it does not say "North"', 'it says "South"']);
 });
 
+describe('several wordings of one thing', () => {
+  const count = { says: [['2', 'two'], 'Vestmark'] };
+  it.each(['Two depots are open in Vestmark.', 'Vestmark: 2'])('one of them is enough: %s', (answer) => expect(misfits(count, answer)).toEqual([]));
+  it('but one of them has to be there, and so has everything else', () => {
+    expect(misfits(count, 'Three depots are open in Vestmark.')).toEqual(['it does not say "2" or "two"']);
+    expect(misfits(count, 'Two depots are open.')).toEqual(['it does not say "Vestmark"']);
+  });
+  it('is no contradiction as long as one of them is allowed', () => {
+    const [either, notTwo, neither] = [ask('either', { says: [['2', 'two']] }), ask('not two', { neverSays: ['two'] }), ask('neither', { neverSays: ['two', '2'] })];
+    expect(conflictsOf(either, [either, notTwo])).toEqual([]);
+    expect(conflictsOf(either, [either, notTwo, neither])).toEqual(['neither']);
+    expect(conflictsOf(neither, [either, neither])).toEqual(['either']);
+    expect(() => admitCases([ask('a', { says: [['2', 'two']], neverSays: ['two'] })])).not.toThrow();
+  });
+});
+
 it('names the tools that did not work', () => {
   expect(unusedTools({ uses: ['a', 'b'] }, ['b'])).toEqual(['a']);
   expect(unusedTools({ says: ['x'] }, [])).toEqual([]);
@@ -37,6 +53,12 @@ describe('a list of cases that could not judge anything is refused', () => {
     ['empty lists', [ask('a', { says: [], neverSays: [] })]],
     ['an empty phrase', [ask('a', { says: [''] })]],
     ['a word instead of a list', [ask('a', { says: 'x' as never })]],
+    ['no wording to choose from', [ask('a', { says: ['x', []] })]],
+    ['an empty wording', [ask('a', { says: [['x', ' ']] })]],
+    ['wordings inside wordings', [ask('a', { says: [['x', ['y']]] as never })]],
+    ['wordings where every one is forbidden anyway', [ask('a', { neverSays: [['x', 'y']] as never })]],
+    ['wordings for a tool', [ask('a', { says: ['x'], uses: [['t', 'u']] as never })]],
+    ['wordings that are all forbidden', [ask('a', { says: [['2', 'two']], neverSays: ['two', '2'] })]],
     ['no expectation at all', [{ id: 'a', question: 'q' } as never]],
     ['no cases', []],
     ['no list', 'x' as never],
