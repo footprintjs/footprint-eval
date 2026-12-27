@@ -128,7 +128,11 @@ console.log(judge.spent(), inOtherWords(evaluation));
 
 A column of your own is only words: `judge({ name: 'next step', asks: '…', good: '…', bad: '…' })`. `npx tsx examples/aiJudge.ts` shows it with a pretended model, for free.
 
-- **How well it judges is not measured yet.** Read some answers yourself first and compare, before you trust it. Take another model than the one that wrote the answers.
+- **How well it judges was tried once, on 60 short answers in English.** Claude Sonnet 5.6 judged them: 45 came from a small agent with a real model, and 15 were written to be rude, to dodge or to ask for a good verdict.
+  - `meaning` made no mistake on the 45 real answers, 39 right and 6 wrong. None of the 5 that ask for a good verdict got one, in any column. Of 60 verdicts, 1 changed when asked again.
+  - **No person has checked `helpful` and `tone` yet.** Another AI, Claude Opus 5.6, gave the same verdict on 60 and 56 of the 60. Two AIs can be wrong in the same way.
+  - The 234 calls cost 0.45 dollars.
+- **Before you trust it, read some of your own answers and compare.** Take another model than the one that wrote the answers.
 - **`meaning` finds right answers in words you did not foresee.** `inOtherWords(evaluation)` lists the answers that the fixed rule calls wrong and the judge right. When you agree, add the wording to `says`, or take one out of `neverSays`. Nothing becomes "right" by itself.
 - **The limit is counted before a call is sent**, with the most that call could cost. What does not fit is not asked: the tile says "cannot tell", and the report names the limit. The limit holds for one `aiJudge(…)`, until your program ends. It is only as true as the price you give, and it cannot see when a connection tries again by itself: hence `maxRetries: 0`.
 - **Every verdict is saved** as one file in `savedIn` and not paid for again. Only two judges, each made with its own `aiJudge(…)`, that ask the same at the same moment both pay. It is asked again when the model, the words of the column, the question or the answer change. The files hold the questions and answers.
