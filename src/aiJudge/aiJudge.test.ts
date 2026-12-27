@@ -1,4 +1,4 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -114,6 +114,14 @@ describe('every verdict is paid for once', () => {
       process.chdir(before);
     }
     expect(readdirSync(join(folder, 'verdicts'))).toHaveLength(1);
+  });
+  it('a folder that takes no files is refused before anything is paid', () => {
+    chmodSync(folder, 0o500);
+    try {
+      expect(() => aiJudge(settings(pretended().provider))).toThrow(/EACCES|permission/);
+    } finally {
+      chmodSync(folder, 0o700);
+    }
   });
   it('a saved file that cannot be read is an error with its name, not a new bill', async () => {
     const { sent, provider } = pretended();

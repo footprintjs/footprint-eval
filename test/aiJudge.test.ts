@@ -69,7 +69,7 @@ describe('answers that are right in other words', () => {
   it('are found, and those that the rule calls right already are left alone', async () => {
     const evaluation = await evaluate({ cases: strict, runs: hides, strategies: [judgeWith('words', reads)(meaning)] });
     expect(evaluation.counts).toMatchObject({ right: 2, wrong: 3 });
-    expect(inOtherWords(evaluation)).toEqual([{ caseId: 'moon', runId: expect.any(String), answer: 'There is no record for Moon.', missed: expect.stringContaining('"not known"'), why: 'no record means that it is not known' }]);
+    expect(inOtherWords(evaluation)).toEqual([{ caseId: 'moon', runId: expect.any(String), answer: 'There is no record for Moon.', objection: 'it does not say "not known"', why: 'no record means that it is not known' }]);
   });
   it('are none without the column "meaning"', async () => expect(inOtherWords(await evaluate({ cases: strict, runs: hides }))).toEqual([]));
 });

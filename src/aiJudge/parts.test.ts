@@ -29,9 +29,9 @@ describe('a reply', () => {
     ['two verdicts', `${verdict}\n${verdict.replace('good', 'bad')}`],
     ['words around it', `Here it is: ${verdict}`],
   ])('is an error when it is %s', (_, content) => expect(() => reply(content)).toThrow('did not reply with a verdict'));
-  it.each([['max_tokens', 'cut off'], ['length', 'cut off'], ['refusal', 'refused to judge'], ['content_filter', 'stopped the judge'], ['schema_enforcement_failed', 'form of a verdict']])(
+  it.each([['stop'], ['end_turn'], ['stop_sequence']])('is taken when it ended with %s', (ending) => expect(reply(verdict, ending)).toEqual({ verdict: 'good', why: 'polite' }));
+  it.each([['max_tokens', 'cut off'], ['length', 'cut off'], ['refusal', 'refused to judge'], ['content_filter', 'stopped the judge'], ['schema_enforcement_failed', 'form of a verdict'], ['pause_turn', '"pause_turn"'], ['error', '"error"'], ['toString', '"toString"'], ['', 'did not finish'], [null as never, 'did not finish']])(
     'is an error when it ended with %s, even if it looks like a verdict', (ending, why) => expect(() => reply(verdict, ending)).toThrow(why));
-  it('is not confused by an ending with a strange name', () => expect(reply(verdict, 'toString')).toEqual({ verdict: 'good', why: 'polite' }));
 });
 
 describe('what the judge is told', () => {
@@ -72,7 +72,7 @@ describe('money', () => {
     expect(costOf({ usage: { input: 21, output: 9, thinking: 243 } }, price)).toBeCloseTo((21 * 2 + 252 * 10) / 1e6, 12);
     expect(costOf({ usage: { input: 21, output: 252, thinking: 243, final: true, inputBasis: 'fresh' } }, price)).toBeCloseTo((21 * 2 + 252 * 10) / 1e6, 12);
   });
-  it.each([[{ input: 0, output: 0 }], [{ input: 900, output: 0 }], [{ input: NaN, output: 5 }], [{ input: undefined, output: undefined }]])('%o is no receipt', (usage) => expect(costOf({ usage: usage as never }, price)).toBeUndefined());
+  it.each([[{ input: 0, output: 0 }], [{ input: 900, output: 0 }], [{ input: NaN, output: 5 }], [{ input: undefined, output: undefined }], [{ input: 21, output: 9, thinking: -1_000 }], [{ input: 21, output: 9, thinking: NaN }]])('%o is no receipt', (usage) => expect(costOf({ usage: usage as never }, price)).toBeUndefined());
 });
 
 describe('a judge is refused before anything is spent', () => {

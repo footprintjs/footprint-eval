@@ -20,7 +20,8 @@ export function costOf({ usage }: Pick<LLMResponse, 'usage'>, price: Price): num
   // Some providers report thinking apart, and it is billed. Where nothing is promised, it may count twice rather than not at all.
   const written = final === true ? output : output + thinking;
   const dollars = (read * price.input + written * price.output) / MILLION;
-  return read > 0 && output > 0 && Number.isFinite(dollars) ? dollars : undefined;
+  const sane = [input, output, cacheRead, cacheWrite, thinking].every((count) => count >= 0) && read > 0 && output > 0;
+  return sane && Number.isFinite(dollars) ? dollars : undefined;
 }
 
 export interface Purse {

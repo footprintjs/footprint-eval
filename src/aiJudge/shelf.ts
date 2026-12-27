@@ -1,11 +1,11 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import type { Opinion } from '../strategy/index.js';
 import { opinionIn, parsed } from './reply.js';
 
-/** Everything that decides a verdict. When one of these changes, it is another question, and it is asked again. */
+/** What the judge is asked, and which judge. When one of these changes, it is another question, and it is asked again. */
 export interface Asked {
   readonly provider: string;
   readonly model: string;
@@ -27,11 +27,12 @@ export interface Shelf {
   readonly keep: (asked: Asked, opinion: Opinion, about: About & { readonly dollars: number | string }) => void;
 }
 
-/** The saved verdicts, one file each, so that a person can read them. The folder is made right away: if it cannot be, nothing has been paid yet. */
+/** The saved verdicts, one file each, so that a person can read them. The folder is made and tried right away: if it takes no files, nothing has been paid yet. */
 export function shelfIn(folder: string): Shelf {
   // The whole path, because a program may move to another folder before the first verdict.
   const root = resolve(folder);
   mkdirSync(root, { recursive: true });
+  accessSync(root, constants.W_OK | constants.X_OK);
   const fileOf = (asked: Asked): string => join(root, `${nameOf(asked)}.json`);
   return {
     find: (asked) => {
