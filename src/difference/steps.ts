@@ -45,7 +45,8 @@ export function stepsOf(events: readonly Step[]): readonly NamedStep[] {
 /**
  * AgentFootprint's own counts of time, size and money, and its own call ids. They follow from a change and never cause one,
  * and two runs can agree on a size by chance, so running twice does not always show it as noise. Only its own fields: what
- * a tool returns lies deeper, under `result`, and a `latencyMs` in there is a value like any other.
+ * a tool returns lies deeper, under `result`, and a `latencyMs` in there is a value like any other. `actual`, `overflowBy` and
+ * `projected`, in the steps that report a limit, are not among them and are still compared.
  */
 const bookkeeping =
   /^(\w*(Ms|Chars|Tokens)|(cumulative\.)?(tokensInput|tokensOutput|estimatedUsd)|usage\..+|budget\..+|sourceBreakdown\..+\.chars|(history\[\d+\]\.(toolCalls\[\d+\]\.)?)?(callOccurrenceKey(\[\d+\])?|toolCallId))$/;

@@ -6,7 +6,10 @@ export class InvalidCaseError extends Error {
 }
 
 const isBag = (value: unknown): boolean => typeof value === 'object' && value !== null && !Array.isArray(value);
-const phrases = (list: unknown): boolean => list === undefined || (Array.isArray(list) && list.every((one) => typeof one === 'string' && one.trim() !== ''));
+const isPhrase = (one: unknown): boolean => typeof one === 'string' && one.trim() !== '';
+/** Copied first, because `every` passes over the holes in a list. */
+const isListOf = (good: (one: unknown) => boolean, value: unknown): value is readonly unknown[] => Array.isArray(value) && [...value].every(good);
+const isWanted = (one: unknown): boolean => isPhrase(one) || (isListOf(isPhrase, one) && one.length > 0);
 
 /** A misspelled word such as `neverSay` would be a check that silently never runs. */
 function refuseUnknown(what: string, given: object, known: readonly string[]): void {
@@ -34,7 +37,8 @@ function admit(one: Case): void {
   if (!isBag(expect)) throw new InvalidCaseError(`case "${id}" expects nothing of the answer, so every answer would be right`);
   refuseUnknown(`what case "${id}" expects`, expect, ['says', 'neverSays', 'uses']);
   const { says, neverSays, uses } = expect;
-  if (![says, neverSays, uses].every(phrases)) throw new InvalidCaseError(`case "${id}": says, neverSays and uses are lists of words`);
+  if (says !== undefined && !isListOf(isWanted, says)) throw new InvalidCaseError(`case "${id}": says is a list of words, or of lists such as ["2", "two"], where one is enough`);
+  if (![neverSays, uses].every((list) => list === undefined || isListOf(isPhrase, list))) throw new InvalidCaseError(`case "${id}": neverSays and uses are lists of words`);
   if (!says?.length && !neverSays?.length) throw new InvalidCaseError(`case "${id}" expects nothing of the answer, so every answer would be right`);
-  if (contradictsItself(expect)) throw new InvalidCaseError(`case "${id}" says and never says the same thing, so no answer could be right`);
+  if (contradictsItself(one)) throw new InvalidCaseError(`case "${id}" says and never says the same thing, so no answer could be right`);
 }

@@ -49,12 +49,20 @@ console.log(evaluation.why('east').join('\n')); // which rule decided, and on wh
 
 A saved run is matched to its case by the question the run itself recorded, letter for letter. You don't label anything.
 
+A real model does not always choose the same words. Give it several wordings, and one of them is enough:
+
+```ts
+expect: { says: [['2', 'two'], 'Vestmark'] } // "2" or "two", and also "Vestmark"
+```
+
+Without the inner list, `says: ['2', 'two']` asks for both. Two words are never taken for the same thing unless you say so: a case that expects "2" calls "Two depots are open" wrong.
+
 | Result | Meaning |
 |---|---|
 | right | The expected answer, from a whole run, and every tool it must use (`uses`) ran and worked |
 | wrong | Another answer, no words where the case demands some (`says`), or an error instead of an answer |
 | not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case only forbids words (`neverSays`), an agent stopped early, the right words while the tool was refused or failed, or the same answer to every question |
-| contradiction | Another case asks the same question and expects the opposite. That is a fault of the cases |
+| contradiction | Other cases ask the same question, and no answer could be right for all of them. That is a fault of the cases |
 
 "Right" has to be earned. When a fact is missing, the result is "not tested", never "right".
 
@@ -121,7 +129,7 @@ The evaluation and the comparison are [footprintjs](https://github.com/footprint
 
 ## What it cannot do
 
-- **It reads words, not meaning.** "It is not at 38115" contains 38115, and "41250 or 38115" contains both. Use `neverSays` for what must not be there.
+- **It reads words, not meaning.** "It is not at 38115" contains 38115, and "41250 or 38115" contains both. Use `neverSays` for what must not be there. The more wordings a case accepts, the easier a wrong answer slips through: "Three are open, two are resting" contains "two".
 - **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. "381,412" outside JSON reads as one number, and "1,2,3" without spaces is not taken apart. Directly after a word, as in "total,41,250", it is read both as a list and as one number, and either counts. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
 - **With one question it cannot notice** an agent that gives every question the same answer. Use several.
 - **It does not check that the answer came from the tool.** It checks that the tool ran and worked. A right answer from the model's memory, beside a tool that found nothing, counts as right.
@@ -130,7 +138,7 @@ The evaluation and the comparison are [footprintjs](https://github.com/footprint
 - **One agent, one question per run.** A run in which several agents or turns answer is refused, with the reason.
 - **A few runs prove little.** In one version, a case counts as wrong when any of its runs is wrong. A smaller fall, from 90 % to 40 %, is more than "may be chance" in only 22 of 100 comparisons with five runs on both sides. With many cases, some will differ by luck: with five runs on both sides, an agent that did not change still gets a change without that remark in up to 2 of 100 cases.
 - **The first difference is a place to look, not a proven cause.** It is found with one new run.
-- **It compares the steps of a run, and not every setting.** A change of the system prompt, a tool's description, the model or its temperature shows. A change of a tool's parameters, `maxTokens`, `maxIterations` or `contextBudget` does not, and neither do times, sizes, costs and the model's thoughts. An agent that names only its connection may not record which model is behind it, so a change of that one can stay hidden. With `model: 'openai'` it does. With `model: 'anthropic'` it shows once the agent has used a tool, but not when it answers straight away. So "nothing new in the compared steps" is not "nothing changed".
+- **It compares the steps of a run, and not every setting.** A change of the system prompt, a tool's description, the model or its temperature shows. A change of a tool's parameters, `maxTokens`, `maxIterations` or `contextBudget` does not, and neither do times, sizes, costs and the model's thoughts. An agent that names only its connection may not record which model is behind it, so a change of that one can stay hidden. With `model: 'openai'` it always stays hidden. With `model: 'anthropic'` it shows once the agent has used a tool, but not when it answers straight away. So "nothing new in the compared steps" is not "nothing changed".
 - **It does not look at what the model was thinking, or whether it was.** Many models decide that anew before every call. In most agents, a new version that only thinks more or less than before shows no difference. But a thought can also change what AgentFootprint does next, and that still shows. The comparison can then name that step instead of the real cause, or say that the old version does not repeat itself. We know of three such agents, and there may be more: one that is told the time (`.time()`), one whose evidence check sends an answer back (`posture: 'guard'` or `'rails'`), and one with a limit on cost or tokens (`costBudget`, `tokenBudget`, `.compaction()`). That a case broke is still reported.
 - **It cannot look past the step where the old runs go different ways**, for example when the model calls its tools in another order. It says so.
 - **Luck can also look like a first difference.** If a model has four equally likely wordings, a version compared with itself shows the wording as a difference in 19 of 100 comparisons with two old runs, in 5 with three, and in fewer than 1 with five.

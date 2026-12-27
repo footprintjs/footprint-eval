@@ -36,6 +36,12 @@ describe('a run rests on a tool only when that tool worked', () => {
   });
 });
 
+describe('a real model writes 2 or Two, as it likes', () => {
+  const expected = { says: [['2', 'two']] };
+  it.each(['Two depots are open.', '2 depots are open.', '**Two** depots are open.'])('and both are right: %s', async (answer) => expect(await judge({ answer }, expected)).toMatchObject({ result: 'right' }));
+  it.each(['Three depots are open.', 'Twofold.', '12 depots are open.'])('but another number is not: %s', async (answer) => expect(await judge({ answer }, expected)).toMatchObject({ result: 'wrong' }));
+});
+
 describe('only the model’s own words are judged', () => {
   it('never the honesty line that AgentFootprint adds below them', async () => {
     const scene = { tools: { look: gap }, answer: 'It is 41250, no doubt.' };
