@@ -3,11 +3,19 @@ import { describeChart, type RunnableFlowChart } from 'footprintjs';
 
 const [start, end] = ['<!-- Made from the code by `npm run readmes`. Do not edit. -->', '<!-- Until here. -->'];
 
+/** More ways out than this do not fit beside each other, so the drawing goes from left to right, and they stand below each other. */
+const beside = 2;
+function direction(mermaid: string): 'TD' | 'LR' {
+  const from = [...mermaid.matchAll(/^(\w+) --> /gm)].map(([, step]) => step);
+  return from.some((step) => from.filter((one) => one === step).length > beside) ? 'LR' : 'TD';
+}
+
 /** One flowchart: a title, its drawing, and what every step does, in the words the steps carry in the code. */
 export function drawn(title: string, chart: RunnableFlowChart): string {
   const [, ...lines] = describeChart(chart).trim().split('\n');
-  return [`### ${title}`, ...lines]
-    .join('\n')
+  const text = lines.join('\n');
+  return `### ${title}\n${text}`
+    .replace('flowchart TD', `flowchart ${direction(text)}`)
     // GitHub draws nothing when a step has an id like `call` or `end`, which are commands there. With this in front, none can be one.
     .replace(/^(\w+)\[/gm, 'step_$1[')
     .replace(/^(\w+) --> (\w+)$/gm, 'step_$1 --> step_$2')

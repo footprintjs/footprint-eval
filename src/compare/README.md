@@ -42,7 +42,7 @@ Steps that are a flowchart of their own:
 ### What changed in one case
 
 ```mermaid
-flowchart TD
+flowchart LR
 step_pair["Put the two results side by side"]
 step_pair --> step_change
 step_change["What changed?"]

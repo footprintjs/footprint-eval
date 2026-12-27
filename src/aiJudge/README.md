@@ -13,7 +13,7 @@ Each flowchart gets only the few things it needs, and knows nothing of files, mo
 ### One look
 
 ```mermaid
-flowchart TD
+flowchart LR
 step_look["Look for a saved verdict"]
 step_look --> step_next
 step_next["What is left to do?"]

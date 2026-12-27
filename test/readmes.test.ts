@@ -26,7 +26,7 @@ it.each(Object.keys(flowcharts))('has only drawings that GitHub can draw: %s', (
   const drawings = [...readFileSync(join(src, folder, 'README.md'), 'utf8').matchAll(/```mermaid\n([^]*?)```/g)].map(([, drawing = '']) => drawing.trim().split('\n'));
   expect(drawings.length).toBeGreaterThan(0);
   for (const [first, ...lines] of drawings) {
-    expect(first).toBe('flowchart TD');
+    expect(first).toMatch(/^flowchart (TD|LR)$/);
     for (const line of lines) expect(line).toMatch(/^step_\w+(\["[^"]+"\]| --> step_\w+)$/);
   }
 });
@@ -69,6 +69,11 @@ What every step does:
 Steps that are a flowchart of their own:
 
 - **Another one**`);
+  });
+  it('goes from left to right when a step has many ways out, because they would be too small beside each other', () => {
+    const ways = (count: number) => Array.from({ length: count }, (_, at) => at).reduce((list, at) => list.addFunctionBranch(`way${String(at)}`, 'A way', () => undefined, 'Goes'), flowChart('First', () => undefined, 'first').addDeciderFunction('Which?', () => 'way0', 'which')).end().build();
+    expect(drawn('Two', ways(2))).toContain('flowchart TD');
+    expect(drawn('Three', ways(3))).toContain('flowchart LR');
   });
   it('is put below what a person wrote the first time, and into its own place after that', () => {
     const first = redrawn('# folder\n\nBy a person.\n', { One: chart('Last') });

@@ -45,6 +45,7 @@ export const judgeOne = (theRules: readonly Rule[] = rules) => () => {
     'judge',
     'Take the first rule that fits. Right is a rule of its own, so a missing fact never counts as right',
   );
-  for (const [rule, result] of Object.entries(resultOf)) chart.addFunctionBranch(rule, `${result} (${rule})`, verdict(rule as RuleName), `The result is ${result}: ${sentenceOf(rule as RuleName)}`);
+  // In the order in which they are tried, so that the drawing shows it.
+  for (const rule of [...rules.map(({ then }) => then), otherwise.branch]) chart.addFunctionBranch(rule, `${resultOf[rule]} (${rule})`, verdict(rule), `The result is ${resultOf[rule]}: ${sentenceOf(rule)}`);
   return chart.end().build();
 };
