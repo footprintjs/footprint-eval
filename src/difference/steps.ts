@@ -55,7 +55,8 @@ const bookkeeping =
  * - `thinkingBlocks` is its copy in the conversation, and Gemini's lies in `providerMeta`.
  * - `replay` holds the notes for sending a message once more: ids, fingerprints and the order of its parts. Only the name
  *   of the model in there counts, because an agent that just says "anthropic" has it nowhere else.
- * - `contextChange` says what is new since the last thought, so it is there only after one. What is new has its own step.
+ * - `contextChange` says what is new since the last thought, so it is there only after one. What is new has
+ *   its own step, except a change of a tool's parameters.
  */
 const thought = /^(contextChange|history\[\d+\]\.(thinkingBlocks|replay(?!\.binding\.model$)|toolCalls\[\d+\]\.providerMeta))(?![^.[])/;
 
