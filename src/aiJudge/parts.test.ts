@@ -67,6 +67,11 @@ describe('money', () => {
     expect(costOf({ usage: { input: 1_000, output: 500, cacheRead: 200, inputBasis: 'total' } }, price)).toBeCloseTo(0.007, 12);
     expect(costOf({ usage: { input: 1_000, output: 500 } }, { input: 0, output: 0 })).toBe(0);
   });
+  it('thinking counts too, unless the receipt promises that the output holds it already', () => {
+    // Google reports it apart: this is a real receipt from AgentFootprint's notes, 9 tokens of answer and 243 of thinking.
+    expect(costOf({ usage: { input: 21, output: 9, thinking: 243 } }, price)).toBeCloseTo((21 * 2 + 252 * 10) / 1e6, 12);
+    expect(costOf({ usage: { input: 21, output: 252, thinking: 243, final: true, inputBasis: 'fresh' } }, price)).toBeCloseTo((21 * 2 + 252 * 10) / 1e6, 12);
+  });
   it.each([[{ input: 0, output: 0 }], [{ input: 900, output: 0 }], [{ input: NaN, output: 5 }], [{ input: undefined, output: undefined }]])('%o is no receipt', (usage) => expect(costOf({ usage: usage as never }, price)).toBeUndefined());
 });
 

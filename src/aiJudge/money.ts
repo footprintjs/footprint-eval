@@ -14,10 +14,12 @@ export function mostItCanCost({ systemPrompt = '', messages, outputFormat }: LLM
 
 /** What it did cost, or nothing when the provider gave no usable receipt. */
 export function costOf({ usage }: Pick<LLMResponse, 'usage'>, price: Price): number | undefined {
-  const { input, output, cacheRead = 0, cacheWrite = 0, inputBasis } = usage;
+  const { input, output, cacheRead = 0, cacheWrite = 0, thinking = 0, inputBasis, final } = usage;
   // The judge asks for no cache. If a provider keeps one anyway and counts it apart, it counts as plain input.
   const read = inputBasis === 'total' ? input : input + cacheRead + cacheWrite;
-  const dollars = (read * price.input + output * price.output) / MILLION;
+  // Some providers report thinking apart, and it is billed. Where nothing is promised, it may count twice rather than not at all.
+  const written = final === true ? output : output + thinking;
+  const dollars = (read * price.input + written * price.output) / MILLION;
   return read > 0 && output > 0 && Number.isFinite(dollars) ? dollars : undefined;
 }
 
