@@ -14,17 +14,17 @@ Each flowchart gets only the few things it needs, and knows nothing of files, mo
 
 ```mermaid
 flowchart TD
-look["Look for a saved verdict"]
-look --> next
-next["What is left to do?"]
-next --> nothing_to_compare
-nothing_to_compare["Say that it cannot tell"]
-next --> saved
-saved["Take the saved verdict"]
-next --> same_not_sent
-same_not_sent["Do not ask the same again"]
-next --> ask
-ask["Ask the model"]
+step_look["Look for a saved verdict"]
+step_look --> step_next
+step_next["What is left to do?"]
+step_next --> step_nothing_to_compare
+step_nothing_to_compare["Say that it cannot tell"]
+step_next --> step_saved
+step_saved["Take the saved verdict"]
+step_next --> step_same_not_sent
+step_same_not_sent["Do not ask the same again"]
+step_next --> step_ask
+step_ask["Ask the model"]
 ```
 
 What every step does:
@@ -43,13 +43,13 @@ Steps that are a flowchart of their own:
 
 ```mermaid
 flowchart TD
-set_aside["Set aside the most it can cost"]
-set_aside --> limit
-limit["Does it fit into the limit?"]
-limit --> too_much
-too_much["Do not ask"]
-limit --> send
-send["Send it"]
+step_set_aside["Set aside the most it can cost"]
+step_set_aside --> step_limit
+step_limit["Does it fit into the limit?"]
+step_limit --> step_too_much
+step_too_much["Do not ask"]
+step_limit --> step_send
+step_send["Send it"]
 ```
 
 What every step does:
@@ -66,11 +66,11 @@ Steps that are a flowchart of their own:
 
 ```mermaid
 flowchart TD
-call["Send the question"]
-call --> read
-read["Read the reply"]
-read --> save
-save["Save the verdict"]
+step_call["Send the question"]
+step_call --> step_read
+step_read["Read the reply"]
+step_read --> step_save
+step_save["Save the verdict"]
 ```
 
 What every step does:

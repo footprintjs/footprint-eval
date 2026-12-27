@@ -21,6 +21,16 @@ describe.each(Object.entries(flowcharts))('%s', (folder, charts) => {
   });
 });
 
+it.each(Object.keys(flowcharts))('has only drawings that GitHub can draw: %s', (folder) => {
+  // `call --> read` is an error there, because `call` is a command. An id that starts with `step_` never is one.
+  const drawings = [...readFileSync(join(src, folder, 'README.md'), 'utf8').matchAll(/```mermaid\n([^]*?)```/g)].map(([, drawing = '']) => drawing.trim().split('\n'));
+  expect(drawings.length).toBeGreaterThan(0);
+  for (const [first, ...lines] of drawings) {
+    expect(first).toBe('flowchart TD');
+    for (const line of lines) expect(line).toMatch(/^step_\w+(\["[^"]+"\]| --> step_\w+)$/);
+  }
+});
+
 it('leaves out no flowchart', () => {
   const built = readdirSync(src, { recursive: true, encoding: 'utf8' })
     .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
@@ -44,11 +54,11 @@ describe('a drawing', () => {
 
 \`\`\`mermaid
 flowchart TD
-first["First"]
-first --> in
-in["Another one"]
-in --> last
-last["Last"]
+step_first["First"]
+step_first --> step_in
+step_in["Another one"]
+step_in --> step_last
+step_last["Last"]
 \`\`\`
 
 What every step does:

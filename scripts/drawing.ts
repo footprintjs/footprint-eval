@@ -8,6 +8,9 @@ export function drawn(title: string, chart: RunnableFlowChart): string {
   const [, ...lines] = describeChart(chart).trim().split('\n');
   return [`### ${title}`, ...lines]
     .join('\n')
+    // GitHub draws nothing when a step has an id like `call` or `end`, which are commands there. With this in front, none can be one.
+    .replace(/^(\w+)\[/gm, 'step_$1[')
+    .replace(/^(\w+) --> (\w+)$/gm, 'step_$1 --> step_$2')
     .replace('\n## Stages\n', '\nWhat every step does:\n')
     .replace('\n## Subflow mounts\n', '\nSteps that are a flowchart of their own:\n')
     // The rest of the line is for people who know footprintjs: the id, the kind, and where an inner flowchart starts.

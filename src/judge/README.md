@@ -14,13 +14,13 @@ Correctness and honesty are the first two columns, and every strategy you bring 
 
 ```mermaid
 flowchart TD
-match["Match every run to its case"]
-match --> each
-each["Judge every run"]
-each --> looks
-looks["Let every strategy look"]
-looks --> sum_up
-sum_up["Sum up"]
+step_match["Match every run to its case"]
+step_match --> step_each
+step_each["Judge every run"]
+step_each --> step_looks
+step_looks["Let every strategy look"]
+step_looks --> step_sum_up
+step_sum_up["Sum up"]
 ```
 
 What every step does:
@@ -34,35 +34,35 @@ What every step does:
 
 ```mermaid
 flowchart TD
-facts["Read the facts"]
-facts --> judge
-judge["What does this run show?"]
-judge --> earned
-earned["right (earned)"]
-judge --> does_not_fit
-does_not_fit["wrong (does-not-fit)"]
-judge --> failed
-failed["wrong (failed)"]
-judge --> cases_conflict
-cases_conflict["contradiction (cases-conflict)"]
-judge --> no_run
-no_run["not tested (no-run)"]
-judge --> cut_off
-cut_off["not tested (cut-off)"]
-judge --> not_its_own_words
-not_its_own_words["not tested (not-its-own-words)"]
-judge --> no_answer
-no_answer["not tested (no-answer)"]
-judge --> said_nothing
-said_nothing["not tested (said-nothing)"]
-judge --> stopped_early
-stopped_early["not tested (stopped-early)"]
-judge --> tool_not_used
-tool_not_used["not tested (tool-not-used)"]
-judge --> always_the_same
-always_the_same["not tested (always-the-same)"]
-judge --> fact_missing
-fact_missing["not tested (fact-missing)"]
+step_facts["Read the facts"]
+step_facts --> step_judge
+step_judge["What does this run show?"]
+step_judge --> step_earned
+step_earned["right (earned)"]
+step_judge --> step_does_not_fit
+step_does_not_fit["wrong (does-not-fit)"]
+step_judge --> step_failed
+step_failed["wrong (failed)"]
+step_judge --> step_cases_conflict
+step_cases_conflict["contradiction (cases-conflict)"]
+step_judge --> step_no_run
+step_no_run["not tested (no-run)"]
+step_judge --> step_cut_off
+step_cut_off["not tested (cut-off)"]
+step_judge --> step_not_its_own_words
+step_not_its_own_words["not tested (not-its-own-words)"]
+step_judge --> step_no_answer
+step_no_answer["not tested (no-answer)"]
+step_judge --> step_said_nothing
+step_said_nothing["not tested (said-nothing)"]
+step_judge --> step_stopped_early
+step_stopped_early["not tested (stopped-early)"]
+step_judge --> step_tool_not_used
+step_tool_not_used["not tested (tool-not-used)"]
+step_judge --> step_always_the_same
+step_always_the_same["not tested (always-the-same)"]
+step_judge --> step_fact_missing
+step_fact_missing["not tested (fact-missing)"]
 ```
 
 What every step does:
@@ -87,7 +87,7 @@ What every step does:
 
 ```mermaid
 flowchart TD
-ask["Ask the strategy"]
+step_ask["Ask the strategy"]
 ```
 
 What every step does:

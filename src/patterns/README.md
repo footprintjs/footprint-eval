@@ -14,19 +14,19 @@ Only names of tools and ids of runs come out. What was asked, answered or found 
 
 ```mermaid
 flowchart TD
-set_aside["Set aside runs that were cut off"]
-set_aside --> list_tools
-list_tools["List the tools of every run"]
-list_tools --> count_tools
-count_tools["Count how each tool was used"]
-count_tools --> group
-group["Group runs that went the same way"]
-group --> asked_again
-asked_again["Was a question asked more than once?"]
-asked_again --> find_unusual
-find_unusual["Find runs that left the usual way"]
-asked_again --> nothing_usual
-nothing_usual["Call nothing unusual"]
+step_set_aside["Set aside runs that were cut off"]
+step_set_aside --> step_list_tools
+step_list_tools["List the tools of every run"]
+step_list_tools --> step_count_tools
+step_count_tools["Count how each tool was used"]
+step_count_tools --> step_group
+step_group["Group runs that went the same way"]
+step_group --> step_asked_again
+step_asked_again["Was a question asked more than once?"]
+step_asked_again --> step_find_unusual
+step_find_unusual["Find runs that left the usual way"]
+step_asked_again --> step_nothing_usual
+step_nothing_usual["Call nothing unusual"]
 ```
 
 What every step does:

@@ -14,17 +14,17 @@ Shares are compared, not the worst run, so more runs on one side do not make it 
 
 ```mermaid
 flowchart TD
-start["Take the runs of both versions"]
-start --> before
-before["Judge the old version"]
-before --> after
-after["Judge the new version"]
-after --> part_ways
-part_ways["Find where the versions part ways"]
-part_ways --> each
-each["What changed in each case?"]
-each --> repeats
-repeats["Find places that broken cases share"]
+step_start["Take the runs of both versions"]
+step_start --> step_before
+step_before["Judge the old version"]
+step_before --> step_after
+step_after["Judge the new version"]
+step_after --> step_part_ways
+step_part_ways["Find where the versions part ways"]
+step_part_ways --> step_each
+step_each["What changed in each case?"]
+step_each --> step_repeats
+step_repeats["Find places that broken cases share"]
 ```
 
 What every step does:
@@ -43,19 +43,19 @@ Steps that are a flowchart of their own:
 
 ```mermaid
 flowchart TD
-pair["Put the two results side by side"]
-pair --> change
-change["What changed?"]
-change --> broke
-broke["broke"]
-change --> fixed
-fixed["fixed"]
-change --> still_right
-still_right["still right"]
-change --> still_wrong
-still_wrong["still wrong"]
-change --> cannot_tell
-cannot_tell["cannot tell"]
+step_pair["Put the two results side by side"]
+step_pair --> step_change
+step_change["What changed?"]
+step_change --> step_broke
+step_broke["broke"]
+step_change --> step_fixed
+step_fixed["fixed"]
+step_change --> step_still_right
+step_still_right["still right"]
+step_change --> step_still_wrong
+step_still_wrong["still wrong"]
+step_change --> step_cannot_tell
+step_cannot_tell["cannot tell"]
 ```
 
 What every step does:
