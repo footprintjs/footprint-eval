@@ -1,3 +1,4 @@
+import { askedWith, type Tell, type ToldCell } from './telling.js';
 import type { Cell, Look, Opinion, Strategy, Verdict } from './types.js';
 
 const verdicts: readonly Verdict[] = ['good', 'bad', 'cannot tell'];
@@ -19,11 +20,18 @@ function reasonIn(error: unknown): string {
 }
 
 /** Asks one strategy about one run. Whatever goes wrong in it stays in its own column, and never counts as good. */
-export async function ask(strategy: Strategy, look: Look): Promise<Cell> {
+export async function ask(strategy: Strategy, look: Look): Promise<ToldCell> {
+  const steps: string[] = [];
+  const cell = await judged(strategy, look, (step) => steps.push(step));
+  // A copy, because a strategy may go on telling after its verdict.
+  return steps.length === 0 ? cell : { ...cell, steps: [...steps] };
+}
+
+async function judged(strategy: Strategy, look: Look, tell: Tell): Promise<Cell> {
   const column = strategy.name;
   try {
     // Reading the opinion can fail as well as getting it, so both happen in here.
-    const given: unknown = await strategy.judge(look);
+    const given: unknown = await askedWith(strategy, look, tell);
     const { verdict, why }: Partial<Record<keyof Opinion, unknown>> = isBag(given) ? given : {};
     const said = verdicts.find((one) => one === verdict);
     if (said === undefined) return broke(column, `the strategy gave back no verdict. It must be one of: ${verdicts.join(', ')}`);

@@ -136,6 +136,7 @@ A column of your own is only words: `judge({ name: 'next step', asks: '…', goo
 - **Before you trust it, read some of your own answers and compare.** Take another model than the one that wrote the answers.
 - **`meaning` finds right answers in words you did not foresee.** `inOtherWords(evaluation)` lists the answers that the fixed rule calls wrong and the judge right. When you agree, add the wording to `says`, or take one out of `neverSays`. Nothing becomes "right" by itself.
 - **The limit is counted before a call is sent**, with the most that call could cost. What does not fit is not asked: the tile says "cannot tell", and the report names the limit. The limit holds for one `aiJudge(…)`, until your program ends. It is only as true as the price you give, and it cannot see when a connection tries again by itself: hence `maxRetries: 0`.
+- **`evaluation.why('east')` shows its steps:** whether the verdict was saved already, whether the call fit into the limit, and what it cost.
 - **Every verdict is saved** as one file in `savedIn` and not paid for again. Only two judges, each made with its own `aiJudge(…)`, that ask the same at the same moment both pay. It is asked again when the model, the words of the column, the question or the answer change. The files hold the questions and answers.
 - **Only the question and the answer are sent to the provider**, and for `meaning` what the case expects. Never the recording.
 - **One call for every answer and column**, so a friendly tone cannot lift "helpful".
@@ -221,7 +222,7 @@ const broken = changes.cases.filter(({ change, mayBeChance }) => change === 'bro
 
 ## How it is built
 
-The evaluation and the comparison are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. Every folder in [`src`](src) is a small library with one door and a README:
+The evaluation, the comparison and the AI judge are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. What only calculates is a plain function. Every folder in [`src`](src) is a small library with one door and a README, and it is loaded when a step needs it:
 
 | Folder | One job |
 |---|---|
@@ -229,6 +230,7 @@ The evaluation and the comparison are [footprintjs](https://github.com/footprint
 | [`wording`](src/wording) | Does a text contain this phrase or number? |
 | [`expectation`](src/expectation) | The questions whose answers you know |
 | [`honesty`](src/honesty) | What the run's own record says about its answer |
+| [`running`](src/running) | Runs one flowchart, and gives back its story |
 | [`strategy`](src/strategy) | One way to judge that you bring yourself |
 | [`aiJudge`](src/aiJudge) | An AI that judges answers, with a door of its own |
 | [`judge`](src/judge) | One evaluation, with its rules as a table |

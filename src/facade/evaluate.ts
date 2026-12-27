@@ -1,9 +1,8 @@
 import { admitCases, type Case } from '../expectation/index.js';
-import { EACH, judgeChart, LOOKS, type LookItem, type Verdicts } from '../judge/index.js';
+import type { LookItem, Verdicts } from '../judge/index.js';
 import { readAll } from '../recording/index.js';
 import { linesOf } from '../report/index.js';
-import { admitStrategies, type Strategy } from '../strategy/index.js';
-import { runChart } from './runChart.js';
+import { admitStrategies, type Strategy, type ToldCell } from '../strategy/index.js';
 
 export interface Evaluation extends Verdicts {
   /** How one case got its result, and what every strategy said, told from the evaluation's own record. Long texts are cut there. The cells keep all of them. */
@@ -30,8 +29,12 @@ export async function evaluate(input: { readonly cases: readonly Case[]; readonl
   const { runs, strategies = [], atOnce = usualAtOnce } = input;
   const cases = admitCases(input.cases);
   const own = admitStrategies(strategies, atOnce);
-  const { state, tell } = await runChart<{ verdicts: Verdicts; looks: readonly LookItem[] }>(judgeChart({ cases, ...readAll(runs), strategies: own, atOnce }));
-  const partsOf = (step: string, all: readonly { readonly caseId: string }[], caseId: string) => all.flatMap((one, i) => (one.caseId === caseId ? tell(`${step}~${String(i)}/`).map((line) => linesOf([line])) : []));
+  const read = readAll(runs);
+  // Loaded only now, so that a program that never judges does not wait for it.
+  const [{ EACH, judgeChart, LOOKS }, { runChart }] = await Promise.all([import('../judge/index.js'), import('../running/index.js')]);
+  const { state, tell } = await runChart<{ verdicts: Verdicts; looks: readonly LookItem[]; cells: readonly ToldCell[] }>(judgeChart({ cases, ...read, strategies: own, atOnce }));
+  const stepsOf = (step: string, i: number) => (step === LOOKS ? (state.cells[i]?.steps ?? []).map((line) => `  ${line}`) : []);
+  const partsOf = (step: string, all: readonly { readonly caseId: string }[], caseId: string) => all.flatMap((one, i) => (one.caseId === caseId ? [...tell(`${step}~${String(i)}/`), ...stepsOf(step, i)].map((line) => linesOf([line])) : []));
   const judged = state.verdicts.cases.flatMap(({ runs: mine }) => mine);
   return { ...state.verdicts, why: (caseId) => [...partsOf(EACH, judged, caseId), ...partsOf(LOOKS, state.looks, caseId)] };
 }

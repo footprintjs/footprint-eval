@@ -1,3 +1,4 @@
+import { boundTo } from './telling.js';
 import type { Strategy } from './types.js';
 
 export class InvalidStrategyError extends Error {
@@ -37,5 +38,5 @@ function admit(one: Strategy, which: string): Strategy {
   const unknown = isPlain ? Object.keys(one).filter((key) => !known.includes(key)) : [];
   if (unknown.length > 0) throw new InvalidStrategyError(`strategy "${name}" has "${unknown.join('", "')}", which means nothing here. It can have: ${known.join(', ')}`);
   // Asked on the object it came from, because the judge of a class needs its own fields.
-  return { name, judge: (look) => judge.call(one, look), ...(sameEveryTime !== undefined && { sameEveryTime }) };
+  return { name, judge: boundTo(one, judge), ...(sameEveryTime !== undefined && { sameEveryTime }) };
 }

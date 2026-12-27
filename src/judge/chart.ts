@@ -2,9 +2,9 @@ import { flowChart } from 'footprintjs';
 
 import type { Case } from '../expectation/index.js';
 import type { Refused, SavedRun } from '../recording/index.js';
-import type { Cell, Strategy } from '../strategy/index.js';
+import type { Strategy, ToldCell } from '../strategy/index.js';
 import { columnsOf, withCells, type Column } from './columns.js';
-import { itemsOf, type Item } from './facts.js';
+import { itemsOf, withHonesty, type Item } from './facts.js';
 import { judgeOne, type Ruling } from './judgeOne.js';
 import { lookOnce, looksOf, type LookItem } from './looks.js';
 import { byCase, countsOf, honestyScore, type CaseResult, type HonestyScore } from './sumUp.js';
@@ -30,7 +30,7 @@ interface State {
   items: readonly Item[];
   rulings: Ruling[];
   looks: readonly LookItem[];
-  cells: Cell[];
+  cells: ToldCell[];
   verdicts: Verdicts;
 }
 
@@ -53,8 +53,8 @@ export function judgeChart({ cases, runs, refused, strategies = [], atOnce = 1 }
   const looks = looksOf(items, strategies);
   return flowChart<State>(
     'Match every run to its case',
-    (scope) => {
-      scope.items = items;
+    async (scope) => {
+      scope.items = await withHonesty(items, runs);
       scope.looks = looks;
       scope.refused = refused;
       scope.unmatched = runs.filter((run) => !cases.some(({ question }) => question === run.question)).map(({ id }) => id);
