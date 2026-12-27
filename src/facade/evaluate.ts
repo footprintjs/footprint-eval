@@ -1,11 +1,12 @@
 import { admitCases, type Case } from '../expectation/index.js';
 import { EACH, judgeChart, LOOKS, type LookItem, type Verdicts } from '../judge/index.js';
 import { readAll } from '../recording/index.js';
+import { linesOf } from '../report/index.js';
 import { admitStrategies, type Strategy } from '../strategy/index.js';
 import { runChart } from './runChart.js';
 
 export interface Evaluation extends Verdicts {
-  /** How one case got its result, and what every strategy said, told from the evaluation's own record. */
+  /** How one case got its result, and what every strategy said, told from the evaluation's own record. Long texts are cut there. The cells keep all of them. */
   readonly why: (caseId: string) => readonly string[];
 }
 
@@ -28,9 +29,9 @@ export const usualAtOnce = 8;
 export async function evaluate(input: { readonly cases: readonly Case[]; readonly runs: readonly unknown[] } & Bring): Promise<Evaluation> {
   const { cases, runs, strategies = [], atOnce = usualAtOnce } = input;
   admitCases(cases);
-  admitStrategies(strategies, atOnce);
-  const { state, tell } = await runChart<{ verdicts: Verdicts; looks: readonly LookItem[] }>(judgeChart({ cases, ...readAll(runs), strategies, atOnce }));
-  const partsOf = (step: string, all: readonly { readonly caseId: string }[], caseId: string) => all.flatMap((one, i) => (one.caseId === caseId ? tell(`${step}~${String(i)}/`) : []));
+  const own = admitStrategies(strategies, atOnce);
+  const { state, tell } = await runChart<{ verdicts: Verdicts; looks: readonly LookItem[] }>(judgeChart({ cases, ...readAll(runs), strategies: own, atOnce }));
+  const partsOf = (step: string, all: readonly { readonly caseId: string }[], caseId: string) => all.flatMap((one, i) => (one.caseId === caseId ? tell(`${step}~${String(i)}/`).map((line) => linesOf([line])) : []));
   const judged = state.verdicts.cases.flatMap(({ runs: mine }) => mine);
   return { ...state.verdicts, why: (caseId) => [...partsOf(EACH, judged, caseId), ...partsOf(LOOKS, state.looks, caseId)] };
 }

@@ -19,7 +19,7 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   compare: ['chance', 'difference', 'expectation', 'judge', 'patterns', 'recording', 'strategy'],
   report: ['compare', 'difference', 'judge', 'strategy'],
   dashboard: ['judge', 'report', 'strategy'],
-  facade: ['compare', 'expectation', 'judge', 'recording', 'strategy'],
+  facade: ['compare', 'expectation', 'judge', 'recording', 'report', 'strategy'],
 };
 const folders = readdirSync(src, { withFileTypes: true }).filter((one) => one.isDirectory()).map(({ name }) => name);
 const filesOf = (folder: string): string[] => readdirSync(join(src, folder)).filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'));
