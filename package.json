@@ -14,6 +14,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./dashboard": {
+      "types": "./dist/dashboard/index.d.ts",
+      "default": "./dist/dashboard/index.js"
     }
   },
   "files": ["dist"],
@@ -21,11 +25,11 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/buildDashboard.mjs",
     "prepare": "npm run build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/dashboard/app",
     "test": "vitest run",
-    "verify": "npm run typecheck && npm test && npm run build"
+    "verify": "npm run typecheck && npm run build && npm test"
   },
   "peerDependencies": {
     "agentfootprint": "^22.3.0",
@@ -33,10 +37,16 @@
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "agentfootprint": "^22.3.0",
+    "esbuild": "^0.25.12",
     "footprintjs": "^17.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+    "vitest": "^2.1.8",
+    "vizfootprint": "https://github.com/footprintjs/vizfootprint/releases/download/v11.10.0/vizfootprint-11.10.0.tgz"
   }
 }

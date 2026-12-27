@@ -27,8 +27,8 @@ export const usualAtOnce = 8;
  * @param input.runs parsed files from AgentFootprint's `persistRecording`, in any order.
  */
 export async function evaluate(input: { readonly cases: readonly Case[]; readonly runs: readonly unknown[] } & Bring): Promise<Evaluation> {
-  const { cases, runs, strategies = [], atOnce = usualAtOnce } = input;
-  admitCases(cases);
+  const { runs, strategies = [], atOnce = usualAtOnce } = input;
+  const cases = admitCases(input.cases);
   const own = admitStrategies(strategies, atOnce);
   const { state, tell } = await runChart<{ verdicts: Verdicts; looks: readonly LookItem[] }>(judgeChart({ cases, ...readAll(runs), strategies: own, atOnce }));
   const partsOf = (step: string, all: readonly { readonly caseId: string }[], caseId: string) => all.flatMap((one, i) => (one.caseId === caseId ? tell(`${step}~${String(i)}/`).map((line) => linesOf([line])) : []));

@@ -7,8 +7,8 @@ const isOwn = (column: string): boolean => !builtIn.includes(column);
 /** An AI judge can write a page. The report shows its beginning, and the evaluation keeps all of it. */
 const start = (why: string): string => (why.length > 200 ? `${why.slice(0, 199)}…` : why);
 
-/** Without this, "bad in 1 of 5" would sound as if the other four were fine. */
-const unsure = (cannotTell: number): string => (cannotTell > 0 ? ` and ${String(cannotTell)} cannot tell` : '');
+/** Runs that cannot be told are never part of "1 of 5". They stand beside it, or their silence would look like praise. */
+const unsure = (count: number, word = 'cannot tell'): string => (count > 0 ? ` and ${String(count)} ${word}` : '');
 
 /** What the strategies you brought object to in one case, each with its first reason. */
 export function objections({ runs }: CaseResult): readonly string[] {
@@ -16,7 +16,7 @@ export function objections({ runs }: CaseResult): readonly string[] {
   return own.flatMap((name) => {
     const said = (wanted: string) => runs.flatMap(({ cells }) => cells.filter(({ column, verdict }) => column === name && verdict === wanted));
     const [bad, open] = [said('bad'), said('cannot tell').length];
-    return bad.length > 0 ? [`${name}: bad in ${String(bad.length)} of ${String(runs.length)}${unsure(open)}, ${start(bad[0]!.why)}`] : [];
+    return bad.length > 0 ? [`${name}: bad in ${String(bad.length)} of ${String(runs.length - open)}${unsure(open)}, ${start(bad[0]!.why)}`] : [];
   });
 }
 
@@ -34,8 +34,8 @@ export function columnLines({ columns, cases }: Pick<Verdicts, 'columns' | 'case
 
 /** Honesty counts its warnings, because no warning is not the same as good. */
 function tallied(column: string, { good, bad, cannotTell }: ColumnTally, when: string): string {
-  const [count, word] = isOwn(column) ? [good, 'good'] : [bad, 'with a warning'];
-  return `${String(count)} of ${String(good + bad)} ${word} ${when}${unsure(cannotTell)}`;
+  const [count, word, open] = isOwn(column) ? [good, 'good', 'cannot tell'] : [bad, 'with a warning', 'not checked'];
+  return `${String(count)} of ${String(good + bad)} ${word} ${when}${unsure(cannotTell, open)}`;
 }
 
 /** The columns in which one case got worse or better, honesty included. */

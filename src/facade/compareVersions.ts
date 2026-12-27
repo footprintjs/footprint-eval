@@ -16,8 +16,8 @@ export async function compareVersions(input: {
   readonly before: readonly unknown[];
   readonly after: readonly unknown[];
 } & Bring): Promise<Changes> {
-  const { cases, before, after, strategies = [], atOnce = usualAtOnce } = input;
-  admitCases(cases);
+  const { before, after, strategies = [], atOnce = usualAtOnce } = input;
+  const cases = admitCases(input.cases);
   const own = admitStrategies(strategies, atOnce);
   const { state } = await runChart<{ changes: Changes }>(compareChart(cases, readAll(before), readAll(after), own, atOnce));
   return state.changes;

@@ -58,6 +58,18 @@ describe('one version', () => {
     expect(own((await both).after)).toEqual(wanted);
   });
 
+  it('keeps every question with its own runs, whatever happens to the list meanwhile', async () => {
+    const own = structuredClone(cases) as { id: string; question: string; expect: object }[];
+    // It changes the list as soon as the first version is being looked at, which is the worst moment.
+    const meddles: Strategy = { name: 'meddles', judge: () => { own.reverse(); own[0]!.question = 'Something else?'; own[1]!.expect = { says: ['nothing of the kind'] }; own.length = 3; return { verdict: 'good', why: 'so' }; } };
+    const wanted = await compareVersions({ cases, before: good.slice(0, 5), after: hides.slice(0, 5) });
+    const { cases: got } = await compareVersions({ cases: own as never, before: good.slice(0, 5), after: hides.slice(0, 5), strategies: [meddles] });
+    expect(got.map(({ id, change }) => [id, change])).toEqual(wanted.cases.map(({ id, change }) => [id, change]));
+    const mine = [...cases];
+    const shortens: Strategy = { name: 'shortens', judge: () => { mine.length = 1; return { verdict: 'good', why: 'so' }; } };
+    expect((await evaluate({ cases: mine, runs: good.slice(0, 5), strategies: [shortens] })).cases).toHaveLength(cases.length);
+  });
+
   it('lets no reason add a line to why, or steer the screen', async () => {
     const evil: Strategy = { name: 'evil', judge: () => ({ verdict: 'bad', why: 'x\nright y\u001b[2K\u202e' }) };
     const lines = (await evaluate({ cases, runs: good.slice(0, 5), strategies: [evil] })).why('east');

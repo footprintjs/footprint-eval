@@ -98,7 +98,31 @@ A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole 
 - **At most 8 looks run at once**, or what you set with `atOnce`. There is no time limit, so give a strategy that uses the network its own.
 - **Nothing is remembered.** Every `evaluate` asks again, and `compareVersions` asks about the runs of both versions. If that costs money, keep the verdicts yourself, by `runId`.
 
-`evaluation.columns` counts every column, and `runs[…].cells` holds one cell per column. There, `verdict` is one of the three words above, and `word` is the column's own: a run without an honesty warning is `good` in the sense of "nothing to object to", and its word is `no warning`. A run without an answer is `not checked`, unless its record gives a warning.
+`evaluation.columns` counts every column, and `runs[…].cells` holds one cell per column. There, `verdict` is one of the three words above, and `word` is the column's own: a run without an honesty warning is `good` in the sense of "nothing to object to", and its word is `no warning`. A run that crashed, was cut off, or has no answer in its own words is `not checked`, unless its record gives a warning.
+
+### See it as a page
+
+```ts
+import { serveDashboard } from 'footprint-eval/dashboard';
+
+const board = await serveDashboard({
+  versions: [
+    { name: 'Version 1', evaluation: await evaluate({ cases, runs: before, strategies }) },
+    { name: 'Version 2', evaluation: await evaluate({ cases, runs: after, strategies }) },
+  ],
+});
+console.log(board.url); // http://127.0.0.1:4747/
+```
+
+Open the address in your browser. The page shows a **verdict map**: one row for every question, and in it one tile for every version in every column. The redder a tile, the larger the part of its runs that was objected to. So you see at once which questions a version broke, and whether honesty noticed. Press a tile to read the answers and the reasons.
+
+- **Only this computer can open the address.** `board.show({ versions })` puts new evaluations on the page, `board.close()` ends it, and `{ port }` as a second argument takes another port. Reloading judges nothing again, so it costs nothing.
+- **`dashboardPage({ versions })` gives you the same page as one HTML text**, to keep in a file. It needs no server and no network. It holds all questions, answers and reasons, so think before you pass it on.
+- **"Cannot tell" is gray, never empty.** Otherwise a strategy that broke down everywhere would look like one without objections. On a red tile it is a gray edge, and the number counts only the runs that could be judged.
+- **Versions share a row by the `id` of the case.** If you change a question, give it a new `id`. One `id` with two different questions is refused, because an answer would stand below a question it was never asked.
+- **The map does not say what may be chance**, and shows no first difference. For those, use `compareVersions`.
+
+The map is a chart of our own, made with the building blocks of [vizfootprint](https://github.com/footprintjs/vizfootprint). You install nothing for it. `npm run build`, then `npx tsx examples/dashboard.ts` shows one for free.
 
 ### The same in common words
 
@@ -172,6 +196,7 @@ The evaluation and the comparison are [footprintjs](https://github.com/footprint
 | [`chance`](src/chance) | Could this difference be luck? |
 | [`compare`](src/compare) | Two evaluations, and what changed between them |
 | [`report`](src/report) | The results as plain text |
+| [`dashboard`](src/dashboard) | The results as one HTML page, with a door of its own |
 | [`facade`](src/facade) | The two functions you call |
 
 ## What it cannot do
