@@ -4,8 +4,10 @@ import { percent, worst } from './words.js';
 /** One question in one version and one column. It shows the worst that was said, so that no trouble hides behind the good runs. */
 export interface Tile {
   readonly kind: 'bad' | 'cannot tell' | 'fine';
-  /** The part of the runs that is of this kind, from 0 to 1. */
+  /** The part of the runs that is of this kind, from 0 to 1. For `bad`, it is the part of those that could be judged. */
   readonly share: number;
+  /** On a bad tile, the part of all runs that cannot be told. Left out, it would look like praise. */
+  readonly open?: number;
   /** What stands on the tile. Nothing on a fine one, because "no warning" is no praise. */
   readonly mark: string;
   readonly words: string;
@@ -15,7 +17,7 @@ export interface Tile {
 export interface Slot {
   readonly column: number;
   readonly version: number;
-  /** In percent of the runs of this version, so that versions with more runs do not look worse. */
+  /** In percent of the runs of this version, so that versions with more runs do not look worse. Without any run, nothing can be told. */
   readonly bad: number;
   readonly cannotTell: number;
 }
@@ -37,7 +39,12 @@ function tileOf(row: PageRow, column: number): Tile {
   const count = (verdict: string): number => said.filter((one) => one === verdict).length;
   const [bad, open] = [count('bad'), count('cannot tell')];
   const words = worst(row, column);
-  if (bad > 0) return { kind: 'bad', share: bad / said.length, mark: bad === said.length ? '✕' : `${String(bad)}/${String(said.length)}`, words };
+  if (bad > 0) {
+    const judged = said.length - open;
+    // With ten runs or more, "2/12" would be wider than its tile.
+    const mark = bad === judged ? '✕' : judged < 10 ? `${String(bad)}/${String(judged)}` : `${String(percent(bad, judged))}%`;
+    return { kind: 'bad', share: bad / judged, ...(open > 0 && { open: open / said.length }), mark, words };
+  }
   if (open > 0) return { kind: 'cannot tell', share: open / said.length, mark: '?', words };
   return { kind: 'fine', share: 1, mark: '', words };
 }
@@ -49,7 +56,7 @@ const weight = ({ tiles }: MapRow, slots: readonly Slot[]): number =>
 /** All questions of all versions, the ones with the most objections first. */
 export function mapOf({ versions, columns }: PageData): VerdictMap {
   const slots = columns.flatMap((_, column) =>
-    versions.map(({ counts, runs }, version): Slot => ({ column, version, bad: percent(counts[column]!.bad, runs), cannotTell: percent(counts[column]!['cannot tell'], runs) })));
+    versions.map(({ counts, runs }, version): Slot => ({ column, version, bad: percent(counts[column]!.bad, runs), cannotTell: runs === 0 ? 100 : percent(counts[column]!['cannot tell'], runs) })));
   const known = versions.map(({ rows }) => new Map(rows.map((row) => [row.id, row])));
   const questions = new Map(versions.flatMap(({ rows }) => rows.map(({ id, question }) => [id, question])));
   const rows = [...questions].map(([id, question]): MapRow => ({

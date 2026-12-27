@@ -54,9 +54,10 @@ figcaption { display: grid; gap: 2px; margin-bottom: 12px; }
 .map .fine rect { fill: var(--quiet); }
 .map .tile.bad rect { fill: color-mix(in srgb, var(--vzf-danger-deep) var(--strength), var(--quiet)); }
 .map .tile.open rect { fill: color-mix(in srgb, var(--vzf-ink-faint) var(--strength), var(--quiet)); }
+.map .tile .edge, .map .tile.bad .edge { fill: var(--vzf-ink-faint); stroke: none; }
 .map .bad.strong text { fill: #fff; }
 .map .open.strong text { fill: var(--vzf-paper); }
-.map .tile:hover rect { stroke: var(--vzf-ink-soft); }
-.map .tile[aria-pressed='true'] rect { stroke: var(--vzf-ink); stroke-width: 2; }
-.map .tile:focus-visible rect { stroke: var(--vzf-brand); stroke-width: 3; }
+.map .tile:hover rect:not(.edge) { stroke: var(--vzf-ink-soft); }
+.map .tile[aria-pressed='true'] rect:not(.edge) { stroke: var(--vzf-ink); stroke-width: 2; }
+.map .tile:focus-visible rect:not(.edge) { stroke: var(--vzf-brand); stroke-width: 3; }
 @media (max-width: 900px) { .top { grid-template-columns: minmax(0, 1fr); } aside { position: static; border-left: 0; padding-left: 0; max-height: none; } }

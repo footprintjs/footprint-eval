@@ -35,13 +35,16 @@ export async function serveDashboard(input: Input, { port = 4747 }: { readonly p
     server.once('error', (error: NodeJS.ErrnoException) => failed(error.code === 'EADDRINUSE' ? new Error(`port ${String(port)} is taken. Give another one, or 0 for any that is free`, { cause: error }) : error));
     server.listen(port, '127.0.0.1', listening);
   });
+  // Asked from the server and not written down here, so that this address is the one it really listens on.
+  const { address, port: own } = server.address() as AddressInfo;
+  let closed: Promise<void> | undefined;
   return {
-    url: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}/`,
+    url: `http://${address}:${String(own)}/`,
     show: (next) => void (page = dashboardPage(next)),
-    close: () => new Promise((closed, failed) => {
-      server.close((error) => (error ? failed(error) : closed()));
+    close: () => (closed ??= new Promise((done, failed) => {
+      server.close((error) => (error ? failed(error) : done()));
       // A browser keeps its connection open for a while, and would keep this waiting.
       server.closeAllConnections();
-    }),
+    })),
   };
 }

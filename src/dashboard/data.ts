@@ -12,7 +12,7 @@ export interface Version {
   readonly evaluation: Verdicts;
 }
 
-/** Everything the page shows, and nothing else: no recording, no expected answer. */
+/** Everything the page shows, and nothing else: no recording and no list of expected answers. A reason may quote one. */
 export interface PageData {
   readonly title: string;
   readonly columns: readonly string[];
@@ -39,23 +39,27 @@ export interface PageRow {
 
 const needsAPersonFirst: readonly string[] = ['wrong', 'contradiction', 'not tested', 'right'];
 
-const rowOf = ({ id, question, runs }: CaseResult): PageRow => ({
+/** Written out as in the text report, because on the page these words share a line with our own sentences. */
+const plain = (text: string): string => linesOf([text]);
+
+const rowOf = ({ id, runs }: CaseResult, question: string): PageRow => ({
   id,
   question,
   runs: runs.map(({ answer, cells }) => ({ ...(answer !== undefined && { answer }), cells: cells.map(({ column: _, ...cell }) => cell) })),
 });
 
-function versionOf({ name, about = '', evaluation }: Version): PageVersion {
+function versionOf({ name, about = '', evaluation }: Version, questions: ReadonlyMap<string, string>): PageVersion {
   const { cases, columns } = evaluation;
   const sorted = [...cases].sort((a, b) => needsAPersonFirst.indexOf(a.result) - needsAPersonFirst.indexOf(b.result));
+  const runs = cases.flatMap((one) => one.runs).filter(({ runId }) => runId !== undefined).length;
   return {
-    name,
+    name: plain(name),
     about,
-    runs: cases.flatMap(({ runs }) => runs).filter(({ runId }) => runId !== undefined).length,
+    runs,
     counts: columns.map(({ counts }) => counts),
-    rows: sorted.map(rowOf),
-    // Only what the map cannot show. Written out as in the text report, because here our own sentence and words from a file share a line.
-    remarks: [...columnLines({ cases, columns: columns.filter(({ failed, sameEveryTime }) => failed > 0 || !sameEveryTime) }), ...leftOut(evaluation)].map((line) => linesOf([line])),
+    rows: sorted.map((one) => rowOf(one, questions.get(one.id)!)),
+    // Only what the map cannot show.
+    remarks: [...(runs === 0 ? ['There are no runs of this version.'] : []), ...columnLines({ cases, columns: columns.filter(({ failed, sameEveryTime }) => failed > 0 || !sameEveryTime) }), ...leftOut(evaluation)].map(plain),
   };
 }
 
@@ -64,7 +68,7 @@ export function dataOf({ title = 'What did the agent get wrong?', versions }: { 
   if (!Array.isArray(versions) || versions.length === 0) throw new TypeError('versions must be a list with at least one version');
   const names = versions.map(({ name }) => name);
   if (names.some((name) => typeof name !== 'string' || name.trim() === '')) throw new TypeError('every version needs a name');
-  if (new Set(names).size < names.length) throw new TypeError('two versions have the same name');
+  if (new Set(names.map(plain)).size < names.length) throw new TypeError('two versions have the same name');
   const columnsOf = ({ name, evaluation }: Version): readonly string[] => {
     if (!Array.isArray(evaluation?.columns)) throw new TypeError(`version "${name}" has no evaluation with columns. Judge it again with this version of footprint-eval`);
     return evaluation.columns.map((column) => column.name);
@@ -72,5 +76,24 @@ export function dataOf({ title = 'What did the agent get wrong?', versions }: { 
   const columns = columnsOf(versions[0]!);
   const odd = versions.find((version) => columnsOf(version).join('\n') !== columns.join('\n'));
   if (odd !== undefined) throw new TypeError(`version "${odd.name}" was judged by other strategies than "${names[0]!}", so the two cannot stand side by side`);
-  return { title, columns, versions: versions.map(versionOf) };
+  const questions = questionsOf(versions);
+  return { title, columns: columns.map(plain), versions: versions.map((version) => versionOf(version, questions)) };
+}
+
+/**
+ * What the page calls every case. Versions share a row by the id of the case, so an id with two questions is refused:
+ * an answer would end up below a question it was never asked. Two cases with one question also show their id.
+ */
+function questionsOf(versions: readonly Version[]): ReadonlyMap<string, string> {
+  const asked = new Map<string, { readonly question: string; readonly by: string }>();
+  for (const { name, evaluation } of versions) {
+    for (const { id, question } of evaluation.cases) {
+      const first = asked.get(id) ?? { question, by: name };
+      if (first.question !== question) throw new TypeError(`case "${id}" asks something else in "${name}" than in "${first.by}". Give a changed question an id of its own`);
+      asked.set(id, first);
+    }
+  }
+  const ids = new Map<string, number>();
+  for (const { question } of asked.values()) ids.set(question, (ids.get(question) ?? 0) + 1);
+  return new Map([...asked].map(([id, { question }]) => [id, ids.get(question)! > 1 ? `${question} (${id})` : question]));
 }

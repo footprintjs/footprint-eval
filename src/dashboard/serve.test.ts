@@ -71,5 +71,10 @@ describe('the dashboard on this computer', () => {
     await open.pop()!.close();
     await ended;
   });
+  it('may be closed twice', async () => {
+    const board = await serve('x');
+    await board.close();
+    await board.close();
+  });
   it('refuses a page that would mislead before it opens a port', async () => expect(serveDashboard({ versions: [] })).rejects.toThrow('at least one version'));
 });

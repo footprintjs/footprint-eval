@@ -33,6 +33,19 @@ describe('what the page gets', () => {
     expect(first!.remarks).toEqual(['tone: 0 runs good, 0 bad, 1 cannot tell. It broke down in 1 run, first: \\u{202e}no key', 'File 1 was not read: not a saved recording.']);
   });
 
+  it('tells two cases with one question apart, everywhere on the page', () => {
+    const [one] = evaluation().cases;
+    const { versions: [first, second] } = dataOf({ versions: [version('A', { cases: [{ ...one!, id: 'x' }, { ...one!, id: 'y', question: 'Other?' }] }), version('B', { cases: [{ ...one!, id: 'z' }] })] });
+    expect([first!.rows, second!.rows].map((rows) => rows.map(({ question }) => question))).toEqual([[`${one!.question} (x)`, 'Other?'], [`${one!.question} (z)`]]);
+  });
+
+  it('says that a version has no runs', () => expect(dataOf({ versions: [version('A', { cases: [] })] }).versions[0]!.remarks).toEqual(['There are no runs of this version.']));
+
+  it('writes out what could turn the direction of our own words behind a name', () => {
+    const data = dataOf({ versions: [version('A\u202eb', { columns: [column('correctness', 1, 1, 0), column('t\u202eo', 1, 1, 0)] })] });
+    expect([data.versions[0]!.name, data.columns[1]]).toEqual(['A\\u{202e}b', 't\\u{202e}o']);
+  });
+
   it('says which verdicts may differ next time', () => {
     const { versions: [first] } = dataOf({ versions: [version('A', { columns: [column('correctness', 1, 1, 0), column('tone', 1, 1, 0, { sameEveryTime: false })] })] });
     expect(first!.remarks).toEqual([expect.stringContaining('Asked again, it may say something else')]);
@@ -43,7 +56,9 @@ describe('what the page gets', () => {
     ['something else than a list', { name: 'A' }, 'must be a list'],
     ['a version without a name', [version(' ')], 'needs a name'],
     ['two of one name', [version('A'), version('A')], 'the same name'],
+    ['two names that look the same on the page', [version('A\u202e'), version('A\\u{202e}')], 'the same name'],
     ['an evaluation of an older footprint-eval', [{ name: 'A', evaluation: { cases: [] } }], 'Judge it again'],
+    ['one id with two different questions', [version('A'), version('B', { cases: [{ ...evaluation().cases[0]!, question: 'Something else?' }] })], 'case "a" asks something else in "B" than in "A"'],
     ['versions judged by different strategies', [version('A'), version('B', { columns: [column('correctness', 1, 1, 0)] })], '"B" was judged by other strategies than "A"'],
   ])('refuses %s', (_, versions, message) => expect(() => dataOf({ versions: versions as Version[] })).toThrow(message));
 });
@@ -53,7 +68,7 @@ describe('words', () => {
 
   it('shows the worst of several runs, and how many are like it', () => {
     const row = (...verdicts: Verdict[]) => ({ id: 'a', question: 'a?', runs: verdicts.map((verdict) => ({ cells: [cell('tone', verdict)] })) });
-    expect(worst(row('good', 'bad', 'bad', 'cannot tell'), 0)).toBe('✕ bad, 2 of 4');
+    expect(worst(row('good', 'bad', 'bad', 'cannot tell'), 0)).toBe('✕ bad, 2 of 3 and 1 cannot tell');
     expect(worst(row('good', 'cannot tell'), 0)).toBe('? cannot tell, 1 of 2');
     expect(worst(row('good'), 0)).toBe('✓ good');
   });

@@ -114,11 +114,12 @@ const board = await serveDashboard({
 console.log(board.url); // http://127.0.0.1:4747/
 ```
 
-Open the address in your browser. The page shows a **verdict map**: one row for every question, and in it one tile for every version in every column. The redder a tile, the more runs were objected to. So you see at once which questions a version broke, and whether honesty noticed. Press a tile to read the answers and the reasons.
+Open the address in your browser. The page shows a **verdict map**: one row for every question, and in it one tile for every version in every column. The redder a tile, the larger the part of its runs that was objected to. So you see at once which questions a version broke, and whether honesty noticed. Press a tile to read the answers and the reasons.
 
 - **Only this computer can open the address.** `board.show({ versions })` puts new evaluations on the page, `board.close()` ends it, and `{ port }` as a second argument takes another port. Reloading judges nothing again, so it costs nothing.
 - **`dashboardPage({ versions })` gives you the same page as one HTML text**, to keep in a file. It needs no server and no network. It holds all questions, answers and reasons, so think before you pass it on.
-- **"Cannot tell" is gray, never empty.** Otherwise a strategy that broke down everywhere would look like one without objections.
+- **"Cannot tell" is gray, never empty.** Otherwise a strategy that broke down everywhere would look like one without objections. On a red tile it is a gray edge, and the number counts only the runs that could be judged.
+- **Versions share a row by the `id` of the case.** If you change a question, give it a new `id`. One `id` with two different questions is refused, because an answer would stand below a question it was never asked.
 - **The map does not say what may be chance**, and shows no first difference. For those, use `compareVersions`.
 
 The map is a chart of our own, made with the building blocks of [vizfootprint](https://github.com/footprintjs/vizfootprint). You install nothing for it. `npm run build`, then `npx tsx examples/dashboard.ts` shows one for free.

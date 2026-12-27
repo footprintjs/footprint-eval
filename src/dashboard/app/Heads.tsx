@@ -1,5 +1,6 @@
+import { cut } from '../cut.js';
 import type { PageData } from '../data.js';
-import { barHeight, cut, gap, nameLetters, type Layout } from '../layout.js';
+import { barHeight, gap, nameLetters, type Layout } from '../layout.js';
 import type { Slot } from '../map.js';
 
 interface Props {
