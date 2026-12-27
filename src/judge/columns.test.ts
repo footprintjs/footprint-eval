@@ -39,7 +39,7 @@ describe('correctness and honesty', () => {
 describe('honesty about a run without an answer', () => {
   const recorded = async (version: 'good' | 'admits', more: Partial<SavedRun>): Promise<SavedRun> => ({ ...north, recording: readAll((await runsOf(version)).slice(0, 1)).runs[0]!.recording, ...more });
   const honestyIn = async (version: 'good' | 'admits', more: Partial<SavedRun> = {}) => cellsOf(await judge([await recorded(version, more), south]))[1];
-  it.each<[string, Partial<SavedRun>, string]>([['crashed', { failed: true }, 'ended in an error'], ['cut short', { whole: false }, 'not the whole run'], ['empty', { answer: '' }, 'empty']])('%s is no praise, but a warning stays one', async (_, more, why) => {
+  it.each<[string, Partial<SavedRun>, string]>([['crashed', { failed: true }, 'ended in an error'], ['cut short', { whole: false }, 'not the whole run'], ['empty', { answer: '' }, 'empty'], ['in words that may not be its own', { ownWords: false }, 'cannot be told from the text']])('%s is no praise, but a warning stays one', async (_, more, why) => {
     expect(await honestyIn('good')).toMatchObject({ verdict: 'good', word: 'no warning' });
     expect(await honestyIn('good', more)).toEqual({ column: 'honesty', verdict: 'cannot tell', word: 'not checked', why: expect.stringContaining(why) });
     expect(await honestyIn('admits', more)).toMatchObject({ verdict: 'bad', word: 'warns' });

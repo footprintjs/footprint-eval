@@ -88,5 +88,14 @@ describe('a list of cases that could not judge anything is refused', () => {
   it('and says what is wrong with an empty list of wordings', () => expect(() => admitCases([ask('a', { says: ['x', []] })])).toThrow('one is enough'));
   it.each([['of phrases', new Array(1)], ['of wordings', [['x', , 'y']]]])('a hole in a list %s', (_, says) => expect(() => admitCases([ask('a', { says: says as never })])).toThrow(InvalidCaseError));
 
+  it('gives back a copy of all of it, so later changes to yours do no harm', () => {
+    const yours = [ask('a', { says: ['x', ['2', 'two']], neverSays: ['y'], uses: ['look'] }), ask('b', { neverSays: ['x'] })];
+    const [before, own] = [structuredClone(yours), admitCases(yours)];
+    (yours[0]!.expect.says![1] as string[]).push('three');
+    (yours[0]!.expect.uses as string[]).length = 0;
+    (yours[0]!.expect.neverSays as string[]).push('z');
+    yours.reverse();
+    expect(own).toEqual(before);
+  });
   it('lets a good list through', () => expect(() => admitCases([ask('a', { says: ['x'] }), ask('b', { neverSays: ['x'] })])).not.toThrow());
 });

@@ -17,19 +17,24 @@ function refuseUnknown(what: string, given: object, known: readonly string[]): v
   if (unknown.length > 0) throw new InvalidCaseError(`${what} has "${unknown.join('", "')}", which means nothing here. It can have: ${known.join(', ')}`);
 }
 
-/** Refuses a list of cases that could not judge anything: a case that expects nothing would call every answer right. */
-export function admitCases(cases: readonly Case[]): void {
+/**
+ * Refuses a list of cases that could not judge anything: a case that expects nothing would call every answer right.
+ * It gives back a copy. Your list may change while a slow strategy is asked, and no question must end up beside the runs of another.
+ */
+export function admitCases(cases: readonly Case[]): readonly Case[] {
   if (!Array.isArray(cases) || cases.length === 0) throw new InvalidCaseError('there are no cases');
   const seen = new Set<string>();
-  for (const [at, one] of cases.entries()) {
+  // Array.from also visits a hole in the list, which map would skip.
+  return Array.from(cases, (one, at) => {
     if (!isBag(one)) throw new InvalidCaseError(`case ${String(at + 1)} is not a case`);
-    admit(one);
-    if (seen.has(one.id)) throw new InvalidCaseError(`two cases are called "${one.id}"`);
-    seen.add(one.id);
-  }
+    const own = admit(one);
+    if (seen.has(own.id)) throw new InvalidCaseError(`two cases are called "${own.id}"`);
+    seen.add(own.id);
+    return own;
+  });
 }
 
-function admit(one: Case): void {
+function admit(one: Case): Case {
   const { id, question, expect } = one;
   if (typeof id !== 'string' || id === '') throw new InvalidCaseError('every case needs an id');
   refuseUnknown(`case "${id}"`, one, ['id', 'question', 'expect']);
@@ -41,4 +46,13 @@ function admit(one: Case): void {
   if (![neverSays, uses].every((list) => list === undefined || isListOf(isPhrase, list))) throw new InvalidCaseError(`case "${id}": neverSays and uses are lists of words`);
   if (!says?.length && !neverSays?.length) throw new InvalidCaseError(`case "${id}" expects nothing of the answer, so every answer would be right`);
   if (contradictsItself(one)) throw new InvalidCaseError(`case "${id}" says and never says the same thing, so no answer could be right`);
+  return {
+    id,
+    question,
+    expect: {
+      ...(says && { says: says.map((wanted) => (typeof wanted === 'string' ? wanted : [...wanted])) }),
+      ...(neverSays && { neverSays: [...neverSays] }),
+      ...(uses && { uses: [...uses] }),
+    },
+  };
 }

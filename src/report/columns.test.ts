@@ -14,7 +14,7 @@ describe('what strategies object to in a case', () => {
     const runs = one([cell('correctness', 'bad'), cell('tone', 'good'), cell('short', 'good')], [cell('correctness', 'bad'), cell('tone', 'bad', 'rude'), cell('short', 'cannot tell')], [cell('correctness', 'bad'), cell('tone', 'bad', 'cold'), cell('short', 'good')]);
     expect(objections(runs)).toEqual(['tone: bad in 2 of 3, rude']);
     const mostlyDown = one([cell('tone', 'bad', 'rude')], [cell('tone', 'cannot tell')], [cell('tone', 'cannot tell')], [cell('tone', 'good')]);
-    expect(objections(mostlyDown)).toEqual(['tone: bad in 1 of 4 and 2 cannot tell, rude']);
+    expect(objections(mostlyDown)).toEqual(['tone: bad in 1 of 2 and 2 cannot tell, rude']);
   });
   it('is cut when a judge writes a page', () => expect(objections(one([cell('tone', 'bad', 'x'.repeat(5000))]))[0]).toMatch(/^tone: bad in 1 of 1, x{199}…$/));
 });
@@ -33,7 +33,7 @@ it('a comparison names the columns that got worse or better, and counts warnings
   const shift = (name: string, change: ColumnChange['change'], more: Partial<ColumnChange> = {}): ColumnChange => ({ column: name, change, before: { good: 5, bad: 0, cannotTell: 0 }, after: { good: 1, bad: 2, cannotTell: 2 }, ...more });
   const columns = [shift('honesty', 'worse'), shift('tone', 'worse', { mayBeChance: true }), shift('short', 'better', { mayBeChance: false }), shift('x', 'same'), shift('y', 'cannot tell')];
   expect(shifts({ columns } as unknown as CaseChange)).toEqual([
-    'honesty worse (0 of 5 with a warning before, 2 of 3 with a warning now and 2 cannot tell)',
+    'honesty worse (0 of 5 with a warning before, 2 of 3 with a warning now and 2 not checked)',
     'tone worse (5 of 5 good before, 1 of 3 good now and 2 cannot tell, may be chance)',
     'short better (5 of 5 good before, 1 of 3 good now and 2 cannot tell)',
   ]);

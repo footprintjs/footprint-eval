@@ -98,7 +98,7 @@ A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole 
 - **At most 8 looks run at once**, or what you set with `atOnce`. There is no time limit, so give a strategy that uses the network its own.
 - **Nothing is remembered.** Every `evaluate` asks again, and `compareVersions` asks about the runs of both versions. If that costs money, keep the verdicts yourself, by `runId`.
 
-`evaluation.columns` counts every column, and `runs[…].cells` holds one cell per column. There, `verdict` is one of the three words above, and `word` is the column's own: a run without an honesty warning is `good` in the sense of "nothing to object to", and its word is `no warning`. A run without an answer is `not checked`, unless its record gives a warning.
+`evaluation.columns` counts every column, and `runs[…].cells` holds one cell per column. There, `verdict` is one of the three words above, and `word` is the column's own: a run without an honesty warning is `good` in the sense of "nothing to object to", and its word is `no warning`. A run that crashed, was cut off, or has no answer in its own words is `not checked`, unless its record gives a warning.
 
 ### See it as a page
 

@@ -32,8 +32,13 @@ describe('which strategies are refused', () => {
       readonly wanted = '38115';
       judge({ answer }: { answer: string }) { return { verdict: answer.includes(this.wanted) ? 'good' : 'bad', why: this.wanted } as const; }
     }
-    expect(() => admitStrategies([new Tone()], 1)).not.toThrow();
-    expect(await ask(new Tone(), look)).toEqual({ column: 'tone', verdict: 'good', word: 'good', why: '38115' });
+    const [own] = admitStrategies([new Tone()], 1);
+    for (const one of [new Tone(), own!]) expect(await ask(one, look)).toEqual({ column: 'tone', verdict: 'good', word: 'good', why: '38115' });
+  });
+
+  it('none loses what it says about itself', () => {
+    const judge = () => ({ verdict: 'good', why: 'so' }) as const;
+    expect(admitStrategies([{ name: 'a', judge, sameEveryTime: true }, { name: 'b', judge, sameEveryTime: false }, { name: 'c', judge }], 1).map(({ sameEveryTime }) => sameEveryTime)).toEqual([true, false, undefined]);
   });
 });
 
