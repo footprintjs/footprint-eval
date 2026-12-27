@@ -10,13 +10,13 @@ interface Props {
   readonly choose: (id: string) => void;
 }
 
-/** Every question and every column of one version. The fields are numbered, because a column of yours may be called "id". */
-export const Matrix = ({ version: { name, about, rows }, columns, open, choose }: Props) => (
-  <section>
-    <h2><bdi>{name}</bdi>: every question, every column</h2>
-    <p className="note"><bdi>{about}</bdi> Press a row to read the answer. Press a column name to sort.</p>
+/** One version in words, to sort and to read aloud. The fields are numbered, because a column of yours may be called "id". */
+export const Table = ({ version: { name, rows }, columns, open, choose }: Props) => (
+  <details>
+    <summary><bdi>{name}</bdi> as a table</summary>
+    <p className="note">Press a row to read the answer. Press a column name to sort.</p>
     <VizTable
-      viewId="matrix"
+      viewId="table"
       ariaLabel={`${name}: every question, every column`}
       width={1040}
       height={Math.min(rows.length * 25 + 82, 640)}
@@ -26,5 +26,5 @@ export const Matrix = ({ version: { name, about, rows }, columns, open, choose }
       selected={open}
       onEmit={({ rawValue }) => { if (typeof rawValue === 'string') choose(rawValue); }}
     />
-  </section>
+  </details>
 );

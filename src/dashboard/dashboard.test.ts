@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { CaseResult, Column, Verdicts } from '../judge/index.js';
 import type { Cell, Verdict } from '../strategy/index.js';
 import { dataOf, type Version } from './data.js';
-import { barsOf, signed, worst } from './words.js';
+import { percent, signed, worst } from './words.js';
 
 const cell = (column: string, verdict: Verdict, word: string = verdict): Cell => ({ column, verdict, word, why: `why ${column}` });
 const one = (id: string, result: CaseResult['result'], cells: readonly Cell[], runs = 1): CaseResult => ({
@@ -20,7 +20,7 @@ describe('what the page gets', () => {
   it('is the answers and the verdicts, what needs a person first, and no more', () => {
     const { versions: [first], columns } = dataOf({ versions: [version('A')] });
     expect(columns).toEqual(['correctness', 'tone']);
-    expect(first).toMatchObject({ name: 'A', about: '', runs: 2, remarks: ['tone: 1 run good, 1 bad, 0 cannot tell'] });
+    expect(first).toMatchObject({ name: 'A', about: '', runs: 2, remarks: [] });
     expect(first!.rows.map(({ id }) => id)).toEqual(['b', 'a']);
     expect(first!.rows[1]).toEqual({ id: 'a', question: 'a?', runs: [{ answer: 'answer a', cells: [{ verdict: 'good', word: 'right', why: 'why correctness' }, { verdict: 'good', word: 'good', why: 'why tone' }] }] });
   });
@@ -43,7 +43,7 @@ describe('what the page gets', () => {
   ])('refuses %s', (_, versions, message) => expect(() => dataOf({ versions: versions as Version[] })).toThrow(message));
 });
 
-describe('words and bars', () => {
+describe('words', () => {
   it.each<[Verdict, string, string]>([['good', 'right', '✓ right'], ['bad', 'wrong', '✕ wrong'], ['cannot tell', 'not tested', '? not tested'], ['bad', 'warns', '! warns'], ['good', 'no warning', '– no warning']])('%s, %s: %s', (verdict, word, text) => expect(signed({ verdict, word })).toBe(text));
 
   it('shows the worst of several runs, and how many are like it', () => {
@@ -53,23 +53,5 @@ describe('words and bars', () => {
     expect(worst(row('good'), 0)).toBe('✓ good');
   });
 
-  it('never lets a strategy that broke down look like one without objections', () => {
-    const down = dataOf({ versions: [version('A'), version('B', { columns: [column('correctness', 2, 0, 0), column('tone', 0, 0, 2)] })] });
-    expect(barsOf(down, 1)).toEqual([{ category: 'A', group: 'bad', count: 50 }, { category: 'A', group: 'cannot tell', count: 0 }, { category: 'B', group: 'bad', count: 0 }, { category: 'B', group: 'cannot tell', count: 100 }]);
-  });
-
-  it('takes the percent of runs that exist: a case nobody asked is no run', () => {
-    const nobody: CaseResult = { ...one('c', 'not tested', []), runs: [{ caseId: 'c', result: 'not tested', because: 'no-run', why: '', cells: [cell('correctness', 'cannot tell'), cell('tone', 'cannot tell')] }] };
-    const data = dataOf({ versions: [version('A', { cases: [...evaluation().cases, nobody] })] });
-    expect(data.versions[0]!.runs).toBe(2);
-    expect(barsOf(data, 0)[0]).toEqual({ category: 'correctness', group: 'bad', count: 50 });
-  });
-
-  it('shows all columns when there is only one version', () => expect(barsOf(dataOf({ versions: [version('A')] }), 0).map(({ category }) => category)).toEqual(['correctness', 'correctness', 'tone', 'tone']));
-
-  it('rounds no objection away, and none up to all', () => {
-    const cases = [one('a', 'right', [cell('correctness', 'good'), cell('tone', 'good')], 300)];
-    const bars = barsOf(dataOf({ versions: [version('A', { cases, columns: [column('correctness', 299, 1, 0), column('tone', 1, 299, 0)] })] }), 0);
-    expect(bars.filter(({ group }) => group === 'bad').map(({ count }) => count)).toEqual([1, 99]);
-  });
+  it('rounds no objection away, and none up to all', () => expect([percent(1, 300), percent(299, 300), percent(0, 300), percent(300, 300), percent(0, 0)]).toEqual([1, 99, 0, 100, 0]));
 });

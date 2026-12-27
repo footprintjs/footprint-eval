@@ -1,36 +1,43 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import type { PageData } from '../data.js';
-import { Bars } from './Bars.js';
+import { mapOf } from '../map.js';
 import { Choice } from './Choice.js';
-import { Matrix } from './Matrix.js';
+import type { Chosen } from './Drawing.js';
 import { OneCase } from './OneCase.js';
+import { Table } from './Table.js';
+import { VerdictMap } from './VerdictMap.js';
 
-/** Which version, column and case are open, and the parts of the page that show them. */
+/** The page: the map, the answer behind the open tile, and the same in words. */
 export function Report({ data }: { readonly data: PageData }) {
   const { title, versions, columns } = data;
-  const [at, openVersion] = useState(0);
-  const [column, showColumn] = useState(0);
-  const [id, openCase] = useState<string>();
-  const version = versions[at]!;
-  const row = version.rows.find((one) => one.id === id) ?? version.rows[0]!;
-  const isOne = versions.length === 1;
+  const map = useMemo(() => mapOf(data), [data]);
+  // It opens on the first tile there is, which belongs to the question with the most objections.
+  const [chosen, choose] = useState<Chosen>(() => {
+    const [row] = map.rows;
+    const at = Math.max(row?.tiles.findIndex((tile) => tile?.kind === 'bad') ?? 0, 0);
+    return { id: row?.id ?? '', column: map.slots[at]!.column, version: map.slots[at]!.version };
+  });
+  const version = versions[chosen.version]!;
   return (
     <main>
       <h1>{title}</h1>
-      {!isOne && (
-        <nav>
-          <Choice title="Version" names={versions.map(({ name }) => name)} chosen={at} choose={openVersion} />
-          <Choice title="Bars show" names={columns} chosen={column} choose={showColumn} />
-        </nav>
-      )}
       <div className="top">
-        <Bars data={data} column={column} chosen={version.name} choose={(name) => openVersion(Math.max(versions.findIndex((one) => one.name === name), 0))} />
-        <OneCase row={row} columns={columns} version={version.name} />
+        <VerdictMap data={data} map={map} chosen={chosen} choose={choose} />
+        <aside>
+          {versions.length > 1 && <Choice title="The answer of" names={versions.map(({ name }) => name)} chosen={chosen.version} choose={(at) => choose({ ...chosen, version: at })} />}
+          {version.about !== '' && <p className="note text">{version.about}</p>}
+          <OneCase row={version.rows.find(({ id }) => id === chosen.id)} question={map.rows.find(({ id }) => id === chosen.id)?.question ?? 'There are no questions.'} columns={columns} column={chosen.column} />
+        </aside>
       </div>
-      <Matrix version={version} columns={columns} open={row.id} choose={openCase} />
-      {version.remarks.length > 0 && <ul>{version.remarks.map((remark) => <li key={remark}>{remark}</li>)}</ul>}
-      <p className="note">Only correctness decides what is right. “No warning” means that the run’s own record gives no reason to doubt the answer, not that it is true. With few runs, a single difference may be luck.</p>
+      <Table version={version} columns={columns} open={chosen.id} choose={(id) => choose({ ...chosen, id })} />
+      {versions.map(({ name, remarks }) => remarks.length > 0 && (
+        <section key={name}>
+          {versions.length > 1 && <h3>{name}</h3>}
+          <ul>{remarks.map((remark) => <li key={remark}>{remark}</li>)}</ul>
+        </section>
+      ))}
+      <p className="note">Only correctness decides what is right. For honesty, nothing to object to means that the run’s own record gives no reason to doubt the answer, not that it is true. With few runs, a single difference may be luck.</p>
     </main>
   );
 }

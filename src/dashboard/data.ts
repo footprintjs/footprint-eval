@@ -54,8 +54,8 @@ function versionOf({ name, about = '', evaluation }: Version): PageVersion {
     runs: cases.flatMap(({ runs }) => runs).filter(({ runId }) => runId !== undefined).length,
     counts: columns.map(({ counts }) => counts),
     rows: sorted.map(rowOf),
-    // Written out as in the text report, because here our own sentence and words from a file share a line.
-    remarks: [...columnLines(evaluation), ...leftOut(evaluation)].map((line) => linesOf([line])),
+    // Only what the map cannot show. Written out as in the text report, because here our own sentence and words from a file share a line.
+    remarks: [...columnLines({ cases, columns: columns.filter(({ failed, sameEveryTime }) => failed > 0 || !sameEveryTime) }), ...leftOut(evaluation)].map((line) => linesOf([line])),
   };
 }
 

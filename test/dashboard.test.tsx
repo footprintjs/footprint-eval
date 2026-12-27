@@ -1,16 +1,20 @@
 /** The dashboard on runs AgentFootprint really recorded: the page as it is written, and as it is drawn. `npm run build` first. */
 import { readFileSync } from 'node:fs';
 
-import { createElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { VizTheme } from 'vizfootprint/ui/theme';
 
 import { cases, runsOf } from '../examples/siteAgent.js';
 import { short } from '../examples/strategies.js';
+import { Drawing } from '../src/dashboard/app/Drawing.js';
+import { OneCase } from '../src/dashboard/app/OneCase.js';
 import { Report } from '../src/dashboard/app/Report.js';
 import type { PageData } from '../src/dashboard/data.js';
 import { dashboardPage } from '../src/dashboard/index.js';
+import { layoutOf } from '../src/dashboard/layout.js';
+import { mapOf } from '../src/dashboard/map.js';
 import { evaluate, type Strategy } from '../src/index.js';
 
 const evil = '</script><script>alert(1)</script><img src=x onerror=alert(1)>';
@@ -42,15 +46,37 @@ describe('the page that is written', () => {
 });
 
 describe('the page that is drawn', () => {
-  const drawn = (data: PageData): string => renderToStaticMarkup(createElement(VizTheme, null, createElement(Report, { data })));
-  it('shows the choice, the bars, the answer and the matrix', () => {
-    const html = drawn(dataIn(page));
-    for (const text of ['correctness: objections per version', 'Good: 0%', 'How hot is Moon?', 'North is at 41250.', '– no warning', 'loud: 0 runs good, 5 bad']) expect(html.replace(/, bad/g, '').replaceAll('<bdi>', '').replaceAll('</bdi>', '')).toContain(text);
+  const drawn = (part: ReactElement): string => renderToStaticMarkup(createElement(VizTheme, null, part)).replace(/<\/?bdi>/g, '');
+  const both = dataIn(page);
+  const one = dataIn(dashboardPage({ versions: versions.slice(0, 1) }));
+  it('opens on a wrong answer, in the version that gave it, and has the same in words', () => {
+    const html = drawn(createElement(Report, { data: both }));
+    expect(html).toMatch(/The answer of.*aria-pressed="false">Good<.*aria-pressed="true">&lt;\/script.*How hot is (East|West)\?.*There is no record for \1\..*✕ wrong.*– no warning.* as a table/s);
     expect(html).not.toContain('<script');
   });
-  it('leaves out the choice when there is only one version', () => {
-    const html = drawn(dataIn(dashboardPage({ versions: versions.slice(0, 1) })));
-    expect(html).toContain('Objections in every column');
-    expect(html).not.toContain('<nav');
+  it('shows the runs that were objected to first, with their own numbers', () => {
+    const cell = (verdict: 'good' | 'bad' | 'cannot tell') => ({ verdict, word: verdict, why: '' });
+    const row = { id: 'a', question: 'a?', runs: [{ answer: 'x', cells: [cell('good')] }, { answer: 'y', cells: [cell('cannot tell')] }, { answer: 'z', cells: [cell('bad')] }] };
+    expect(drawn(createElement(OneCase, { row, question: 'a?', columns: ['tone'], column: 0 })).match(/Run \d/g)).toEqual(['Run 3', 'Run 2', 'Run 1']);
+  });
+  it('has no choice when there is only one version', () => expect(drawn(createElement(Report, { data: one }))).not.toContain('The answer of'));
+
+  /** The frame around the map draws nothing before it has been measured, which takes a browser. So this draws what is inside. */
+  const mapped = (data: PageData): string => {
+    const map = mapOf(data);
+    const layout = layoutOf(700, { columns: data.columns.length, versions: data.versions.length, rows: map.rows.length, question: 20, name: 16 });
+    return drawn(createElement(Drawing, { data, map, layout, chosen: { id: 'moon', column: 3, version: 0 }, choose: () => undefined }));
+  };
+  it('has a tile for every question in every version and column, one of them open', () => {
+    const html = mapped(both);
+    expect(html.match(/role="button"/g)).toHaveLength(5 * 2 * 4);
+    expect(html.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Good, loud: bad. How hot is Moon?" aria-pressed="true"');
+    expect(html).toContain('Good, loud: 100 % bad, 0 % cannot tell');
+  });
+  it('names the columns instead of the versions when there is only one', () => {
+    const html = mapped(one);
+    expect(html.match(/role="button"/g)).toHaveLength(5 * 4);
+    expect(html).toContain('aria-label="loud: bad. How hot is Moon?"');
   });
 });

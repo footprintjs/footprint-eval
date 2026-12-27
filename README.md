@@ -103,22 +103,25 @@ A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole 
 ### See it as a page
 
 ```ts
-import { writeFileSync } from 'node:fs';
-import { dashboardPage } from 'footprint-eval/dashboard';
+import { serveDashboard } from 'footprint-eval/dashboard';
 
-writeFileSync('dashboard.html', dashboardPage({
+const board = await serveDashboard({
   versions: [
     { name: 'Version 1', evaluation: await evaluate({ cases, runs: before, strategies }) },
     { name: 'Version 2', evaluation: await evaluate({ cases, runs: after, strategies }) },
   ],
-}));
+});
+console.log(board.url); // http://127.0.0.1:4747/
 ```
 
-Open the file in your browser. It shows a bar chart per version, every question with every column, and behind each row the answers with their reasons. One version is enough, too. The page is drawn with [vizfootprint](https://github.com/footprintjs/vizfootprint). It is one file that needs no server and no network, and you install nothing for it. It can neither load anything nor send anything away, but it holds all questions, answers and reasons, so think before you pass it on.
+Open the address in your browser. The page shows a **verdict map**: one row for every question, and in it one tile for every version in every column. The redder a tile, the more runs were objected to. So you see at once which questions a version broke, and whether honesty noticed. Press a tile to read the answers and the reasons.
 
-"Cannot tell" has a bar of its own. Otherwise a strategy that broke down everywhere would look like one without objections. The page shows no "may be chance" and no first difference. For those, use `compareVersions`.
+- **Only this computer can open the address.** `board.show({ versions })` puts new evaluations on the page, `board.close()` ends it, and `{ port }` as a second argument takes another port. Reloading judges nothing again, so it costs nothing.
+- **`dashboardPage({ versions })` gives you the same page as one HTML text**, to keep in a file. It needs no server and no network. It holds all questions, answers and reasons, so think before you pass it on.
+- **"Cannot tell" is gray, never empty.** Otherwise a strategy that broke down everywhere would look like one without objections.
+- **The map does not say what may be chance**, and shows no first difference. For those, use `compareVersions`.
 
-`npm run build`, then `npx tsx examples/dashboard.ts` makes one for free.
+The map is a chart of our own, made with the building blocks of [vizfootprint](https://github.com/footprintjs/vizfootprint). You install nothing for it. `npm run build`, then `npx tsx examples/dashboard.ts` shows one for free.
 
 ### The same in common words
 
