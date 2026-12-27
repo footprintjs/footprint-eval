@@ -35,34 +35,19 @@ export function patternsChart(all: readonly SavedRun[]) {
       scope.mostRunsOfOneQuestion = Math.max(0, ...groups.map(({ length }) => length));
     },
     'set-aside',
-    { description: 'Set aside every run whose recording was cut off, because a tool could be missing from it' },
+    { description: 'A tool could be missing from such a recording' },
   )
-    .addFunction(
-      'List the tools of every run',
-      () => { for (const { id, recording } of runs) calls.set(id, toolCalls(recording.events)); },
-      'list-tools',
-      'List the tools of every run in order. That is its way. Tools the model asked for together are one step',
-    )
-    .addFunction('Group runs that went the same way', (scope) => { scope.ways = sameWay(taken(runs)); }, 'group', 'Group the runs that went the same way, the most frequent way first')
+    .addFunction('List the tools of every run', () => { for (const { id, recording } of runs) calls.set(id, toolCalls(recording.events)); }, 'list-tools', 'In order. That is the way of the run. Tools the model asked for together are one step')
+    .addFunction('Count how each tool was used', (scope) => { scope.tools = toolUse([...calls.values()]); }, 'count-tools', 'In how many runs, how often it failed, and how many runs called it more than once')
+    .addFunction('Group runs that went the same way', (scope) => { scope.ways = sameWay(taken(runs)); }, 'group', 'The most frequent way comes first')
     .addDeciderFunction(
       'Was a question asked more than once?',
       (scope) => decide(scope, [{ then: 'find-unusual', when: { mostRunsOfOneQuestion: { gt: 1 } }, label: 'a question was asked more than once' }], { branch: 'nothing-usual', label: 'every question was asked once' }),
       'asked-again',
-      'See whether a question was asked more than once. Only then can a run be held against others with the same question',
+      'Only then can a run be held against others with the same question',
     )
-    .addFunctionBranch(
-      'find-unusual',
-      'Find runs that left the usual way',
-      (scope) => void Object.assign(scope, leftTheUsual(groups.map(taken))),
-      'Find the runs that left the usual way of their question. Usual is what more than half of its runs did',
-    )
-    .addFunctionBranch(
-      'nothing-usual',
-      'Call nothing unusual',
-      (scope) => void Object.assign(scope, { questions: { asked: groups.length, withUsualWay: 0 }, unusual: [] }),
-      'Call nothing unusual, because there is nothing to hold a run against',
-    )
+    .addFunctionBranch('find-unusual', 'Find runs that left the usual way', (scope) => void Object.assign(scope, leftTheUsual(groups.map(taken))), 'Usual is what more than half of the runs with the same question did')
+    .addFunctionBranch('nothing-usual', 'Call nothing unusual', (scope) => void Object.assign(scope, { questions: { asked: groups.length, withUsualWay: 0 }, unusual: [] }), 'There is nothing to hold a run against')
     .end()
-    .addFunction('Count how each tool was used', (scope) => { scope.tools = toolUse([...calls.values()]); }, 'count-tools', 'Count for every tool how many runs called it, how often it failed, and how many runs called it more than once')
     .build();
 }

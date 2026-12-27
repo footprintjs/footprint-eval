@@ -25,3 +25,6 @@ export const changeRules = [
 export const cannotTell = { branch: 'cannot tell', label: 'too little was judged to tell' } as const;
 
 export const changes: readonly Change[] = ['broke', 'fixed', 'still right', 'still wrong', 'cannot tell'];
+
+/** The same rules in the words of the flowchart. */
+export const sentenceFor = Object.fromEntries([...changeRules.map(({ then, label }) => [then, `is ${label}`]), [cannotTell.branch, `cannot be compared: ${cannotTell.label}`]]) as Readonly<Record<Change, string>>;

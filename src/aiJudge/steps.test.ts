@@ -48,7 +48,7 @@ describe('the steps of one look', () => {
   it('end without asking when the same was just not sent, because two that ask at once would both pay', async () => {
     const judge = aiJudge(settings({ limit: 0.001 }))(tone);
     const told = await Promise.all([askStrategy(judge, look), askStrategy(judge, look)]);
-    expect(told.map(({ steps: lines = [] }) => [lines.some((line) => line.endsWith('Do not ask.')), lines.some((line) => line.endsWith('Do not ask either.'))])).toEqual([[true, false], [false, true]]);
+    expect(told.map(({ steps: lines = [] }) => [lines.some((line) => line.endsWith('Do not ask.')), lines.some((line) => line.endsWith('Do not ask the same again.'))])).toEqual([[true, false], [false, true]]);
   });
   it('stop where something failed, and save nothing', async () => {
     expect(await stepsOf({ provider: lost })).toMatchObject({ end: 'connection lost', names: [...start, ...ask, 'Send the question'] });

@@ -36,6 +36,7 @@
     "build": "tsc -p tsconfig.build.json && node scripts/buildDashboard.mjs",
     "prepare": "npm run build",
     "typecheck": "tsc --noEmit && tsc --noEmit -p src/dashboard/app",
+    "readmes": "node --import tsx scripts/readmes.ts",
     "test": "vitest run",
     "verify": "npm run typecheck && npm run build && npm test"
   },

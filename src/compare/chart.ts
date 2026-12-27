@@ -6,7 +6,7 @@ import { judgeChart, type Verdicts } from '../judge/index.js';
 import type { readAll } from '../recording/index.js';
 import { whatRepeats, type Pattern } from '../repeats/index.js';
 import type { Strategy } from '../strategy/index.js';
-import { cannotTell, changeRules, changes, type Change, type ChangeFacts } from './changeRules.js';
+import { cannotTell, changeRules, changes, sentenceFor, type Change, type ChangeFacts } from './changeRules.js';
 import { pairUp, type Pair } from './pair.js';
 import { shareNow, wasJudged } from './tally.js';
 
@@ -43,19 +43,20 @@ interface PairState extends ChangeFacts {
 }
 
 /** What happened to one case, as a flowchart, so the record says which rule decided. */
-const changeOf = () => {
+export const changeOf = () => {
   const chart = flowChart<PairState>('Put the two results side by side', (scope) => {
     const { before, after, runs } = scope.item;
     scope.tested = wasJudged(runs.before) && wasJudged(runs.after);
     scope.share = shareNow(runs.before, runs.after);
     scope.allRight = before === 'right' && after === 'right';
     scope.wasWrong = runs.before.wrong > 0;
-  }, 'pair').addDeciderFunction('What changed?', (scope) => decide(scope, [...changeRules], cannotTell), 'change');
+  }, 'pair', { description: 'How often each version was right about this question' })
+    .addDeciderFunction('What changed?', (scope) => decide(scope, [...changeRules], cannotTell), 'change', 'Take the first rule that fits');
   for (const change of changes) {
     chart.addFunctionBranch(change, change, (scope: TypedScope<PairState>): CaseChange => {
       const pair = scope.item as Pair;
       return { ...pair, change, ...((change === 'broke' || change === 'fixed') && { mayBeChance: mayBeChance(pair.runs.before, pair.runs.after) }) };
-    });
+    }, `The case ${sentenceFor[change]}`);
   }
   return chart.end().build();
 };
@@ -64,20 +65,21 @@ type Read = ReturnType<typeof readAll>;
 
 /** Two whole evaluations inside one flowchart, then case by case what changed and where it started. */
 export function compareChart(cases: readonly Case[], before: Read, after: Read, strategies: readonly Strategy[] = [], atOnce = 1) {
-  return flowChart<State>('Take both versions', () => undefined, 'start')
+  return flowChart<State>('Take the runs of both versions', () => undefined, 'start', { description: 'The same questions, asked to the old agent and to the new one' })
     .addSubFlowChartNext('before', judgeChart({ cases, ...before, strategies, atOnce }), 'Judge the old version', { outputMapper: (out) => ({ before: out['verdicts'] }) })
     .addSubFlowChartNext('after', judgeChart({ cases, ...after, strategies, atOnce }), 'Judge the new version', { outputMapper: (out) => ({ after: out['verdicts'] }) })
     .addFunction(
-      'Find where they part ways',
+      'Find where the versions part ways',
       (scope) => {
         const [old, now] = [scope.before.cases, scope.after.cases];
         scope.pairs = old.map((one, i) => pairUp(one, now[i]!, { before: before.runs, after: after.runs }));
       },
       'part-ways',
+      'For every case, the first step at which the two really differ. What also differs between old runs is noise',
     )
-    .addParallelForEach('What changed in each case?', 'each', { items: (scope) => scope.pairs as Pair[], branch: changeOf, maxBranches: cases.length, into: 'changed', failFast: true })
+    .addParallelForEach('What changed in each case?', 'each', { items: (scope) => scope.pairs as Pair[], branch: changeOf, maxBranches: cases.length, into: 'changed', failFast: true }, 'Each case on its own, and whether luck alone could explain it')
     .addFunction(
-      'Look for what repeats',
+      'Find places that broken cases share',
       (scope) => {
         const all = scope.changed;
         const broke = all.filter(({ change }) => change === 'broke');
@@ -91,6 +93,7 @@ export function compareChart(cases: readonly Case[], before: Read, after: Read, 
         };
       },
       'repeats',
+      'One place for several broken cases points to one cause',
     )
     .build();
 }

@@ -40,5 +40,6 @@ export function lookOnce(strategies: readonly Strategy[], items: readonly Item[]
         return Object.assign(scope, cell) && cell;
       },
       'ask',
+      { description: `Ask ${column} about one run. If it breaks down, it spoils only its own column` },
     ).build();
 }

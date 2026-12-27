@@ -39,11 +39,12 @@ const verdict = (because: RuleName) => (scope: TypedScope<State>): Ruling => {
 
 /** The judge for one run, as a flowchart. Its record says which rule decided, and on which facts. */
 export const judgeOne = (theRules: readonly Rule[] = rules) => () => {
-  const chart = flowChart<State>('Read the facts', (scope) => void Object.assign(scope, scope.item.facts), 'facts').addDeciderFunction(
+  const chart = flowChart<State>('Read the facts', (scope) => void Object.assign(scope, scope.item.facts), 'facts', { description: 'Check whether the run ended, its tools worked and the expected answer is there' }).addDeciderFunction(
     'What does this run show?',
     (scope) => decide(scope, [...theRules], otherwise),
     'judge',
+    'Take the first rule that fits. Right is a rule of its own, so a missing fact never counts as right',
   );
-  for (const [rule, result] of Object.entries(resultOf)) chart.addFunctionBranch(rule, `${result} (${rule})`, verdict(rule as RuleName));
+  for (const [rule, result] of Object.entries(resultOf)) chart.addFunctionBranch(rule, `${result} (${rule})`, verdict(rule as RuleName), `The result is ${result}: ${sentenceOf(rule as RuleName)}`);
   return chart.end().build();
 };

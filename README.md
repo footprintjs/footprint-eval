@@ -220,9 +220,41 @@ const broken = changes.cases.filter(({ change, mayBeChance }) => change === 'bro
 
 **Noise is measured, not guessed.** A case that broke is compared with the old runs that were right, and a case that was fixed with the old runs that were wrong. A field that differs between two of those, at the same step, proves nothing. With only one such run the comparison says that it cannot know. When a real change may hide in such a field, the report names the field. A tool that returns JSON as text is compared field by field.
 
+## Find patterns, without known answers
+
+You have a pile of saved runs and no list of right answers? This shows which ways your agent takes, and which runs went another way than usual:
+
+```ts
+import { findPatterns, patternsText } from 'footprint-eval/patterns';
+
+console.log(patternsText(await findPatterns(runs)));
+```
+
+`npx tsx examples/patterns.ts` does it with eight runs, for free:
+
+```text
+8 runs, 3 ways
+6 runs: find_order
+1 run:  find_order, find_order
+1 run:  find_order, find_person
+
+2 runs went another way than usual for the same question. That can be right, and the usual way can be wrong.
+- run-4: find_order, find_order. 3 of 4 runs with this question went: find_order
+- run-7: find_order, find_person. 3 of 4 runs with this question went: find_order
+
+Tools
+- find_order: in 8 runs, 9 calls, 0 failed, more than once in 1 run
+- find_person: in 1 run, 1 call, 0 failed, more than once in 0 runs
+```
+
+- **It counts and does not judge.** A wrong answer that took the usual way is not on the list, and a run on the list can be right.
+- **"Usual" means more than half** of the runs with the same question, word for word. A question that was asked once has no usual way.
+- **A way is the tools in order.** Tools that the model asked for together are one step, written with a plus: it had seen no result of either. The more tools an agent calls, the more runs go a way of their own. Then the list of tools tells you more.
+- **Only names of tools and ids of runs come out**, and never what was asked, answered or found.
+
 ## How it is built
 
-The evaluation, the comparison and the AI judge are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. What only calculates is a plain function. Every folder in [`src`](src) is a small library with one door and a README. What is big, such as AgentFootprint and footprintjs, is loaded when a step needs it:
+The evaluation, the comparison, the AI judge and the search for patterns are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. What only calculates is a plain function. Every folder in [`src`](src) is a small library with one door and a README. In a folder that is a flowchart, the README shows it, drawn from the code itself, with what every step does. A test fails when the two differ. What is big, such as AgentFootprint and footprintjs, is loaded when a step needs it:
 
 | Folder | One job |
 |---|---|
@@ -235,10 +267,11 @@ The evaluation, the comparison and the AI judge are [footprintjs](https://github
 | [`aiJudge`](src/aiJudge) | An AI that judges answers, with a door of its own |
 | [`judge`](src/judge) | One evaluation, with its rules as a table |
 | [`difference`](src/difference) | The first step at which two versions really differ |
-| [`patterns`](src/patterns) | What keeps coming back? |
+| [`repeats`](src/repeats) | Which things come up more than once, and where? |
 | [`chance`](src/chance) | Could this difference be luck? |
 | [`compare`](src/compare) | Two evaluations, and what changed between them |
 | [`report`](src/report) | The results as plain text |
+| [`patterns`](src/patterns) | Which ways do runs take, and which left the usual one? With a door of its own |
 | [`dashboard`](src/dashboard) | The results as one HTML page, with a door of its own |
 | [`facade`](src/facade) | The two functions you call |
 
@@ -268,6 +301,8 @@ npm ci
 npm run verify
 npx tsx examples/compare.ts
 npx tsx examples/strategies.ts
+npx tsx examples/patterns.ts
+npm run readmes # after a change to a flowchart
 ```
 
 MIT licensed.
