@@ -45,6 +45,41 @@ describe('a real change is found, or it is said where it may hide', () => {
   });
 });
 
+describe('a model that thinks before some steps only', () => {
+  let thoughts = 0;
+  /** Two tools, one after the other. The hidden fault is in the second one. The provider is written out, because `mock` 22.3.0 drops the thinking of a reply. */
+  const asked = (thinks: readonly boolean[], heat: number) => {
+    const uses = (name: string) => ({ content: '', toolCalls: [{ id: `call-${name}`, name, args: {} }], stopReason: 'tool_use' });
+    const replies = [uses('find'), uses('look'), { content: `It is ${String(heat)}`, toolCalls: [], stopReason: 'stop' }];
+    let at = 0;
+    const complete = () => {
+      const i = at++;
+      return Promise.resolve({ ...replies[i], usage: { input: 1, output: 1 }, ...(thinks[i] && { rawThinking: { kind: 'anthropic', blocks: [{ type: 'thinking', thinking: `hm ${String(++thoughts)}` }] } }) });
+    };
+    const tool = (name: string, result: unknown) => defineTool({ name, description: 'd', inputSchema, execute: () => result } as never);
+    const provider = { name: 'scripted', thinkingHandler: mock().thinkingHandler, complete };
+    return saved(Agent.create({ provider: provider as never, model: 's' }).tool(tool('find', { id: 'East' })).tool(tool('look', { heat })).build(), 'How hot?');
+  };
+  const cases = [{ id: 'heat', question: 'How hot?', expect: { says: ['41250'] } }];
+  const [yes, skipsFirst, never] = [[true, true, true], [false, true, true], [false, false, false]];
+
+  it.each([
+    ['old runs that differ in it', [yes, skipsFirst, yes, never, yes], yes],
+    ['old runs that all think, and new ones that skip it once', [yes, yes, yes, yes, yes], skipsFirst],
+    ['old runs that never think, and new ones that do', [never, never, never, never, never], yes],
+  ])('the tool is named with %s', async (_, old, now) => {
+    const before = await Promise.all(old.map((thinks) => asked(thinks, 41250)));
+    const broken = changesText(await compareVersions({ cases, before, after: await Promise.all(old.map(() => asked(now, 38115))) }));
+    expect(broken).toMatch(/^broke +heat \(5 of 5 right before, 0 of 5 now\): first difference at step \d+ of \d+, stream\.tool_end \(look\) result\.heat: 41250 -> 38115$/m);
+    const same = changesText(await compareVersions({ cases, before, after: await Promise.all(old.map(() => asked(now, 41250))) }));
+    expect(same).toMatch(/^still right heat \(5 of 5 right before, 5 of 5 now\): nothing new in the compared steps$/m);
+  });
+  it('really thinks in these runs', async () => {
+    expect(JSON.stringify(await asked(yes, 1))).toMatch(/stream\.thinking_end.*thinkingBlocks/);
+    expect(JSON.stringify(await asked(never, 1))).not.toContain('thinking_end');
+  });
+});
+
 describe('a version that already failed now and then', () => {
   const scene = (heat: number): Scene => ({ tools: { look: () => ({ heat }) }, answer: `It is ${String(heat)}` });
   const runs = (right: number, wrong: number) => Promise.all([...Array<number>(right).fill(41250), ...Array<number>(wrong).fill(38115)].map((heat) => record(scene(heat))));

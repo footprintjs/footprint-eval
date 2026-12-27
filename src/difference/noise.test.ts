@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { call, run, step } from '../../test/support/steps.js';
-import { whereTheyPart } from './index.js';
+import { whereTheyPart, type Step } from './index.js';
 
 describe('noise belongs to one step, one tool and one row', () => {
   it('does not let a tool that always changes hide a change in another', () => {
@@ -74,6 +74,35 @@ describe('noise does not spread', () => {
   it('and pieces of a thought are not compared, like pieces of an answer', () => {
     const thought = step('stream.thinking_delta', { content: 'hm' });
     expect(whereTheyPart([run(1, [5]), run(2, [5])], [thought, ...run(3, [5])])).toMatchObject({ found: 'no' });
+  });
+});
+
+describe('a model that thinks when it likes', () => {
+  /** What AgentFootprint 22.3 records with a real connection to Anthropic, shortened: a step of its own, and a copy in the conversation. */
+  const round = (thinks: boolean, id: number, stopped = 'tool_use'): Step[] => {
+    const kept = { ...(thinks && { thinkingBlocks: [{ type: 'thinking', content: '', signature: `s${String(id)}` }] }), replay: { id: `msg${String(id)}`, layout: [...(thinks ? [{ type: 'thinking', index: 0 }] : []), { type: 'tool', index: 0 }], contentDigest: `d${String(thinks)}`, binding: { priorThinking: thinks ? ['p'] : [] } } };
+    return [step('stream.llm_end', { stopReason: stopped }), ...(thinks ? [step('stream.thinking_end', { blockCount: 1, blocks: kept.thinkingBlocks })] : []), step('agent.iteration_end', { history: [{ role: 'user', content: 'q' }, { role: 'assistant', content: '', ...kept }] })];
+  };
+  const asked = (thinks: boolean, id: number, heat: number): Step[] => [...round(thinks, id), ...call('1', 'look', { heat })];
+  const [always, never, sometimes] = [[true, true], [false, false], [true, false]].map((old) => old.map((thinks, id) => asked(thinks, id, 5))) as [Step[][], Step[][], Step[][]];
+
+  it.each([['always', always], ['never', never], ['sometimes', sometimes]])('is not blamed, and the tool is, when the old version %s thought', (_, old) => {
+    for (const thinks of [true, false]) {
+      expect(whereTheyPart(old, asked(thinks, 9, 7))).toMatchObject({ found: 'yes', step: 4, of: 4, event: 'stream.tool_end (look)', field: 'result.heat', varying: [] });
+      expect(whereTheyPart(old, asked(thinks, 9, 5))).toEqual({ found: 'no', varying: [] });
+    }
+  });
+  it('is still blamed for what it did, and for what the conversation holds beside the thought', () => {
+    expect(whereTheyPart(sometimes, [...round(true, 9, 'end_turn'), ...call('1', 'look', { heat: 5 })])).toMatchObject({ found: 'yes', field: 'stopReason' });
+    const said = (thinks: boolean, content: string): Step[] => round(thinks, 1).map((one) => (one.type.endsWith('iteration_end') ? step('agent.iteration_end', { history: [{ ...(one.payload as { history: object[] }).history[1], content }] }) : one));
+    expect(whereTheyPart([said(true, 'a'), said(false, 'a')], said(true, 'b'))).toMatchObject({ found: 'yes', field: 'history[0].content' });
+    const other = (replays: number): Step[] => [step('agent.iteration_end', { history: [{ replays }] })];
+    expect(whereTheyPart([other(1), other(1)], other(2))).toMatchObject({ found: 'yes', field: 'history[0].replays' });
+  });
+  it('and a tool that returns something with those names is compared like any other', () => {
+    const tool = (thinkingBlocks: string, replay: string): Step[] => call('1', 'look', { history: [{ thinkingBlocks, replay }] });
+    expect(whereTheyPart([tool('a', 'x'), tool('a', 'x')], tool('b', 'x'))).toMatchObject({ found: 'yes', field: 'result.history[0].thinkingBlocks' });
+    expect(whereTheyPart([tool('a', 'x'), tool('a', 'x')], tool('a', 'y'))).toMatchObject({ found: 'yes', field: 'result.history[0].replay' });
   });
 });
 

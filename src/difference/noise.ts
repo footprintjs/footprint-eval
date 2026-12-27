@@ -1,11 +1,11 @@
 import { fields, upTo, type FieldDifference } from './fields.js';
-import { isBookkeeping, type NamedStep } from './steps.js';
+import { isBeside, type NamedStep } from './steps.js';
 
 type Test = (difference: FieldDifference) => boolean;
 
-/** The fields in which two steps differ, without bookkeeping. */
+/** The fields in which two steps differ, without bookkeeping and thoughts. */
 export const differing = (one: NamedStep, other: NamedStep | undefined): readonly FieldDifference[] =>
-  fields(one.payload, other?.payload).filter(({ path }) => !isBookkeeping(path));
+  fields(one.payload, other?.payload).filter(({ path }) => !isBeside(path));
 
 const cameOrWent: Test = ({ before, after }) => before === undefined || after === undefined;
 
