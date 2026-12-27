@@ -52,7 +52,7 @@ describe('one version', () => {
     const runs = good.slice(0, 5);
     const [once, both] = [evaluate({ cases, runs, strategies: list }), compareVersions({ cases, before: runs, after: runs, strategies: list })];
     list.reverse();
-    Object.assign(list[0]!, { name: 'c' });
+    Object.assign(list[0]!, { name: 'c', judge: () => ({ verdict: 'bad', why: 'so' }) });
     list.length = 1;
     expect(own(await once)).toEqual(wanted);
     expect(own((await both).after)).toEqual(wanted);
