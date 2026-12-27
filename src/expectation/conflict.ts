@@ -11,10 +11,11 @@ const wantedBy = (one: Case): readonly (readonly string[])[] => (one.expect.says
  * The cases that together forbid every wording of one thing. Empty as long as one wording is allowed.
  * A case whose part the others do anyway is left out: it is not to blame.
  */
-const forbidders = (some: readonly string[], among: readonly Case[]): readonly Case[] =>
-  among.filter((one) =>
-    some.some((mine) => forbids(one, mine) && some.every((said) => forbids(one, said) || among.some((other) => !forbids(other, mine) && forbids(other, said)))),
-  );
+function forbidders(some: readonly string[], among: readonly Case[]): readonly Case[] {
+  const perWording = some.map((said) => among.filter((one) => forbids(one, said)));
+  if (perWording.some((who) => who.length === 0)) return [];
+  return among.filter((one) => perWording.some((mine) => mine.includes(one) && perWording.every((who) => who.includes(one) || who.some((other) => !mine.includes(other)))));
+}
 
 /** Says and never says the same thing, so no answer could ever be right. */
 export const contradictsItself = (one: Case): boolean => wantedBy(one).some((some) => some.length === 0);
@@ -22,6 +23,7 @@ export const contradictsItself = (one: Case): boolean => wantedBy(one).some((som
 /** The other cases that ask the same question and, taken together, can never be right with this one. */
 export function conflictsOf(mine: Case, all: readonly Case[]): readonly string[] {
   const same = all.filter(({ question }) => question === mine.question);
+  if (same.length < 2) return [];
   const against = same.flatMap((one) =>
     wantedBy(one).flatMap((some) => {
       const together = forbidders(some, same);

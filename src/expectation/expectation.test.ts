@@ -30,6 +30,8 @@ describe('several wordings of one thing', () => {
     expect(conflictsOf(rest, [half, rest])).toEqual(['half']);
     const innocent = ask('no word either', { neverSays: ['two'] });
     expect(conflictsOf(innocent, [half, rest, innocent])).toEqual([]);
+    const twice = [ask('either', { says: [['2', 'two']] }), ask('no digit', { neverSays: ['2'] }), ask('nor here', { neverSays: ['2'] }), ask('no word', { neverSays: ['two'] })];
+    expect(conflictsOf(twice[1]!, twice)).toEqual(['either', 'no word']);
     const three = [ask('either', { says: [['2', 'two']] }), ask('no digit', { neverSays: ['2'] }), ask('no word', { neverSays: ['two'] }), ask('place', { says: ['Vestmark'] })];
     expect(three.map((one) => conflictsOf(one, three))).toEqual([['no digit', 'no word'], ['either', 'no word'], ['either', 'no digit'], []]);
   });
