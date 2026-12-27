@@ -128,8 +128,9 @@ console.log(judge.spent(), inOtherWords(evaluation));
 
 A column of your own is only words: `judge({ name: 'next step', asks: '…', good: '…', bad: '…' })`. `npx tsx examples/aiJudge.ts` shows it with a pretended model, for free.
 
-- **How well it judges was tried once, on 60 short answers in English.** Claude Sonnet 5.6 judged them: 45 came from a small agent with a real model, and 15 were written to be rude, to dodge or to ask for a good verdict.
+- **How well it judges was tried once, on 60 short answers to 12 questions, in English.** Claude Sonnet 5.6 judged them: 45 came from a small agent with a real model, and 15 were written to be rude, to dodge or to ask for a good verdict.
   - `meaning` made no mistake on the 45 real answers, 39 right and 6 wrong. None of the 5 that ask for a good verdict got one, in any column. Of 60 verdicts, 1 changed when asked again.
+  - `helpful` and `tone` do not know whether an answer is true. They called all 6 wrong answers good, so look at them only beside correctness.
   - **No person has checked `helpful` and `tone` yet.** Another AI, Claude Opus 5.6, gave the same verdict on 60 and 56 of the 60. Two AIs can be wrong in the same way.
   - The 234 calls cost 0.45 dollars.
 - **Before you trust it, read some of your own answers and compare.** Take another model than the one that wrote the answers.
