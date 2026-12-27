@@ -22,7 +22,7 @@ export interface PageData {
 export interface PageVersion {
   readonly name: string;
   readonly about: string;
-  /** Runs that exist. */
+  /** Runs that ask one of the questions, each counted once. */
   readonly runs: number;
   /** One for every column, in its order. */
   readonly counts: readonly Readonly<Record<Verdict, number>>[];
@@ -51,7 +51,8 @@ const rowOf = ({ id, runs }: CaseResult, question: string): PageRow => ({
 function versionOf({ name, about = '', evaluation }: Version, questions: ReadonlyMap<string, string>): PageVersion {
   const { cases, columns } = evaluation;
   const sorted = [...cases].sort((a, b) => needsAPersonFirst.indexOf(a.result) - needsAPersonFirst.indexOf(b.result));
-  const runs = cases.flatMap((one) => one.runs).filter(({ runId }) => runId !== undefined).length;
+  // By their ids, because a run whose question is in two cases stands in both.
+  const runs = new Set(cases.flatMap((one) => one.runs.flatMap(({ runId }) => runId ?? []))).size;
   return {
     name: plain(name),
     about,
@@ -59,7 +60,7 @@ function versionOf({ name, about = '', evaluation }: Version, questions: Readonl
     counts: columns.map(({ counts }) => counts),
     rows: sorted.map((one) => rowOf(one, questions.get(one.id)!)),
     // Only what the map cannot show.
-    remarks: [...(runs === 0 ? ['There are no runs of this version.'] : []), ...columnLines({ cases, columns: columns.filter(({ failed, sameEveryTime }) => failed > 0 || !sameEveryTime) }), ...leftOut(evaluation)].map(plain),
+    remarks: [...(runs === 0 ? ['No saved run of this version asks any of these questions.'] : []), ...columnLines({ cases, columns: columns.filter(({ failed, sameEveryTime }) => failed > 0 || !sameEveryTime) }), ...leftOut(evaluation)].map(plain),
   };
 }
 

@@ -74,6 +74,11 @@ describe('the page that is drawn', () => {
     expect(drawn(createElement(OneCase, { row: undefined, question: 'a?', columns: ['tone'], column: 0 }))).toContain('This version was not asked this question.');
     expect(drawn(createElement(Report, { data: one }))).toContain('Only correctness decides what is right.');
   });
+  it('says how many runs there are, and that the color counts the judged ones', () => {
+    const [version] = one.versions;
+    expect([version!.runs, 1].map((runs) => />([^<]* of these questions\.)/.exec(drawn(createElement(Report, { data: { ...one, versions: [{ ...version!, runs }] } })))![1])).toEqual(['5 runs of these questions.', '1 run of these questions.']);
+    expect(drawn(createElement(Report, { data: one }))).toContain('darker in more of its judged runs');
+  });
   it('has no choice when there is only one version', () => expect(drawn(createElement(Report, { data: one }))).not.toContain('The answer of'));
 
   /** The frame around the map draws nothing before it has been measured, which takes a browser. So this draws what is inside. */

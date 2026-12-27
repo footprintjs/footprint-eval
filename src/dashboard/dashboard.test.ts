@@ -39,7 +39,15 @@ describe('what the page gets', () => {
     expect([first!.rows, second!.rows].map((rows) => rows.map(({ question }) => question))).toEqual([[`${one!.question} (x)`, 'Other?'], [`${one!.question} (z)`]]);
   });
 
-  it('says that a version has no runs', () => expect(dataOf({ versions: [version('A', { cases: [] })] }).versions[0]!.remarks).toEqual(['There are no runs of this version.']));
+  it('says that nothing was judged, also when there are runs that ask something else', () => {
+    const { versions: [first] } = dataOf({ versions: [version('A', { cases: [], unmatched: ['r1'] })] });
+    expect([first!.runs, first!.remarks[0]]).toEqual([0, 'No saved run of this version asks any of these questions.']);
+  });
+
+  it('counts a run once, although its question is in two cases', () => {
+    const [one] = evaluation().cases;
+    expect(dataOf({ versions: [version('A', { cases: [{ ...one!, id: 'x' }, { ...one!, id: 'y' }] })] }).versions[0]!.runs).toBe(new Set(one!.runs.map(({ runId }) => runId)).size);
+  });
 
   it('writes out what could turn the direction of our own words behind a name', () => {
     const data = dataOf({ versions: [version('A\u202eb', { columns: [column('correctness', 1, 1, 0), column('t\u202eo', 1, 1, 0)] })] });

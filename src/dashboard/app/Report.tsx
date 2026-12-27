@@ -26,7 +26,7 @@ export function Report({ data }: { readonly data: PageData }) {
         <VerdictMap data={data} map={map} chosen={chosen} choose={choose} />
         <aside>
           {versions.length > 1 && <Choice title="The answer of" names={versions.map(({ name }) => name)} chosen={chosen.version} choose={(at) => choose({ ...chosen, version: at })} />}
-          <p className="note text">{version.runs === 1 ? '1 run' : `${String(version.runs)} runs`} in all. {version.about}</p>
+          <p className="note text">{version.runs === 1 ? '1 run' : `${String(version.runs)} runs`} of these questions. {version.about}</p>
           <OneCase row={version.rows.find(({ id }) => id === chosen.id)} question={map.rows.find(({ id }) => id === chosen.id)?.question ?? 'There are no questions.'} columns={columns} column={chosen.column} />
         </aside>
       </div>
