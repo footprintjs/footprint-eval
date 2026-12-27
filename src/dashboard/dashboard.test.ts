@@ -58,6 +58,13 @@ describe('words and bars', () => {
     expect(barsOf(down, 1)).toEqual([{ category: 'A', group: 'bad', count: 50 }, { category: 'A', group: 'cannot tell', count: 0 }, { category: 'B', group: 'bad', count: 0 }, { category: 'B', group: 'cannot tell', count: 100 }]);
   });
 
+  it('takes the percent of runs that exist: a case nobody asked is no run', () => {
+    const nobody: CaseResult = { ...one('c', 'not tested', []), runs: [{ caseId: 'c', result: 'not tested', because: 'no-run', why: '', cells: [cell('correctness', 'cannot tell'), cell('tone', 'cannot tell')] }] };
+    const data = dataOf({ versions: [version('A', { cases: [...evaluation().cases, nobody] })] });
+    expect(data.versions[0]!.runs).toBe(2);
+    expect(barsOf(data, 0)[0]).toEqual({ category: 'correctness', group: 'bad', count: 50 });
+  });
+
   it('shows all columns when there is only one version', () => expect(barsOf(dataOf({ versions: [version('A')] }), 0).map(({ category }) => category)).toEqual(['correctness', 'correctness', 'tone', 'tone']));
 
   it('rounds no objection away, and none up to all', () => {
