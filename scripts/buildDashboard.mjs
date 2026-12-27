@@ -19,9 +19,11 @@ const options = {
 
 /** The license of every package that ends up in the page. It asks to be passed on with the code. */
 const { metafile } = await build({ ...options, write: false, metafile: true });
-const packages = [...new Set(Object.keys(metafile.inputs).flatMap((file) => file.match(/^node_modules\/((?:@[^/]+\/)?[^/]+)\//)?.[1] ?? []))].sort();
-const licenses = packages.map((name) => {
-  const file = ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'license'].map((one) => `node_modules/${name}/${one}`).find(existsSync);
+// The last `node_modules` of a path counts, because a package can bring another one inside itself.
+const folders = [...new Set(Object.keys(metafile.inputs).flatMap((file) => file.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//)?.[1] ?? []))].sort();
+const licenses = folders.map((folder) => {
+  const name = folder.split('node_modules/').at(-1);
+  const file = ['LICENSE', 'LICENSE.md', 'LICENSE.txt', 'license'].map((one) => `${folder}/${one}`).find(existsSync);
   if (file === undefined) throw new Error(`${name} has no license file, so it cannot be put into the page`);
   return `${name}\n\n${readFileSync(file, 'utf8').trim()}`;
 });

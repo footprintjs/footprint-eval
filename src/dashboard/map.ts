@@ -17,7 +17,7 @@ export interface Tile {
 export interface Slot {
   readonly column: number;
   readonly version: number;
-  /** In percent of the runs of this version, so that versions with more runs do not look worse. Without any run, nothing can be told. */
+  /** In percent of the verdicts in this place, so that versions with more runs do not look worse. Without any, nothing can be told. */
   readonly bad: number;
   readonly cannotTell: number;
 }
@@ -56,7 +56,11 @@ const weight = ({ tiles }: MapRow, slots: readonly Slot[]): number =>
 /** All questions of all versions, the ones with the most objections first. */
 export function mapOf({ versions, columns }: PageData): VerdictMap {
   const slots = columns.flatMap((_, column) =>
-    versions.map(({ counts, runs }, version): Slot => ({ column, version, bad: percent(counts[column]!.bad, runs), cannotTell: runs === 0 ? 100 : percent(counts[column]!['cannot tell'], runs) })));
+    versions.map(({ counts }, version): Slot => {
+      const { good, bad, 'cannot tell': open } = counts[column]!;
+      const all = good + bad + open;
+      return { column, version, bad: percent(bad, all), cannotTell: all === 0 ? 100 : percent(open, all) };
+    }));
   const known = versions.map(({ rows }) => new Map(rows.map((row) => [row.id, row])));
   const questions = new Map(versions.flatMap(({ rows }) => rows.map(({ id, question }) => [id, question])));
   const rows = [...questions].map(([id, question]): MapRow => ({

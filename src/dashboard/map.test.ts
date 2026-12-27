@@ -9,7 +9,7 @@ import { mapOf } from './map.js';
 /** One question. Every run is a list with one verdict per column. */
 const row = (id: string, ...runs: readonly (readonly Verdict[])[]): PageRow => ({ id, question: `${id}?`, runs: runs.map((cells) => ({ answer: 'x', cells: cells.map((verdict) => ({ verdict, word: verdict, why: '' })) })) });
 const none = { 'good': 0, 'bad': 0, 'cannot tell': 0 };
-const page = (...versions: readonly (readonly PageRow[])[]): PageData => ({ title: '', columns: ['correctness', 'tone'], versions: versions.map((rows, i) => ({ name: `v${String(i)}`, about: '', runs: 10, counts: [{ ...none, bad: 5 }, { ...none, 'cannot tell': 10 }], rows, remarks: [] })) });
+const page = (...versions: readonly (readonly PageRow[])[]): PageData => ({ title: '', columns: ['correctness', 'tone'], versions: versions.map((rows, i) => ({ name: `v${String(i)}`, about: '', runs: 7, counts: [{ ...none, good: 5, bad: 5 }, { ...none, 'cannot tell': 10 }], rows, remarks: [] })) });
 
 describe('the tiles', () => {
   const tileOf = (...verdicts: readonly Verdict[]) => mapOf(page([row('a', ...verdicts.map((one): Verdict[] => [one, 'good']))])).rows[0]!.tiles[0];
