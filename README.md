@@ -362,4 +362,6 @@ npx tsx examples/people.ts
 npm run readmes # after every change in src, because the READMEs there are made from the code
 ```
 
+The test of the pages for your people presses their buttons in a real Chrome. Without Chrome on your computer it is left out. If yours is in an unusual place, name it in `CHROME_PATH`.
+
 MIT licensed.
