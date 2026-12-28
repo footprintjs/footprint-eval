@@ -1,5 +1,5 @@
 import type { Asked } from './file.js';
-import { isAsked, newestOf, readReturned } from './returned.js';
+import { areAsked, newestOf, readReturned } from './returned.js';
 
 /** A question that somebody proposed. It becomes a case when you agree: `{ id, question, expect: { says } }`. */
 export interface Proposal extends Asked {
@@ -14,7 +14,7 @@ export interface Proposal extends Asked {
  */
 export function questionsFrom(files: readonly unknown[]): readonly Proposal[] {
   const count = new Map<string, number>();
-  const all = newestOf(readReturned(files, 'questions', isAsked)).flatMap(({ by: { id, name }, items }) =>
+  const all = newestOf(readReturned(files, 'questions', areAsked)).flatMap(({ by: { id, name }, items }) =>
     items.map(({ question, rightAnswer, says }): Proposal => {
       count.set(id, (count.get(id) ?? 0) + 1);
       return { id: `${name.trim()} ${String(count.get(id))}`, by: name.trim(), question, rightAnswer, says: [...says] };

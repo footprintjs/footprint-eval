@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { fileOf, itemsOf, nameFor, openIn, passOver, press, type Clicks } from './clicks.js';
 import { askedIn, draftOf, isBlank, noDraft, putIn, typed, without } from './draft.js';
 import type { Asked } from './file.js';
-import { isJudged, readReturned } from './returned.js';
+import { areJudged, readReturned } from './returned.js';
 
 const column = (name: string) => ({ name, asks: '?', good: 'g', bad: 'b', cannotTell: 'c', words: `words of ${name}` });
 const card = (name: string) => ({ question: `${name}?`, answer: `${name}!`, marks: { question: `q-${name}`, answer: `a-${name}` } });
@@ -44,7 +44,7 @@ describe('the buttons', () => {
   });
   it('make a file that is understood when it comes back, and that holds no question and no answer', () => {
     const file: unknown = JSON.parse(JSON.stringify(fileOf({ holds: 'verdicts', page: 'p', by: { id: '1', name: 'Ana' }, items: itemsOf(press({}, 'a-two', tone, 'good'), shown) }, new Date(0))));
-    expect(readReturned([file], 'verdicts', isJudged)).toEqual([file]);
+    expect(readReturned([file], 'verdicts', areJudged)).toEqual([file]);
     expect(JSON.stringify(file)).not.toMatch(/two[?!]/);
   });
   const time = new Date(2026, 0, 2, 3, 4, 5);

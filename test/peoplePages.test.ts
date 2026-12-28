@@ -2,6 +2,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -10,19 +11,23 @@ import { evaluate } from '../src/index.js';
 import { askForQuestions, askPeople, helpful, peopleSaid, questionsFrom, tone } from '../src/people/index.js';
 import { chromePath, startChrome, type Browser, type Tab } from './support/chrome.js';
 
-const folder = mkdtempSync(join(tmpdir(), 'footprint-eval-pages-'));
 const runs = await runsOf('hides');
-const pageOf = (name: string, html: string): string => { const path = join(folder, `${name}.html`); writeFileSync(path, html); return path; };
-const both = pageOf('both', askPeople({ runs, ask: [helpful, tone] }));
-const one = pageOf('one', askPeople({ title: 'One column', runs, ask: [helpful] }));
-const questions = pageOf('questions', askForQuestions());
 
 it.runIf(process.env['CI'])('Chrome is there, so that nothing below is left out in silence', () => expect(chromePath).toBeDefined());
 
 describe.runIf(chromePath !== undefined)('in a real Chrome', () => {
   let chrome: Awaited<ReturnType<typeof startChrome>>;
-  beforeAll(async () => { chrome = await startChrome(); }, 30_000);
-  afterAll(async () => { await chrome?.stop(); rmSync(folder, { recursive: true, force: true }); });
+  let [folder, both, one, questions] = ['', '', '', ''];
+  beforeAll(async () => {
+    folder = mkdtempSync(join(tmpdir(), 'footprint-eval-pages-'));
+    const pages = { both: askPeople({ runs, ask: [helpful, tone] }), one: askPeople({ title: 'One column', runs, ask: [helpful] }), questions: askForQuestions() };
+    [both, one, questions] = Object.entries(pages).map(([name, html]) => { const path = join(folder, `${name}.html`); writeFileSync(path, html); return path; }) as [string, string, string];
+    chrome = await startChrome();
+  }, 30_000);
+  afterAll(async () => {
+    rmSync(folder, { recursive: true, force: true });
+    await chrome?.stop();
+  }, 30_000);
   /** Opens a page and gets past the name. */
   const begin = async (browser: Browser, path: string, name = 'Ana', start = 'Start', before?: string): Promise<Tab> => {
     const tab = await browser.open(path, before);
@@ -55,7 +60,7 @@ describe.runIf(chromePath !== undefined)('in a real Chrome', () => {
       expect(said(file!.content)).toEqual(['good', 'bad', 'cannot tell', 'not my subject', 'good']);
       const evaluation = await evaluate({ cases, runs, strategies: [(await peopleSaid([file!.content]))(helpful)] });
       expect(evaluation.columns.at(-1)!.counts).toEqual({ 'good': 2, 'bad': 1, 'cannot tell': 2 });
-      expect([tab.asked(), tab.faults()]).toEqual([[`file://${one}`], []]);
+      expect([tab.asked(), tab.faults()]).toEqual([[pathToFileURL(one).href], []]);
     });
     it('keeps every press when it is closed and opened again', async () => {
       const ana = await chrome.person();
@@ -143,6 +148,23 @@ describe.runIf(chromePath !== undefined)('in a real Chrome', () => {
       expect(said((await ana.saved(1))[0]!.content)).toEqual(['good', 'bad']);
       expect(tab.faults()).toEqual([]);
     });
+    it('still knows what was pressed when it is opened again and the browser is full by then', async () => {
+      const ana = await chrome.person();
+      const first = await begin(ana, one);
+      await first.press('good');
+      await first.press('Save my verdicts');
+      await first.close();
+      const again = await ana.open(one, `Storage.prototype.setItem = () => { throw new Error('full'); };`);
+      await again.press('Go on as Ana');
+      await again.press('bad');
+      await again.until(`document.body.innerText.includes('forgets everything')`);
+      const [before] = await ana.saved(1);
+      await again.until(`new Date().getSeconds() !== ${String(new Date((before!.content as { savedAt: string }).savedAt).getSeconds())}`);
+      await again.press('Save my verdicts');
+      const files = (await ana.saved(2)).map(({ content }) => content);
+      expect(files.map(said)).toEqual([['good'], ['good', 'bad']]);
+      expect((await peopleSaid(files)).names).toEqual(['Ana']);
+    });
   });
 
   describe('the page for questions', () => {
@@ -161,7 +183,7 @@ describe.runIf(chromePath !== undefined)('in a real Chrome', () => {
       await tab.press('Save my questions');
       const [file] = await ana.saved(1);
       expect(questionsFrom([file!.content])).toEqual([{ id: 'Ana 2', by: 'Ana', question: 'Is it open?', rightAnswer: 'Yes.', says: [] }, { id: 'Ana 1', by: 'Ana', question: 'Who runs Vestmark?', rightAnswer: 'Ms Berg does.', says: ['Berg', 'Vestmark'] }]);
-      expect([tab.asked(), tab.faults()]).toEqual([[`file://${questions}`], []]);
+      expect([tab.asked(), tab.faults()]).toEqual([[pathToFileURL(questions).href], []]);
     });
     it('loses no question when one is changed and another one is added', async () => {
       const tab = await begin(await chrome.person(), questions);

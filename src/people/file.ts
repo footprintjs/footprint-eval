@@ -24,6 +24,9 @@ export interface Judged {
   readonly said: Said;
 }
 
+/** What a verdict belongs to: one answer, judged by some words. The mark of the answer stands for its question too, and the one of the words for the column's name. */
+export const placeOf = ({ answer, words }: Pick<Judged, 'answer' | 'words'>): string => JSON.stringify([answer, words]);
+
 /** One question that a person wrote. */
 export interface Asked {
   readonly question: string;

@@ -74,6 +74,20 @@ describe('a verdict belongs to one answer, judged by the same words', () => {
   it('cannot tell anything before the first file is back', async () => expect(await saidOf([])).toEqual({ verdict: 'cannot tell', why: 'nobody has judged this answer' }));
 });
 
+describe('one damaged or changed file cannot touch what others said', () => {
+  const wrong = (part: 'question' | 'column', said: Said) => ({ ...press(east, said), [part]: 'something else' });
+  it.each([0, 5])('with a wrong question or column, saved in minute %i, it is one vote like any other', async (at) => {
+    for (const part of ['question', 'column'] as const) {
+      const files = [back('Ana', [press(east, 'good')], { at: 1 }), back('Ben', [press(east, 'good')], { at: 2 }), back('Eve', [wrong(part, 'bad')], { at })];
+      for (const some of [files, [...files].reverse()]) expect(await saidOf(some)).toEqual({ verdict: 'good', why: '2 of 3 people say good, and 1 bad' });
+      expect(await saidOf([files[2]])).toEqual({ verdict: 'bad', why: '1 person says bad' });
+    }
+  });
+  it('and one that says two things about one answer is refused', async () => {
+    for (const items of [[press(east, 'good'), wrong('question', 'bad')], [press(east, 'good'), press(east, 'good')]]) await expect(peopleSaid([back('Eve', items)])).rejects.toThrow('file 1 is damaged');
+  });
+});
+
 describe('the printed report', () => {
   const siteAsk = (site: string): readonly [string, string] => [`How hot is ${site}?`, `There is no record for ${site}.`];
   const people = async () => (await peopleSaid([back('Ana', [

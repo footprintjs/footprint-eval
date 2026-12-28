@@ -1,17 +1,19 @@
 import { flowChart } from 'footprintjs';
 
 import type { Opinion } from '../strategy/index.js';
-import { allSaid, type Judged, type Returned } from './file.js';
+import { allSaid, placeOf, type Judged, type Returned } from './file.js';
 import { newestOf } from './returned.js';
 import { settle, type Count } from './settle.js';
 
-/** What people think of one answer, in one column. */
-export interface Settled extends Omit<Judged, 'said'> {
-  readonly count: Count;
+/** What one person said last about one answer. */
+export interface Voice extends Judged {
+  readonly id: string;
+}
+/** What people think of one answer, judged by the same words. */
+export interface Settled {
+  readonly place: string;
   readonly opinion: Opinion;
-  /** Who gave a verdict, and who said that it is not their subject. */
-  readonly judged: readonly string[];
-  readonly passed: readonly string[];
+  readonly voices: readonly Voice[];
 }
 
 /** What the flowchart ends with. */
@@ -29,7 +31,7 @@ interface State extends Heard {
 export function settleChart(files: readonly Returned<Judged>[]) {
   const newest = newestOf(files);
   /** For every answer and column: what each person said last. */
-  const said = new Map<string, Map<string, Judged>>();
+  const said = new Map<string, Map<string, Voice>>();
 
   return flowChart<State>(
     'Take the newest file of everybody',
@@ -42,9 +44,9 @@ export function settleChart(files: readonly Returned<Judged>[]) {
       (scope) => {
         for (const { by, items } of newest) {
           for (const one of items) {
-            const place = JSON.stringify([one.answer, one.words]);
+            const place = placeOf(one);
             if (!said.has(place)) said.set(place, new Map());
-            said.get(place)!.set(by.id, one);
+            said.get(place)!.set(by.id, { ...one, id: by.id });
           }
         }
         scope.answers = said.size;
@@ -55,12 +57,10 @@ export function settleChart(files: readonly Returned<Judged>[]) {
     .addFunction(
       'Settle every answer',
       (scope) => {
-        scope.settled = [...said.values()].map((by) => {
-          const all = [...by.values()];
-          const whoIs = (passed: boolean): readonly string[] => [...by].filter(([, each]) => (each.said === 'not my subject') === passed).map(([id]) => id);
-          const count = Object.fromEntries(allSaid.map((one) => [one, all.filter((each) => each.said === one).length])) as unknown as Count;
-          const { said: _, ...about } = all[0]!;
-          return { ...about, count, opinion: settle(count), judged: whoIs(false), passed: whoIs(true) };
+        scope.settled = [...said].map(([place, byPerson]) => {
+          const voices = [...byPerson.values()];
+          const count = Object.fromEntries(allSaid.map((one) => [one, voices.filter((each) => each.said === one).length])) as unknown as Count;
+          return { place, opinion: settle(count), voices };
         });
       },
       'settle',

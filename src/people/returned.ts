@@ -1,22 +1,25 @@
 import { InvalidPeopleError } from './error.js';
-import { allSaid, calledAs, FORMAT, type Asked, type Judged, type Person, type Returned } from './file.js';
+import { allSaid, calledAs, FORMAT, placeOf, type Asked, type Judged, type Person, type Returned } from './file.js';
 
 type Bag = Readonly<Record<string, unknown>>;
 const isBag = (value: unknown): value is Bag => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
-/** Can this be one press of a button? */
-export const isJudged = (one: unknown): one is Judged => isBag(one) && ['question', 'answer', 'column', 'words'].every((key) => isText(one[key])) && allSaid.some((said) => said === one['said']);
-/** Can this be a question that a person wrote? */
-export const isAsked = (one: unknown): one is Asked => isBag(one) && isText(one['question']) && isText(one['rightAnswer']) && Array.isArray(one['says']) && one['says'].every(isText);
+const isJudged = (one: unknown): one is Judged => isBag(one) && ['question', 'answer', 'column', 'words'].every((key) => isText(one[key])) && allSaid.some((said) => said === one['said']);
+const isAsked = (one: unknown): one is Asked => isBag(one) && isText(one['question']) && isText(one['rightAnswer']) && Array.isArray(one['says']) && one['says'].every(isText);
+
+/** Can these be the presses on one page? It never says two things about one place. */
+export const areJudged = (items: readonly unknown[]): items is readonly Judged[] => items.every(isJudged) && new Set(items.map(placeOf)).size === items.length;
+/** Can these be questions that a person wrote? */
+export const areAsked = (items: readonly unknown[]): items is readonly Asked[] => items.every(isAsked);
 
 /** What is wrong with a file. Nothing, when it can be used. */
-function faultOf(file: unknown, holds: Returned<unknown>['holds'], isItem: (one: unknown) => boolean): string | undefined {
+function faultOf(file: unknown, holds: Returned<unknown>['holds'], areItems: (items: readonly unknown[]) => boolean): string | undefined {
   if (!isBag(file) || !isText(file['format']) || !file['format'].startsWith(FORMAT.replace(/\d+$/, ''))) return 'was not saved by one of these pages. Hand in the parsed file: JSON.parse(text)';
   if (file['format'] !== FORMAT) return 'was saved by another version of the page';
   if (file['holds'] !== holds) return `holds no ${holds}. It comes from the other page`;
   const { by, page, savedAt, items } = file;
-  const isWhole = isBag(by) && isText(by['id']) && isText(by['name']) && isText(page) && isText(savedAt) && !Number.isNaN(Date.parse(savedAt)) && Array.isArray(items) && [...items].every(isItem);
+  const isWhole = isBag(by) && isText(by['id']) && isText(by['name']) && isText(page) && isText(savedAt) && !Number.isNaN(Date.parse(savedAt)) && Array.isArray(items) && areItems([...items]);
   return isWhole ? undefined : 'is damaged';
 }
 
@@ -35,10 +38,10 @@ function refuseMixUps(people: readonly Person[]): void {
 /**
  * Reads files that came back. One that does not fit stops everything, and is named by its place in the list: left out in silence, a person would be missing.
  */
-export function readReturned<Item>(files: readonly unknown[], holds: Returned<Item>['holds'], isItem: (one: unknown) => one is Item): readonly Returned<Item>[] {
+export function readReturned<Item>(files: readonly unknown[], holds: Returned<Item>['holds'], areItems: (items: readonly unknown[]) => items is readonly Item[]): readonly Returned<Item>[] {
   if (!Array.isArray(files)) throw new InvalidPeopleError('files must be a list of parsed files that came back');
   const read = Array.from(files, (file, at) => {
-    const fault = faultOf(file, holds, isItem);
+    const fault = faultOf(file, holds, areItems);
     if (fault !== undefined) throw new InvalidPeopleError(`file ${String(at + 1)} ${fault}`);
     return file as Returned<Item>;
   });

@@ -3,6 +3,8 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Readable, Writable } from 'node:stream';
+import { pathToFileURL } from 'node:url';
 
 const places = [process.env['CHROME_PATH'], '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'];
 /** Where Chrome is on this computer, if it is there. */
@@ -28,7 +30,7 @@ export interface Tab {
 /** One person's browser: what it keeps is not seen by another one. */
 export interface Browser {
   readonly open: (path: string, before?: string) => Promise<Tab>;
-  /** The files that were saved, oldest first. Waits until there are so many. */
+  /** The files that were saved, by name. Waits until there are so many. */
   readonly saved: (count: number) => Promise<readonly { readonly name: string; readonly content: unknown }[]>;
 }
 
@@ -38,24 +40,49 @@ const inPage = {
   until: (expression: string) => `new Promise((yes, no) => { const end = Date.now() + 5000; const look = () => (${expression}) ? yes(true) : Date.now() > end ? no(new Error('never came: ' + document.body.innerText)) : setTimeout(look, 10); look(); })`,
 };
 
+/** Chrome puts an empty file there first, and fills it a moment later. */
+function whole(path: string): unknown {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return undefined;
+  }
+}
+
+// A tab behind another one must not be slowed down, or a busy computer fails the test.
+const options = ['--headless=new', '--remote-debugging-pipe', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows'];
+
 export async function startChrome(): Promise<{ readonly person: () => Promise<Browser>; readonly stop: () => Promise<void> }> {
   const folder = mkdtempSync(join(tmpdir(), 'footprint-eval-chrome-'));
-  const chrome = spawn(chromePath!, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${join(folder, 'profile')}`, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-background-networking', 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
-  const address = await new Promise<string>((yes, no) => {
-    let said = '';
-    chrome.stderr.on('data', (more: Buffer) => { said += more.toString(); const found = /DevTools listening on (ws:\S+)/.exec(said); if (found) yes(found[1]!); });
-    chrome.once('error', no);
-    chrome.once('exit', () => no(new Error(`Chrome did not start: ${said}`)));
-  });
-  const wire = new WebSocket(address);
-  await new Promise((yes, no) => { wire.onopen = yes; wire.onerror = no; });
+  // It listens on a pipe. When this process ends in any way, the pipe breaks and Chrome ends too.
+  const chrome = spawn(chromePath!, [...options, `--user-data-dir=${join(folder, 'profile')}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+  const [toChrome, fromChrome] = [chrome.stdio[3] as Writable, chrome.stdio[4] as Readable];
   const [waiting, seen] = [new Map<number, (message: Message) => void>(), [] as Message[]];
-  let last = 0;
-  wire.onmessage = ({ data }) => { const message = JSON.parse(String(data)) as Message; if (message.id === undefined) seen.push(message); else waiting.get(message.id)!(message); };
-  const send = (method: string, params: Bag = {}, sessionId?: string) => new Promise<Bag>((yes, no) => {
-    waiting.set(++last, ({ result, error }) => (error ? no(new Error(`${method}: ${JSON.stringify(error)}`)) : yes(result!)));
-    wire.send(JSON.stringify({ id: last, method, params, sessionId }));
+  let [last, rest, ended] = [0, '', false];
+  const end = (): void => { ended = true; for (const answer of waiting.values()) answer({ error: { message: 'Chrome has ended' } }); };
+  const gone = new Promise<void>((yes) => { for (const how of ['exit', 'error']) chrome.once(how, () => { end(); yes(); }); });
+  toChrome.on('error', end);
+  fromChrome.setEncoding('utf8').on('data', (more: string) => {
+    const parts = `${rest}${more}`.split('\0');
+    rest = parts.pop()!;
+    for (const message of parts.map((part) => JSON.parse(part) as Message)) {
+      if (message.id === undefined) seen.push(message);
+      else waiting.get(message.id)!(message);
+      if (message.id !== undefined) waiting.delete(message.id);
+    }
   });
+  const send = (method: string, params: Bag = {}, sessionId?: string) => new Promise<Bag>((yes, no) => {
+    const answer = ({ result, error }: Message): void => (error ? no(new Error(`${method}: ${JSON.stringify(error)}`)) : yes(result!));
+    if (ended) return answer({ error: { message: 'Chrome has ended' } });
+    waiting.set(++last, answer);
+    toChrome.write(`${JSON.stringify({ id: last, method, params, sessionId })}\0`);
+  });
+  const stop = async (): Promise<void> => {
+    await send('Browser.close').catch(() => undefined);
+    await gone;
+    rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
+  };
+  await send('Browser.getVersion').catch(async (error: unknown) => { await stop(); throw error; });
 
   async function open(browserContextId: string, path: string, before?: string): Promise<Tab> {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId });
@@ -71,7 +98,7 @@ export async function startChrome(): Promise<{ readonly person: () => Promise<Br
     for (const part of ['Page', 'Runtime', 'Network', 'Log']) await to(`${part}.enable`);
     await to('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     if (before !== undefined) await to('Page.addScriptToEvaluateOnNewDocument', { source: before });
-    await to('Page.navigate', { url: `file://${path}` });
+    await to('Page.navigate', { url: pathToFileURL(path).href });
     await until(`document.readyState === 'complete' && document.querySelector('button')`);
     return {
       run,
@@ -98,20 +125,15 @@ export async function startChrome(): Promise<{ readonly person: () => Promise<Br
       return {
         open: (path, before) => open(browserContextId, path, before),
         saved: async (count) => {
-          const files = (): string[] => readdirSync(downloads).filter((name) => name.endsWith('.json')).sort();
-          for (let tries = 0; files().length < count; tries += 1) {
-            if (tries > 500) throw new Error(`only ${String(files().length)} of ${String(count)} files were saved`);
+          for (let tries = 0; ; tries += 1) {
+            const files = readdirSync(downloads).filter((name) => name.endsWith('.json')).sort().map((name) => ({ name, content: whole(join(downloads, name)) }));
+            if (files.length >= count && files.every(({ content }) => content !== undefined)) return files;
+            if (tries > 500) throw new Error(`only ${String(files.length)} of ${String(count)} files were saved`);
             await new Promise((next) => setTimeout(next, 10));
           }
-          return files().map((name) => ({ name, content: JSON.parse(readFileSync(join(downloads, name), 'utf8')) as unknown }));
         },
       };
     },
-    stop: async () => {
-      const gone = new Promise((yes) => chrome.once('exit', yes));
-      await send('Browser.close').catch(() => undefined);
-      await gone;
-      rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
-    },
+    stop,
   };
 }

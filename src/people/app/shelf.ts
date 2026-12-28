@@ -21,11 +21,21 @@ function canKeep(key: string): boolean {
   }
 }
 
+/** What is kept there. A store that is full can still be read. */
+function keptIn(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? '';
+  } catch {
+    return '';
+  }
+}
+
 function shelf<Kept>(key: string, empty: Kept): Shelf<Kept> {
   const watchers = new Set<() => void>();
-  let [text, kept, lasts] = ['', empty, canKeep(`${key}:try`)];
+  let [text, lasts] = [keptIn(key), canKeep(`${key}:try`)];
+  let kept = understood<Kept>(text) ?? empty;
   const read = (): Kept => {
-    const now = lasts ? localStorage.getItem(key) ?? '' : text;
+    const now = lasts ? keptIn(key) : text;
     if (now !== text) [text, kept] = [now, understood(now) ?? empty];
     return kept;
   };

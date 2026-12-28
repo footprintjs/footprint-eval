@@ -77,15 +77,16 @@ Types: [`JudgeColumn`](../criteria/types.ts), [`Agreement`](agreement.ts), [`Apa
 - **`FORMAT`** ([file.ts](file.ts)): Stands at the top of every file that a page saves.
 - **`allSaid`** ([file.ts](file.ts)): All of them, in the order of the buttons.
 - **`calledAs`** ([file.ts](file.ts)): Two names that differ only in capitals or in spaces around them are the same name.
+- **`placeOf`** ([file.ts](file.ts)): What a verdict belongs to: one answer, judged by some words.
 - **`openIt`** ([judgePage.ts](judgePage.ts)): What a reader sees where the page cannot work, as in the preview of a mail.
 - **`markOf`** ([marks.ts](marks.ts)): Stands for some texts.
 - **`wordsOf`** ([marks.ts](marks.ts)): Stands for the words of a column.
 - **`byPeople`** ([peopleSaid.ts](peopleSaid.ts)): The column of your people stands beside the one of an AI judge, so it needs a name of its own.
-- **`isJudged`** ([returned.ts](returned.ts)): Can this be one press of a button?
-- **`isAsked`** ([returned.ts](returned.ts)): Can this be a question that a person wrote?
+- **`areJudged`** ([returned.ts](returned.ts)): Can these be the presses on one page?
+- **`areAsked`** ([returned.ts](returned.ts)): Can these be questions that a person wrote?
 - **`readReturned`** ([returned.ts](returned.ts)): Reads files that came back.
 - **`newestOf`** ([returned.ts](returned.ts)): Keeps the newest file that a person saved from a page, oldest first.
 - **`peopleOf`** ([settle.ts](settle.ts)): `1 person`, `2 people`.
 - **`settle`** ([settle.ts](settle.ts)): Many people, one verdict.
 
-Types: [`Shelf`](app/shelf.ts), [`ShelfFor`](app/shelf.ts), [`Card`](cards.ts), [`Settled`](chart.ts), [`Heard`](chart.ts), [`Clicks`](clicks.ts), [`Draft`](draft.ts), [`Place`](elsewhere.ts), [`Elsewhere`](elsewhere.ts), [`Said`](file.ts), [`Judged`](file.ts), [`Asked`](file.ts), [`Person`](file.ts), [`Returned`](file.ts), [`JudgeData`](judgePage.ts), [`QuestionData`](questionPage.ts), [`Count`](settle.ts)
+Types: [`Shelf`](app/shelf.ts), [`ShelfFor`](app/shelf.ts), [`Card`](cards.ts), [`Voice`](chart.ts), [`Settled`](chart.ts), [`Heard`](chart.ts), [`Clicks`](clicks.ts), [`Draft`](draft.ts), [`Elsewhere`](elsewhere.ts), [`Around`](elsewhere.ts), [`Said`](file.ts), [`Judged`](file.ts), [`Asked`](file.ts), [`Person`](file.ts), [`Returned`](file.ts), [`JudgeData`](judgePage.ts), [`QuestionData`](questionPage.ts), [`Count`](settle.ts)
