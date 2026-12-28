@@ -6,7 +6,7 @@ An AI that judges answers. It has a door of its own, `footprint-eval/ai-judge`, 
 
 Each flowchart gets only the few things it needs, and knows nothing of files, money or providers. A step that fails ends the look, and nothing is saved. The flowcharts are loaded with the first look, and the part that asks only when something has to be asked.
 
-Uses [`judge`](../judge), [`running`](../running), [`strategy`](../strategy).
+Uses [`criteria`](../criteria), [`judge`](../judge), [`running`](../running), [`strategy`](../strategy).
 
 ## Its steps
 
@@ -81,19 +81,18 @@ What every step does:
 
 ## What it offers
 
+- **`helpful`** ([../criteria/ready.ts](../criteria/ready.ts)): Ready column: does the person get what they asked for, or a plain word that it cannot be had?
+- **`meaning`** ([../criteria/ready.ts](../criteria/ready.ts)): Finds right answers in words the case did not foresee.
+- **`tone`** ([../criteria/ready.ts](../criteria/ready.ts)): Ready column: is the answer polite, calm and to the point?
 - **`InvalidJudgeError`** ([admit.ts](admit.ts)): The judge was set up wrong, for example without a price or a limit.
 - **`aiJudge`** ([aiJudge.ts](aiJudge.ts)): An AI that judges answers, for the `strategies` of `evaluate` and `compareVersions`.
-- **`helpful`** ([columns.ts](columns.ts)): Ready column: does the person get what they asked for, or a plain word that it cannot be had?
-- **`meaning`** ([columns.ts](columns.ts)): Finds right answers in words the case did not foresee.
-- **`tone`** ([columns.ts](columns.ts)): Ready column: is the answer polite, calm and to the point?
 - **`inOtherWords`** ([otherWords.ts](otherWords.ts)): The answers that may be right in words the case did not foresee, found with the column `meaning`.
 
-Types: [`OtherWords`](otherWords.ts), [`AiJudge`](types.ts), [`JudgeColumn`](types.ts), [`JudgeSettings`](types.ts), [`Price`](types.ts), [`Spent`](types.ts)
+Types: [`JudgeColumn`](../criteria/types.ts), [`OtherWords`](otherWords.ts), [`AiJudge`](types.ts), [`JudgeSettings`](types.ts), [`Price`](types.ts), [`Spent`](types.ts)
 
 ## What works inside
 
 - **`admitSettings`** ([admit.ts](admit.ts)): Refuses a judge without a price or a limit, before anything is spent.
-- **`admitColumn`** ([admit.ts](admit.ts)): Refuses a column that does not say what is asked, what is good and what is bad.
 - **`askChart`** ([askChart.ts](askChart.ts)): Asks the model, but only when the call fits into the limit.
 - **`sendChart`** ([askChart.ts](askChart.ts)): Sends the question, reads the reply, and saves the verdict.
 - **`asking`** ([asking.ts](asking.ts)): Puts together what is needed to ask the model.

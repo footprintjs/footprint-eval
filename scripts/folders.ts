@@ -34,6 +34,10 @@ function folderAt(src: string, name: string): Folder {
     return own.length > 0 || file === door.file ? own : [{ name: file, says: commentOn(code), isType: false, file }];
   });
   const offers = passedOn(door.file, door.code).map(({ name: one, from }) => {
+    // A door may also pass on what another folder offers at its own door.
+    const other = /^\.\.\/([^/]+)\/index\.js$/.exec(from)?.[1];
+    const lent = other === undefined ? undefined : folderAt(src, other).offers.find((part) => part.name === one);
+    if (lent !== undefined) return { ...lent, file: `../${other!}/${lent.file}` };
     const found = parts.find((part) => part.name === one && `./${part.file.replace(/\.tsx?$/, '.js')}` === from);
     if (found === undefined) throw new Error(`${name}/index.ts passes on "${one}", which ${from} does not declare`);
     return found;

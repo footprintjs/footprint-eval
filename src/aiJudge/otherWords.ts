@@ -1,5 +1,5 @@
+import { meaning } from '../criteria/index.js';
 import type { Verdicts } from '../judge/index.js';
-import { meaning } from './columns.js';
 
 /** An answer that the fixed rule calls wrong, and the judge right. */
 export interface OtherWords {

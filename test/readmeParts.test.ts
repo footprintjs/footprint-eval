@@ -79,6 +79,13 @@ describe('foldersIn', () => {
       { name: 'b', says: 'Does b.', offers: [{ name: 'b', says: 'Is b.', isType: false, file: 'deep/b.ts' }, { name: 'here', says: 'Here.', isType: false, file: 'index.ts' }], inside: [{ name: 'help', says: 'Helps.', isType: false, file: 'deep/b.ts' }, { name: 'start.ts', says: 'Starts. Now.', isType: false, file: 'start.ts' }], uses: ['a'] },
     ]);
   });
+  it('says of a thing that a door passes on from another folder what that folder says, and where it stands', () => {
+    write({ 'a/index.ts': `/** Does a. */\nexport { a } from './a.js';`, 'a/a.ts': '/** Is a. */\nexport const a = 1;', 'b/index.ts': `/** Does b. */\nexport { a } from '../a/index.js';` });
+    expect(foldersIn(src)[1]).toEqual({ name: 'b', says: 'Does b.', offers: [{ name: 'a', says: 'Is a.', isType: false, file: '../a/a.ts' }], inside: [], uses: ['a'] });
+    rmSync(src, { recursive: true });
+    write({ 'a/index.ts': '', 'b/index.ts': `export { gone } from '../a/index.js';` });
+    expect(() => foldersIn(src)).toThrow('b/index.ts passes on "gone", which ../a/index.js does not declare');
+  });
   it('refuses a folder without a door, and a door that passes on what is not there', () => {
     write({ 'a/a.ts': '' });
     expect(() => foldersIn(src)).toThrow('a has no door');

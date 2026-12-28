@@ -1,5 +1,6 @@
+import { admitColumn } from '../criteria/index.js';
 import { telling } from '../strategy/index.js';
-import { admitColumn, admitSettings } from './admit.js';
+import { admitSettings, InvalidJudgeError } from './admit.js';
 import type { Desk } from './desk.js';
 import { purseWith } from './money.js';
 import { shelfIn } from './shelf.js';
@@ -16,7 +17,7 @@ export function aiJudge(given: JudgeSettings): AiJudge {
   const desk: Desk = { settings, purse: purseWith(settings.limit), shelf: shelfIn(settings.savedIn), turns: takeTurns(), count: { calls: 0, alreadyKnown: 0, notAsked: 0 } };
 
   const judge = (about: Parameters<AiJudge>[0]): ReturnType<AiJudge> => {
-    const column = admitColumn(about);
+    const column = admitColumn(about, InvalidJudgeError);
     const instructions = instructionsOf(column);
     return {
       name: column.name,

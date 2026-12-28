@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light dark;
+  --ink: light-dark(#1b1b1a, #f0efec); --soft: light-dark(#5c5b57, #b3b1ab); --line: light-dark(#dcdad4, #3c3b38);
+  --card: light-dark(#fff, #242422); --page: light-dark(#f7f6f3, #1a1a19); --on: light-dark(#1f4fa3, #8db4f7); --on-ink: light-dark(#fff, #10141c); --alarm: light-dark(#a3271f, #ff9d94);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 20px 60px; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+header .soft { white-space: nowrap; }
+h1 { font-size: 19px; margin: 0; outline: none; }
+.soft { color: var(--soft); font-size: 15px; }
+progress { width: 100%; height: 8px; margin: 0 0 18px; accent-color: var(--on); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 16px; }
+.card p { margin: 0 0 4px; }
+.card .words + .soft { margin-top: 12px; }
+.card h2 { font-size: 17px; margin: 18px 0 4px; }
+.card section:first-child h2 { margin-top: 0; }
+.card ul { margin: 0; padding-left: 20px; }
+/* Words from a file may be long, or turn the direction of the writing. Neither may reach what stands beside them. */
+h1, .words { unicode-bidi: isolate; overflow-wrap: anywhere; }
+.words { white-space: pre-wrap; }
+.answer { font-size: 19px; }
+.field { display: block; margin: 0 0 16px; }
+.field :is(input, textarea) { display: block; width: 100%; margin: 4px 0; padding: 10px; font: inherit; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 10px; resize: vertical; }
+fieldset { border: 0; padding: 0; margin: 0 0 20px; min-width: 0; }
+legend { padding: 0; font-weight: 600; }
+.row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.pair { display: flex; gap: 8px; margin-top: 12px; }
+button { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+button:hover:enabled { border-color: var(--on); }
+:is(button, input, textarea):focus-visible { outline: 3px solid var(--on); outline-offset: 2px; }
+button:is(.main, [aria-pressed='true']) { background: var(--on); border-color: var(--on); color: var(--on-ink); }
+button:disabled { opacity: 0.45; cursor: default; }
+.quiet { width: 100%; }
+nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 24px; }
+nav button { min-width: 88px; }
+.save { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.save p { margin: 8px 0 0; font-size: 15px; }
+[role='alert'] { color: var(--alarm); font-weight: 600; }

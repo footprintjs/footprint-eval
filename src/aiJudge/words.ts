@@ -1,5 +1,5 @@
+import type { JudgeColumn } from '../criteria/index.js';
 import type { Look } from '../strategy/index.js';
-import type { JudgeColumn } from './types.js';
 
 /** What the judge is told. It is part of every saved verdict, so other words here mean that everything is asked again. */
 export function instructionsOf({ name, asks, good, bad, cannotTell, seesExpected }: JudgeColumn): string {

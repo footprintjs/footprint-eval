@@ -1,0 +1,42 @@
+/** What a page saves, and what is read from it again. The browser uses this too, so nothing here needs Node. */
+import type { Verdict } from '../strategy/index.js';
+
+/** Stands at the top of every file that a page saves. */
+export const FORMAT = 'footprint-eval.people.v1';
+
+/** What a person can press. The last one counts as no verdict. */
+export type Said = Verdict | 'not my subject';
+
+/** All of them, in the order of the buttons. */
+export const allSaid: readonly Said[] = ['good', 'bad', 'cannot tell', 'not my subject'];
+
+/** One press of a button. The marks stand for the texts, so the file that comes back holds none of them. */
+export interface Judged {
+  readonly question: string;
+  /** Stands for the question and the answer together. */
+  readonly answer: string;
+  readonly column: string;
+  /** Stands for the words of the column, because other words ask for something else. */
+  readonly words: string;
+  readonly said: Said;
+}
+
+/** One question that a person wrote. */
+export interface Asked {
+  readonly question: string;
+  /** The right answer in the person's own words. */
+  readonly rightAnswer: string;
+  /** Words and numbers that must be in a right answer. */
+  readonly says: readonly string[];
+}
+
+/** One file that comes back. */
+export interface Returned<Item> {
+  readonly format: typeof FORMAT;
+  readonly holds: 'verdicts' | 'questions';
+  /** Which page it was. The newest file of a person replaces the older ones from the same page. */
+  readonly page: string;
+  readonly by: { readonly id: string; readonly name: string };
+  readonly savedAt: string;
+  readonly items: readonly Item[];
+}
