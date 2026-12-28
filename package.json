@@ -23,6 +23,10 @@
       "types": "./dist/patterns/index.d.ts",
       "default": "./dist/patterns/index.js"
     },
+    "./people": {
+      "types": "./dist/people/index.d.ts",
+      "default": "./dist/people/index.js"
+    },
     "./ai-judge": {
       "types": "./dist/aiJudge/index.d.ts",
       "default": "./dist/aiJudge/index.js"
@@ -33,9 +37,9 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node scripts/buildDashboard.mjs",
+    "build": "tsc -p tsconfig.build.json && node scripts/buildPages.mjs",
     "prepare": "npm run build",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p src/dashboard/app",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p src/dashboard/app && tsc --noEmit -p src/people/app",
     "readmes": "node --import tsx scripts/readmes.ts",
     "test": "vitest run",
     "verify": "npm run typecheck && npm run build && npm test"

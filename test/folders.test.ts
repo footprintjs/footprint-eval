@@ -13,6 +13,8 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   repeats: [],
   difference: [],
   chance: [],
+  criteria: [],
+  page: [],
   recording: [],
   honesty: [],
   running: [],
@@ -22,8 +24,9 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   compare: ['chance', 'difference', 'expectation', 'judge', 'recording', 'repeats', 'strategy'],
   report: ['compare', 'difference', 'judge', 'strategy'],
   patterns: ['difference', 'recording', 'repeats', 'report', 'running'],
-  dashboard: ['judge', 'report', 'strategy'],
-  aiJudge: ['judge', 'running', 'strategy'],
+  dashboard: ['judge', 'page', 'report', 'strategy'],
+  aiJudge: ['criteria', 'judge', 'running', 'strategy'],
+  people: ['criteria', 'judge', 'page', 'recording', 'report', 'running', 'strategy'],
   facade: ['compare', 'expectation', 'judge', 'recording', 'report', 'running', 'strategy'],
 };
 const folders = readdirSync(src, { withFileTypes: true }).filter((one) => one.isDirectory()).map(({ name }) => name);
@@ -94,6 +97,7 @@ it('only a few folders use another library, and each only its own', () => {
     ['honesty', 'agentfootprint'],
     ['judge', 'footprintjs'],
     ['patterns', 'footprintjs'],
+    ['people', 'footprintjs', 'react', 'react-dom'],
     ['running', 'footprintjs'],
   ]);
 });
@@ -114,7 +118,7 @@ describe('opening a door loads nothing big', () => {
     }
     return new Set([...seen].filter((name) => !name.startsWith(src) && !name.startsWith('node:')));
   }
-  it.each(['index.ts', 'dashboard/index.ts', 'aiJudge/index.ts', 'patterns/index.ts'])('%s', (door) => expect([...loadedWith(join(src, door))]).toEqual([]));
+  it.each(['index.ts', 'dashboard/index.ts', 'aiJudge/index.ts', 'patterns/index.ts', 'people/index.ts'])('%s', (door) => expect([...loadedWith(join(src, door))]).toEqual([]));
   it('and what is needed comes with the first run', () => {
     expect([...loadedWith(join(src, 'judge/index.ts'))]).toEqual(['footprintjs']);
     expect([...loadedWith(join(src, 'honesty/index.ts'))]).toEqual(['agentfootprint/observe']);

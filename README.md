@@ -2,7 +2,7 @@
 
 **Is my agent right, and what changed since the last version?**
 
-Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions whose answers you know. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, or switch on a ready-made AI judge.
+Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions whose answers you know. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, ask your people, or switch on a ready-made AI judge.
 
 > Early version. It was tested with scripted models and with faults its author made up, not yet with a real model in daily use. It is not on npm.
 
@@ -90,7 +90,7 @@ const evaluation = await evaluate({ cases, runs, strategies: [short, helpful], a
 console.log(evaluationText(evaluation));
 ```
 
-A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole `recording`. It gives back `verdict`, which is `'good'`, `'bad'` or `'cannot tell'`, and `why`, one sentence. For a person's verdicts, look them up by `runId`. `npx tsx examples/strategies.ts` shows all three kinds, for free.
+A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole `recording`. It gives back `verdict`, which is `'good'`, `'bad'` or `'cannot tell'`, and `why`, one sentence. For a person's verdicts there is a [ready-made page](#ask-your-people). `npx tsx examples/strategies.ts` shows all three kinds, for free.
 
 - **Only correctness decides what is right.** A friendly wrong answer stays wrong, and there is no total score, because it would hide which column is bad.
 - **A strategy that crashes spoils only its own column.** Those runs say "cannot tell", never "good", and the report says how often it broke down.
@@ -133,13 +133,59 @@ A column of your own is only words: `judge({ name: 'next step', asks: '…', goo
   - `helpful` and `tone` do not know whether an answer is true. They called all 6 wrong answers good, so look at them only beside correctness.
   - **No person has checked `helpful` and `tone` yet.** Another AI, Claude Opus 5.6, gave the same verdict on 60 and 56 of the 60. Two AIs can be wrong in the same way.
   - The 234 calls cost 0.45 dollars.
-- **Before you trust it, read some of your own answers and compare.** Take another model than the one that wrote the answers.
+- **Before you trust it, let [your people](#ask-your-people) judge some of your own answers.** `agreementText` then says how often both say the same. Take another model than the one that wrote the answers.
 - **`meaning` finds right answers in words you did not foresee.** `inOtherWords(evaluation)` lists the answers that the fixed rule calls wrong and the judge right. When you agree, add the wording to `says`, or take one out of `neverSays`. Nothing becomes "right" by itself.
 - **The limit is counted before a call is sent**, with the most that call could cost. What does not fit is not asked: the tile says "cannot tell", and the report names the limit. The limit holds for one `aiJudge(…)`, until your program ends. It is only as true as the price you give, and it cannot see when a connection tries again by itself: hence `maxRetries: 0`.
 - **`evaluation.why('east')` shows its steps:** whether the verdict was saved already, whether the call fit into the limit, and what it cost.
 - **Every verdict is saved** as one file in `savedIn` and not paid for again. Only two judges, each made with its own `aiJudge(…)`, that ask the same at the same moment both pay. It is asked again when the model, the words of the column, the question or the answer change. The files hold the questions and answers.
 - **Only the question and the answer are sent to the provider**, and for `meaning` what the case expects. Never the recording.
 - **One call for every answer and column**, so a friendly tone cannot lift "helpful".
+
+### Ask your people
+
+Some things only a person can say, above all one who knows the subject. You send them a page as a file. They open it by double-click, press the buttons, and send a small file back. It needs no server, no login and no AI.
+
+```ts
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { evaluate, evaluationText } from 'footprint-eval';
+import { agreementText, askPeople, helpful, peopleSaid, tone } from 'footprint-eval/people';
+
+// First: one page with every answer of these runs. Send it to your people.
+writeFileSync('verdicts.html', askPeople({ title: 'How good are these answers?', runs, ask: [helpful, tone] }));
+
+// Later: the files that came back.
+const files = readdirSync('came-back').filter((name) => name.endsWith('.json')).map((name) => JSON.parse(readFileSync(`came-back/${name}`, 'utf8')));
+const people = await peopleSaid(files);
+const evaluation = await evaluate({ cases, runs, strategies: [judge(helpful), people(helpful), people(tone)] });
+console.log(evaluationText(evaluation));
+console.log(agreementText(evaluation)); // how often the AI judge says the same as your people
+```
+
+You decide what they are asked. A column is the same few words as for the AI judge, so both judge the same thing. `npx tsx examples/people.ts` writes both pages for free, with a column of its own: "Is it true, as far as you know?"
+
+- **More than half decides.** Two good and one bad is good. One good and one bad is "cannot tell". The numbers are in the reason of every verdict: `2 of 3 people say good, and 1 bad`.
+- **"Not my subject" is a button too.** It is counted beside the verdicts, and never as one.
+- **People's columns are called `helpful (people)`**, so they stand beside the AI's. Like every column, they never change what is right.
+- **`agreementText` counts good and bad apart.** When nearly all answers are good, a judge that calls everything good agrees almost always, and finds nothing. The part about the bad ones shows that. A judge that cannot tell does not agree. It compares columns by their name alone, so give both the same words.
+- **A verdict belongs to one exact answer**, and to the exact words of the column. When your agent says something else, or you change the words, the old verdict does not count. `evaluationText` says in how many runs that happened.
+- **The page does not show what an AI or another person said.** It sends nothing away by itself, and what a person pressed is still there when they open it again in the same browser. Two people at one computer each have their own list, by their name. That is no lock: who types another name sees that list.
+- **The page holds your questions and answers**, so think about who gets it. The file with verdicts holds marks in their place, the names of your columns, the person's name, the time, and a random number for the browser.
+- **A name is only typed.** Nothing proves who pressed the buttons. Two files with one name from two browsers are refused, because that may be one person counted twice. One person under two names counts as two, so read `people.names`.
+
+Your people also know which questions matter. `askForQuestions()` makes a page on which they write questions from their work, with the right answers:
+
+```ts
+import { askForQuestions, questionsFrom } from 'footprint-eval/people';
+
+writeFileSync('questions.html', askForQuestions({ title: 'What do you ask about the depots?' }));
+
+const proposals = questionsFrom(filesWithQuestions); // [{ id: 'Ana 1', by: 'Ana', question, rightAnswer, says }]
+const cases = proposals.map(({ id, question, says }) => ({ id, question, expect: { says } }));
+```
+
+Read the proposals before you use them. `says` goes by exact words, and a person may have written none, or too many. Then let your agent answer the questions, and judge the runs.
+
+> The pages were tried in Chrome only, and no team has used them yet.
 
 ### See it as a page
 
@@ -175,7 +221,9 @@ The map is a chart of our own, made with the building blocks of [vizfootprint](h
 | rubric | `says`, `neverSays` and `uses`: the written rule for what counts as right |
 | benchmark, reference data set | `cases` |
 | code-based metric | How correctness and honesty are judged: by rules, never by a model |
-| LLM judge | `aiJudge`, with a door of its own. Without it, helpfulness and tone are not measured |
+| LLM judge | `aiJudge`, with a door of its own |
+| human evaluation, annotation | `askPeople` and `peopleSaid`, with a door of their own |
+| judge alignment | `agreementText`: how often a judge says the same as your people |
 
 ## Compare two versions
 
@@ -255,7 +303,7 @@ Tools
 
 ## How it is built
 
-The evaluation, the comparison, the AI judge and the search for patterns are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. What only calculates is a plain function. Every folder in [`src`](src) is a small library with one door and a README. Nobody writes those READMEs: they are made from the code, with the real flowchart where a folder is one, and a test fails when the two differ. What is big, such as AgentFootprint and footprintjs, is loaded when a step needs it:
+The evaluation, the comparison, the AI judge, the count of what people said and the search for patterns are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. What only calculates is a plain function. Every folder in [`src`](src) is a small library with one door and a README. Nobody writes those READMEs: they are made from the code, with the real flowchart where a folder is one, and a test fails when the two differ. What is big, such as AgentFootprint and footprintjs, is loaded when a step needs it:
 
 <!-- Folders: made from the code by `npm run readmes`. -->
 
@@ -264,13 +312,16 @@ The evaluation, the comparison, the AI judge and the search for patterns are [fo
 | [`aiJudge`](src/aiJudge) | An AI that judges answers. |
 | [`chance`](src/chance) | Could this difference be luck? |
 | [`compare`](src/compare) | Two versions of an agent on the same questions: what broke, what was fixed, and where it started. |
+| [`criteria`](src/criteria) | What to look for in an answer, in words: one question, and what counts as good and as bad. |
 | [`dashboard`](src/dashboard) | The results as one HTML page. |
 | [`difference`](src/difference) | The first step at which a new version really differs from the old one. |
 | [`expectation`](src/expectation) | The questions whose answers you know, as plain data. |
 | [`facade`](src/facade) | The two functions you call. |
 | [`honesty`](src/honesty) | What the run's own record says about its answer. |
 | [`judge`](src/judge) | One evaluation: every saved run against the cases, with fixed rules. |
+| [`page`](src/page) | One HTML page in one file. |
 | [`patterns`](src/patterns) | Which ways do runs take, and which left the usual one? |
+| [`people`](src/people) | What do your people say? |
 | [`recording`](src/recording) | One saved AgentFootprint run, read as the few facts an evaluation needs: the question, the model's own answer, the tools, and whether the recording is whole. |
 | [`repeats`](src/repeats) | Which things come up more than once, and where? |
 | [`report`](src/report) | The results as plain text, with the cases that need a person first. |
@@ -284,7 +335,7 @@ The evaluation, the comparison, the AI judge and the search for patterns are [fo
 
 - **It reads words, not meaning.** "It is not at 38115" contains 38115, and "41250 or 38115" contains both. Use `neverSays` for what must not be there. The more wordings a case accepts, the easier a wrong answer slips through: "Three are open, two are resting" contains "two".
 - **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. "381,412" outside JSON reads as one number, and "1,2,3" without spaces is not taken apart. Directly after a word, as in "total,41,250", it is read both as a list and as one number, and either counts. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
-- **It cannot check a strategy you bring.** It shows the verdicts as they come. An AI judge can be wrong, and an answer can try to talk it into "good". Compare some of its verdicts with your own before you trust it.
+- **It cannot check a strategy you bring.** It shows the verdicts as they come. An AI judge can be wrong, and an answer can try to talk it into "good". Compare some of its verdicts with those of [your people](#ask-your-people) before you trust it.
 - **Every case needs an expected answer**, also when you only care about the other columns.
 - **With one question it cannot notice** an agent that gives every question the same answer. Use several.
 - **It does not check that the answer came from the tool.** It checks that the tool ran and worked. A right answer from the model's memory, beside a tool that found nothing, counts as right.
@@ -307,7 +358,10 @@ npm run verify
 npx tsx examples/compare.ts
 npx tsx examples/strategies.ts
 npx tsx examples/patterns.ts
+npx tsx examples/people.ts
 npm run readmes # after every change in src, because the READMEs there are made from the code
 ```
+
+The test of the pages for your people presses their buttons in a real Chrome. Without Chrome on your computer it is left out. If yours is in an unusual place, name it in `CHROME_PATH`.
 
 MIT licensed.

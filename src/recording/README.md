@@ -8,7 +8,7 @@ AgentFootprint adds its honesty line below the answer. It is taken off again, wi
 
 A file it cannot judge is named with its reason, never skipped in silence. This version judges runs of one agent answering one question.
 
-Uses no other folder. Used by [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`patterns`](../patterns), [`strategy`](../strategy).
+Uses no other folder. Used by [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`patterns`](../patterns), [`people`](../people), [`strategy`](../strategy).
 
 ## What it offers
 

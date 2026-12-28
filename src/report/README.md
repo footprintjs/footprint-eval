@@ -6,7 +6,7 @@ The results as plain text, with the cases that need a person first. It also says
 
 It decides nothing. Line breaks and control characters from a file are written out, so that no tool or model can add a line to a report.
 
-Uses [`compare`](../compare), [`difference`](../difference), [`judge`](../judge), [`strategy`](../strategy). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`patterns`](../patterns).
+Uses [`compare`](../compare), [`difference`](../difference), [`judge`](../judge), [`strategy`](../strategy). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`patterns`](../patterns), [`people`](../people).
 
 ## What it offers
 

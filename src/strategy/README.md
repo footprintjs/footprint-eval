@@ -8,7 +8,7 @@ A strategy that crashes, or gives back something else than a verdict, spoils onl
 
 The library's own AI judge also tells its steps, and `why` shows them. A strategy that you bring is asked with the run alone.
 
-Uses [`expectation`](../expectation), [`recording`](../recording). Used by [`aiJudge`](../aiJudge), [`compare`](../compare), [`dashboard`](../dashboard), [`facade`](../facade), [`judge`](../judge), [`report`](../report).
+Uses [`expectation`](../expectation), [`recording`](../recording). Used by [`aiJudge`](../aiJudge), [`compare`](../compare), [`dashboard`](../dashboard), [`facade`](../facade), [`judge`](../judge), [`people`](../people), [`report`](../report).
 
 ## What it offers
 
@@ -27,3 +27,4 @@ Types: [`Tell`](telling.ts), [`ToldCell`](telling.ts), [`Cell`](types.ts), [`Loo
 
 - **`boundTo`** ([telling.ts](telling.ts)): The same judge, always asked on the object it came from.
 - **`askedWith`** ([telling.ts](telling.ts)): Asks a strategy about one run.
+- **`notCountedBy`** ([telling.ts](telling.ts)): What the judge did not count.
