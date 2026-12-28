@@ -133,7 +133,7 @@ A column of your own is only words: `judge({ name: 'next step', asks: '…', goo
   - `helpful` and `tone` do not know whether an answer is true. They called all 6 wrong answers good, so look at them only beside correctness.
   - **No person has checked `helpful` and `tone` yet.** Another AI, Claude Opus 5.6, gave the same verdict on 60 and 56 of the 60. Two AIs can be wrong in the same way.
   - The 234 calls cost 0.45 dollars.
-- **Before you trust it, let [your people](#ask-your-people) judge some of your own answers.** The report then shows how often both say the same. Take another model than the one that wrote the answers.
+- **Before you trust it, let [your people](#ask-your-people) judge some of your own answers.** `agreementText` then says how often both say the same. Take another model than the one that wrote the answers.
 - **`meaning` finds right answers in words you did not foresee.** `inOtherWords(evaluation)` lists the answers that the fixed rule calls wrong and the judge right. When you agree, add the wording to `says`, or take one out of `neverSays`. Nothing becomes "right" by itself.
 - **The limit is counted before a call is sent**, with the most that call could cost. What does not fit is not asked: the tile says "cannot tell", and the report names the limit. The limit holds for one `aiJudge(…)`, until your program ends. It is only as true as the price you give, and it cannot see when a connection tries again by itself: hence `maxRetries: 0`.
 - **`evaluation.why('east')` shows its steps:** whether the verdict was saved already, whether the call fit into the limit, and what it cost.
@@ -146,7 +146,7 @@ A column of your own is only words: `judge({ name: 'next step', asks: '…', goo
 Some things only a person can say, above all one who knows the subject. You send them a page as a file. They open it by double-click, press the buttons, and send a small file back. It needs no server, no login and no AI.
 
 ```ts
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { evaluate, evaluationText } from 'footprint-eval';
 import { agreementText, askPeople, helpful, peopleSaid, tone } from 'footprint-eval/people';
 
@@ -154,7 +154,7 @@ import { agreementText, askPeople, helpful, peopleSaid, tone } from 'footprint-e
 writeFileSync('verdicts.html', askPeople({ title: 'How good are these answers?', runs, ask: [helpful, tone] }));
 
 // Later: the files that came back.
-const files = ['verdicts-ana.json', 'verdicts-ben.json'].map((name) => JSON.parse(readFileSync(name, 'utf8')));
+const files = readdirSync('came-back').filter((name) => name.endsWith('.json')).map((name) => JSON.parse(readFileSync(`came-back/${name}`, 'utf8')));
 const people = await peopleSaid(files);
 const evaluation = await evaluate({ cases, runs, strategies: [judge(helpful), people(helpful), people(tone)] });
 console.log(evaluationText(evaluation));
@@ -163,14 +163,14 @@ console.log(agreementText(evaluation)); // how often the AI judge says the same 
 
 You decide what they are asked. A column is the same few words as for the AI judge, so both judge the same thing. `npx tsx examples/people.ts` writes both pages for free, with a column of its own: "Is it true, as far as you know?"
 
-- **More than half decides.** Two good and one bad is good. One good and one bad is "cannot tell". The numbers stand beside it: `2 of 3 people say good, and 1 bad`.
+- **More than half decides.** Two good and one bad is good. One good and one bad is "cannot tell". The numbers are in the reason of every verdict: `2 of 3 people say good, and 1 bad`.
 - **"Not my subject" is a button too.** It is counted beside the verdicts, and never as one.
 - **People's columns are called `helpful (people)`**, so they stand beside the AI's. Like every column, they never change what is right.
-- **`agreementText` counts good and bad apart.** When nearly all answers are good, a judge that calls everything good agrees almost always, and finds nothing. The line about the bad ones shows that.
-- **A verdict belongs to one exact answer**, and to the exact words of the column. When your agent says something else, or you change the words, the old verdict does not count, and the report says so.
-- **The page does not show what an AI or another person said.** It sends nothing away by itself, and what a person pressed is still there when they open it again in the same browser.
-- **The page holds your questions and answers**, so think about who gets it. The file that comes back holds only marks in their place, and the person's name.
-- **A name is only typed.** Nothing proves who pressed the buttons. Two files with one name from two browsers are refused, because that may be one person counted twice.
+- **`agreementText` counts good and bad apart.** When nearly all answers are good, a judge that calls everything good agrees almost always, and finds nothing. The part about the bad ones shows that. A judge that cannot tell does not agree. It compares columns by their name alone, so give both the same words.
+- **A verdict belongs to one exact answer**, and to the exact words of the column. When your agent says something else, or you change the words, the old verdict does not count. `evaluationText` says in how many runs that happened.
+- **The page does not show what an AI or another person said.** It sends nothing away by itself, and what a person pressed is still there when they open it again in the same browser. Two people at one computer each have their own list, by their name. That is no lock: who types another name sees that list.
+- **The page holds your questions and answers**, so think about who gets it. The file with verdicts holds marks in their place, the names of your columns, the person's name, the time, and a random number for the browser.
+- **A name is only typed.** Nothing proves who pressed the buttons. Two files with one name from two browsers are refused, because that may be one person counted twice. One person under two names counts as two, so read `people.names`.
 
 Your people also know which questions matter. `askForQuestions()` makes a page on which they write questions from their work, with the right answers:
 
@@ -179,7 +179,7 @@ import { askForQuestions, questionsFrom } from 'footprint-eval/people';
 
 writeFileSync('questions.html', askForQuestions({ title: 'What do you ask about the depots?' }));
 
-const proposals = questionsFrom(files); // [{ id: 'Ana 1', by: 'Ana', question, rightAnswer, says }]
+const proposals = questionsFrom(filesWithQuestions); // [{ id: 'Ana 1', by: 'Ana', question, rightAnswer, says }]
 const cases = proposals.map(({ id, question, says }) => ({ id, question, expect: { says } }));
 ```
 

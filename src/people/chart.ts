@@ -9,11 +9,14 @@ import { settle, type Count } from './settle.js';
 export interface Settled extends Omit<Judged, 'said'> {
   readonly count: Count;
   readonly opinion: Opinion;
+  /** Who gave a verdict, and who said that it is not their subject. */
+  readonly judged: readonly string[];
+  readonly passed: readonly string[];
 }
 
 /** What the flowchart ends with. */
 export interface Heard {
-  /** Everybody whose file counted, by name. */
+  /** Everybody whose file was read, by name. */
   people: readonly string[];
   settled: readonly Settled[];
 }
@@ -54,9 +57,10 @@ export function settleChart(files: readonly Returned<Judged>[]) {
       (scope) => {
         scope.settled = [...said.values()].map((by) => {
           const all = [...by.values()];
+          const whoIs = (passed: boolean): readonly string[] => [...by].filter(([, each]) => (each.said === 'not my subject') === passed).map(([id]) => id);
           const count = Object.fromEntries(allSaid.map((one) => [one, all.filter((each) => each.said === one).length])) as unknown as Count;
           const { said: _, ...about } = all[0]!;
-          return { ...about, count, opinion: settle(count) };
+          return { ...about, count, opinion: settle(count), judged: whoIs(false), passed: whoIs(true) };
         });
       },
       'settle',

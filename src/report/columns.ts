@@ -1,6 +1,6 @@
 import type { CaseChange, ColumnTally } from '../compare/index.js';
 import type { CaseResult, Verdicts } from '../judge/index.js';
-import { builtIn } from '../strategy/index.js';
+import { builtIn, type Cell } from '../strategy/index.js';
 import { countOf } from './lines.js';
 
 const isOwn = (column: string): boolean => !builtIn.includes(column);
@@ -20,13 +20,21 @@ export function objections({ runs }: CaseResult): readonly string[] {
   });
 }
 
+/** What a column knows and does not count, and in how many runs. An old verdict must not vanish in silence. */
+function notCounted(cells: readonly Cell[]): readonly string[] {
+  const all = cells.flatMap(({ notCounted: some = [] }) => some);
+  return [...new Set(all)].map((what) => `In ${countOf(all.filter((one) => one === what).length, 'run')} ${what}, and that does not count`);
+}
+
 /** One line for every strategy you brought. A strategy that broke down says so, because its silence would look like praise. */
 export function columnLines({ columns, cases }: Pick<Verdicts, 'columns' | 'cases'>, whose = ''): readonly string[] {
   return columns.filter(({ name }) => isOwn(name)).map(({ name, counts, failed, sameEveryTime }) => {
-    const first = cases.flatMap(({ runs }) => runs.flatMap(({ cells }) => cells)).find((cell) => cell.column === name && cell.failed);
+    const own = cases.flatMap(({ runs }) => runs.flatMap(({ cells }) => cells)).filter(({ column }) => column === name);
+    const first = own.find(({ failed: broke }) => broke);
     return [
       `${name}${whose === '' ? '' : `, ${whose} version`}: ${countOf(counts.good, 'run')} good, ${String(counts.bad)} bad, ${String(counts['cannot tell'])} cannot tell`,
       ...(first === undefined ? [] : [`It broke down in ${countOf(failed, 'run')}, first: ${start(first.why)}`]),
+      ...notCounted(own),
       ...(sameEveryTime ? [] : ['Asked again, it may say something else']),
     ].join('. ');
   });

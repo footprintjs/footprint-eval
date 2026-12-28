@@ -1,4 +1,4 @@
-import { askedWith, type Tell, type ToldCell } from './telling.js';
+import { askedWith, notCountedBy, type Tell, type ToldCell } from './telling.js';
 import type { Cell, Look, Opinion, Strategy, Verdict } from './types.js';
 
 const verdicts: readonly Verdict[] = ['good', 'bad', 'cannot tell'];
@@ -32,10 +32,11 @@ async function judged(strategy: Strategy, look: Look, tell: Tell): Promise<Cell>
   try {
     // Reading the opinion can fail as well as getting it, so both happen in here.
     const given: unknown = await askedWith(strategy, look, tell);
-    const { verdict, why }: Partial<Record<keyof Opinion, unknown>> = isBag(given) ? given : {};
+    const opinion: Partial<Record<keyof Opinion, unknown>> = isBag(given) ? given : {};
+    const { verdict, why } = opinion;
     const said = verdicts.find((one) => one === verdict);
     if (said === undefined) return broke(column, `the strategy gave back no verdict. It must be one of: ${verdicts.join(', ')}`);
-    return { column, verdict: said, word: said, why: words(why) ?? 'the strategy gave no reason' };
+    return { column, verdict: said, word: said, why: words(why) ?? 'the strategy gave no reason', ...notCountedBy(strategy, opinion) };
   } catch (error) {
     return broke(column, `the strategy itself failed: ${reasonIn(error)}`);
   }

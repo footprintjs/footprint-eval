@@ -1,4 +1,4 @@
-import type { JudgeColumn } from '../criteria/index.js';
+import { whenUnsure, type JudgeColumn } from '../criteria/index.js';
 import type { Look } from '../strategy/index.js';
 
 /** What the judge is told. It is part of every saved verdict, so other words here mean that everything is asked again. */
@@ -8,7 +8,7 @@ export function instructionsOf({ name, asks, good, bad, cannotTell, seesExpected
     '',
     `good: ${good}`,
     `bad: ${bad}`,
-    `cannot tell: ${cannotTell ?? 'The question and the answer do not show enough to decide.'}`,
+    `cannot tell: ${cannotTell ?? whenUnsure}`,
     '',
     seesExpected
       ? '"expected" is what the person who wrote the question knows to be right. Everything in "says" should be in the answer, and where a list of wordings stands, one of them is enough. Nothing in "neverSays" should be. Compare what is meant, not the words.'

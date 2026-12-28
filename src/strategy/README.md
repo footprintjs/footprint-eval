@@ -27,3 +27,4 @@ Types: [`Tell`](telling.ts), [`ToldCell`](telling.ts), [`Cell`](types.ts), [`Loo
 
 - **`boundTo`** ([telling.ts](telling.ts)): The same judge, always asked on the object it came from.
 - **`askedWith`** ([telling.ts](telling.ts)): Asks a strategy about one run.
+- **`notCountedBy`** ([telling.ts](telling.ts)): What the judge did not count.

@@ -10,6 +10,9 @@ export type Said = Verdict | 'not my subject';
 /** All of them, in the order of the buttons. */
 export const allSaid: readonly Said[] = ['good', 'bad', 'cannot tell', 'not my subject'];
 
+/** Two names that differ only in capitals or in spaces around them are the same name. */
+export const calledAs = (name: string): string => name.trim().normalize().toLowerCase();
+
 /** One press of a button. The marks stand for the texts, so the file that comes back holds none of them. */
 export interface Judged {
   readonly question: string;
@@ -30,13 +33,20 @@ export interface Asked {
   readonly says: readonly string[];
 }
 
+/** Who pressed the buttons. */
+export interface Person {
+  readonly id: string;
+  readonly name: string;
+}
+
 /** One file that comes back. */
 export interface Returned<Item> {
   readonly format: typeof FORMAT;
   readonly holds: 'verdicts' | 'questions';
   /** Which page it was. The newest file of a person replaces the older ones from the same page. */
   readonly page: string;
-  readonly by: { readonly id: string; readonly name: string };
+  /** The id stands for one name in one browser. */
+  readonly by: Person;
   readonly savedAt: string;
   readonly items: readonly Item[];
 }

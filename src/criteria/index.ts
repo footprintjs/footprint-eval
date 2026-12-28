@@ -5,4 +5,4 @@
  */
 export { admitColumn } from './admit.js';
 export { helpful, meaning, tone } from './ready.js';
-export type { JudgeColumn } from './types.js';
+export { whenUnsure, type JudgeColumn } from './types.js';

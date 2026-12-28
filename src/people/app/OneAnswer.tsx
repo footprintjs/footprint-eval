@@ -6,7 +6,8 @@ interface Props {
   readonly columns: JudgeData['columns'];
   /** What the person said about this answer, by the words of the column. */
   readonly said: Readonly<Record<string, Said>>;
-  readonly press: (words: string, said: Said) => void;
+  /** Without a verdict, it takes the last one back. */
+  readonly press: (words: string, said: Said | undefined) => void;
   readonly passOver: () => void;
 }
 
@@ -26,7 +27,7 @@ export function OneAnswer({ card, columns, said, press, passOver }: Props) {
       {columns.map(({ words, asks }) => (
         <fieldset key={words}>
           <legend>{asks}</legend>
-          <div className="row">{verdicts.map((one) => <button key={one} aria-pressed={said[words] === one} onClick={() => press(words, one)}>{one}</button>)}</div>
+          <div className="row">{verdicts.map((one) => <button key={one} aria-pressed={said[words] === one} onClick={() => press(words, said[words] === one ? undefined : one)}>{one}</button>)}</div>
         </fieldset>
       ))}
       <button className="quiet" aria-pressed={passed} onClick={passOver}>Not my subject</button>

@@ -1,5 +1,5 @@
 import { InvalidPeopleError } from './error.js';
-import { allSaid, FORMAT, type Asked, type Judged, type Returned } from './file.js';
+import { allSaid, calledAs, FORMAT, type Asked, type Judged, type Person, type Returned } from './file.js';
 
 type Bag = Readonly<Record<string, unknown>>;
 const isBag = (value: unknown): value is Bag => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -20,9 +20,20 @@ function faultOf(file: unknown, holds: Returned<unknown>['holds'], isItem: (one:
   return isWhole ? undefined : 'is damaged';
 }
 
+/** One name from two browsers may be one person counted twice, and two names with one id may be two people counted once. Nobody can see that in the result, so both are refused. */
+function refuseMixUps(people: readonly Person[]): void {
+  const [ids, names] = [new Map<string, string>(), new Map<string, string>()];
+  for (const { id, name } of people) {
+    const other = names.get(id) ?? name;
+    if (calledAs(other) !== calledAs(name)) throw new InvalidPeopleError(`"${other.trim()}" and "${name.trim()}" have the same id in their files, so one would replace the other. If that is one person, give all files one name. If they are two, give one of them another id`);
+    if ((ids.get(calledAs(name)) ?? id) !== id) throw new InvalidPeopleError(`files from two browsers are both called "${name.trim()}". If that is one person, leave one of them out. If they are two, give one another name in the file`);
+    ids.set(calledAs(name), id);
+    names.set(id, name);
+  }
+}
+
 /**
  * Reads files that came back. One that does not fit stops everything, and is named by its place in the list: left out in silence, a person would be missing.
- * A person is known by the browser, not by the name. So two browsers with one name could be one person counted twice, and that is refused too.
  */
 export function readReturned<Item>(files: readonly unknown[], holds: Returned<Item>['holds'], isItem: (one: unknown) => one is Item): readonly Returned<Item>[] {
   if (!Array.isArray(files)) throw new InvalidPeopleError('files must be a list of parsed files that came back');
@@ -31,12 +42,7 @@ export function readReturned<Item>(files: readonly unknown[], holds: Returned<It
     if (fault !== undefined) throw new InvalidPeopleError(`file ${String(at + 1)} ${fault}`);
     return file as Returned<Item>;
   });
-  const ids = new Map<string, string>();
-  for (const { by: { id, name } } of newestOf(read)) {
-    const called = name.trim().normalize().toLowerCase();
-    if ((ids.get(called) ?? id) !== id) throw new InvalidPeopleError(`files from two browsers are both called "${name.trim()}". If that is one person, leave one of them out. If they are two, give one another name in the file`);
-    ids.set(called, id);
-  }
+  refuseMixUps(read.map(({ by }) => by));
   return read;
 }
 

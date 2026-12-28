@@ -6,7 +6,7 @@
  * A verdict belongs to one exact answer, judged by exact words. When one of them changes, it no longer counts. Nothing that a person says changes what is right.
  */
 export { helpful, tone, type JudgeColumn } from '../criteria/index.js';
-export { agreement, type Agreement, type Apart } from './agreement.js';
+export { agreement, type Agreement, type Apart, type Compared } from './agreement.js';
 export { agreementText } from './agreementText.js';
 export { InvalidPeopleError } from './error.js';
 export { askPeople } from './judgePage.js';

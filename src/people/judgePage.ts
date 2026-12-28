@@ -1,4 +1,4 @@
-import { admitColumn, type JudgeColumn } from '../criteria/index.js';
+import { admitColumn, whenUnsure, type JudgeColumn } from '../criteria/index.js';
 import { htmlPage } from '../page/index.js';
 import { cardsOf, type Card } from './cards.js';
 import { InvalidPeopleError } from './error.js';
@@ -10,7 +10,7 @@ export interface JudgeData {
   readonly page: string;
   readonly title: string;
   readonly cards: readonly Card[];
-  readonly columns: readonly (Pick<JudgeColumn, 'name' | 'asks' | 'good' | 'bad' | 'cannotTell'> & { readonly words: string })[];
+  readonly columns: readonly (Pick<JudgeColumn, 'name' | 'asks' | 'good' | 'bad'> & { readonly cannotTell: string; readonly words: string })[];
 }
 
 /** What a reader sees where the page cannot work, as in the preview of a mail. */
@@ -24,7 +24,7 @@ function admitted(ask: readonly JudgeColumn[]): JudgeData['columns'] {
   if (twice !== undefined) throw new InvalidPeopleError(`two columns are called "${twice.name}"`);
   const compares = columns.find(({ seesExpected }) => seesExpected);
   if (compares !== undefined) throw new InvalidPeopleError(`the column "${compares.name}" compares with what the case expects, and the page does not show that`);
-  return columns.map((column) => ({ name: column.name, asks: column.asks, good: column.good, bad: column.bad, ...(column.cannotTell !== undefined && { cannotTell: column.cannotTell }), words: wordsOf(column) }));
+  return columns.map((column) => ({ name: column.name, asks: column.asks, good: column.good, bad: column.bad, cannotTell: column.cannotTell ?? whenUnsure, words: wordsOf(column) }));
 }
 
 /**

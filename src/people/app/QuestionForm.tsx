@@ -1,24 +1,25 @@
 import { useState } from 'react';
 
-import { askedIn, type Draft } from '../draft.js';
+import { askedIn, typed, type Draft } from '../draft.js';
 import type { Asked } from '../file.js';
 
 interface Props {
   readonly draft: Draft;
   readonly change: (draft: Draft) => void;
-  readonly others: readonly Asked[];
+  /** What is on the list already. */
+  readonly asked: readonly Asked[];
   readonly add: (asked: Asked) => void;
 }
 
 /** One question, its right answer, and the words that must be in it. */
-export function QuestionForm({ draft, change, others, add }: Props) {
+export function QuestionForm({ draft, change, asked, add }: Props) {
   const [missing, setMissing] = useState('');
-  const field = (name: keyof Draft) => ({ value: draft[name], onChange: ({ target }: { readonly target: { readonly value: string } }) => { setMissing(''); change({ ...draft, [name]: target.value }); } });
+  const field = (name: 'question' | 'rightAnswer' | 'says') => ({ value: draft[name], onChange: ({ target }: { readonly target: { readonly value: string } }) => { setMissing(''); change(typed(draft, name, target.value)); } });
   const submit = (): void => {
-    const asked = askedIn(draft, others);
-    if (typeof asked === 'string') return setMissing(asked);
+    const one = askedIn(draft, asked);
+    if (typeof one === 'string') return setMissing(one);
     setMissing('');
-    add(asked);
+    add(one);
   };
   return (
     <div className="card">

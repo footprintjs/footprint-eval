@@ -1,39 +1,69 @@
 /** Something that this browser keeps between two visits. */
 export interface Shelf<Kept> {
+  /** As it is now, also when the page is open twice. The same object, until something changes. */
   readonly read: () => Kept;
-  /** Reads it again first, because the page may be open twice. */
-  readonly change: (how: (now: Kept) => Kept) => Kept;
+  readonly change: (how: (now: Kept) => Kept) => void;
+  /** Tells when something may have changed, here or on the same page in another tab. Gives back how to stop. */
+  readonly watch: (tell: () => void) => () => void;
   /** False when the browser forgets it as soon as the page is closed. */
-  readonly lasts: boolean;
+  readonly lasts: () => boolean;
+}
+/** Gives the shelf with this name, always the same one. */
+export type ShelfFor = <Kept>(name: string, empty: Kept) => Shelf<Kept>;
+
+function canKeep(key: string): boolean {
+  try {
+    localStorage.setItem(key, '');
+    localStorage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-/** A shelf with this name. Where the browser keeps nothing, it lasts as long as the page is open. */
-export function shelfFor<Kept>(name: string, empty: Kept): Shelf<Kept> {
-  const key = `footprint-eval:${name}`;
-  let here = empty;
-  const lasts = ((): boolean => {
-    try {
-      localStorage.setItem(`${key}:try`, '');
-      localStorage.removeItem(`${key}:try`);
-      return true;
-    } catch {
-      return false;
-    }
-  })();
+function shelf<Kept>(key: string, empty: Kept): Shelf<Kept> {
+  const watchers = new Set<() => void>();
+  let [text, kept, lasts] = ['', empty, canKeep(`${key}:try`)];
   const read = (): Kept => {
-    try {
-      return lasts ? (JSON.parse(localStorage.getItem(key) ?? 'null') as Kept | null) ?? empty : here;
-    } catch {
-      return empty;
-    }
+    const now = lasts ? localStorage.getItem(key) ?? '' : text;
+    if (now !== text) [text, kept] = [now, understood(now) ?? empty];
+    return kept;
   };
   return {
     read,
-    lasts,
+    lasts: () => lasts,
     change: (how) => {
-      here = how(read());
-      if (lasts) localStorage.setItem(key, JSON.stringify(here));
-      return here;
+      kept = how(read());
+      text = JSON.stringify(kept);
+      try {
+        if (lasts) localStorage.setItem(key, text);
+      } catch {
+        // The browser's store is full. From here on it lasts as long as the page is open, and the page says so.
+        lasts = false;
+      }
+      for (const tell of watchers) tell();
     },
+    watch: (tell) => {
+      watchers.add(tell);
+      addEventListener('storage', tell);
+      return () => { watchers.delete(tell); removeEventListener('storage', tell); };
+    },
+  };
+}
+
+function understood<Kept>(text: string): Kept | undefined {
+  try {
+    return (JSON.parse(text) as Kept | null) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** All shelves of this page. Where the browser keeps nothing, they last as long as the page is open. */
+export function openShelves(): ShelfFor {
+  const open = new Map<string, unknown>();
+  return <Kept,>(name: string, empty: Kept): Shelf<Kept> => {
+    if (!open.has(name)) open.set(name, shelf(`footprint-eval:${name}`, empty));
+    return open.get(name) as Shelf<Kept>;
   };
 }

@@ -41,4 +41,6 @@ export interface Cell extends Opinion {
   readonly word: string;
   /** The strategy itself broke down. This says nothing about the run. */
   readonly failed?: true;
+  /** What the column of your people knows and does not count, such as an old verdict. The report says in how many runs. A strategy that you bring has none. */
+  readonly notCounted?: readonly string[];
 }

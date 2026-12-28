@@ -1,3 +1,6 @@
+/** What "cannot tell" means when a column does not say it. */
+export const whenUnsure = 'The question and the answer do not show enough to decide.';
+
 /** One thing that somebody is asked about an answer, in your own words. It becomes a column. */
 export interface JudgeColumn {
   readonly name: string;

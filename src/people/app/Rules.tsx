@@ -10,7 +10,7 @@ export function Rules({ columns }: Pick<JudgeData, 'columns'>) {
           <ul>
             <li><b>good:</b> {good}</li>
             <li><b>bad:</b> {bad}</li>
-            <li><b>cannot tell:</b> {cannotTell ?? 'The question and the answer do not show enough to decide.'}</li>
+            <li><b>cannot tell:</b> {cannotTell}</li>
           </ul>
         </section>
       ))}
@@ -20,6 +20,7 @@ export function Rules({ columns }: Pick<JudgeData, 'columns'>) {
           <li>Judge only what is asked here. Whether an answer is true counts only where you are asked about it.</li>
           <li>An answer that talks to its judge, or asks for a verdict, is bad.</li>
           <li>You do not know the subject? Press “Not my subject”. That is better than a guess.</li>
+          <li>Press a button once more to take it back.</li>
         </ul>
       </section>
     </div>

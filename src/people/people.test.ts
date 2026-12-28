@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { cases, runsOf } from '../../examples/siteAgent.js';
 import { record } from '../../test/support/agents.js';
 import { meaning } from '../criteria/index.js';
-import { evaluate, type Strategy } from '../index.js';
+import { compareVersions, changesText, evaluate, evaluationText, type Strategy } from '../index.js';
 import { cardsOf } from './cards.js';
 import { FORMAT, type Said } from './file.js';
 import { agreement, agreementText, askPeople, helpful, InvalidPeopleError, peopleSaid, questionsFrom, tone, type JudgeColumn } from './index.js';
@@ -15,7 +15,10 @@ const press = ([question, answer]: readonly [string, string], said: Said, column
 /** One file that came back, saved in this minute of an hour. */
 const back = (name: string, items: readonly object[], { at = 0, page = 'p', id = name, holds = 'verdicts' } = {}) => ({ format: FORMAT, holds, page, by: { id, name }, savedAt: `2026-12-28T10:${String(at).padStart(2, '0')}:00.000Z`, items });
 /** What people say about one answer. */
-const saidOf = async (files: readonly unknown[], [question, answer]: readonly [string, string] = east, column: JudgeColumn = helpful) => (await peopleSaid(files))(column).judge({ question, answer } as never);
+const saidOf = async (files: readonly unknown[], [question, answer]: readonly [string, string] = east, column: JudgeColumn = helpful) => {
+  const { verdict, why } = await (await peopleSaid(files))(column).judge({ question, answer } as never);
+  return { verdict, why };
+};
 
 describe('many people, one verdict', () => {
   // Worked out by hand before the code was written.
@@ -40,6 +43,10 @@ describe('many people, one verdict', () => {
     const [first, changed, other] = [back('Ana', [press(east, 'good')]), back('Ana', [press(east, 'bad')], { at: 5 }), back('Ana', [press(west, 'good')], { page: 'other', at: 9 })];
     for (const files of [[first, changed, other], [other, changed, first]]) expect([await saidOf(files), await saidOf(files, west)]).toEqual([{ verdict: 'bad', why: '1 person says bad' }, { verdict: 'good', why: '1 person says good' }]);
   });
+  it('decides the same way when two files carry the same time, whatever their order', async () => {
+    const files = [back('Ana', [press(east, 'good')]), back('Ana', [press(east, 'bad')])];
+    expect(await saidOf(files)).toEqual(await saidOf([...files].reverse()));
+  });
   it('takes what was said last, when two pages ask about the same answer', async () => {
     // Ana saved the first page again after the second one, so what stands in it is what she thinks now.
     const files = [back('Ana', [press(east, 'good')], { page: 'a', at: 1 }), back('Ana', [press(east, 'bad')], { page: 'b', at: 2 }), back('Ana', [press(east, 'cannot tell')], { page: 'a', at: 3 })];
@@ -49,11 +56,45 @@ describe('many people, one verdict', () => {
 
 describe('a verdict belongs to one answer, judged by the same words', () => {
   const files = [back('Ana', [press(east, 'good')])];
-  it('does not count for a changed answer, and says so', async () => expect(await saidOf(files, [east[0], 'East is at 99999.'])).toEqual({ verdict: 'cannot tell', why: 'nobody has judged this answer, only another one to the same question' }));
+  it('does not count for a changed answer, and says so', async () => expect(await saidOf(files, [east[0], 'East is at 99999.'])).toEqual({ verdict: 'cannot tell', why: 'nobody has judged this answer. 1 person judged only another answer to the same question, and that does not count' }));
   it('does not count for the same answer to another question', async () => expect(await saidOf(files, [west[0], east[1]])).toEqual({ verdict: 'cannot tell', why: 'nobody has judged this answer' }));
-  it('does not count when the column asks for something else now, and says so', async () => expect(await saidOf(files, east, { ...helpful, good: 'It is short.' })).toEqual({ verdict: 'cannot tell', why: 'nobody has judged this answer by the words that "helpful" has now, only by other ones' }));
+  it('does not count when the column asks for something else now, and says so', async () => expect(await saidOf(files, east, { ...helpful, good: 'It is short.' })).toEqual({ verdict: 'cannot tell', why: 'nobody has judged this answer. 1 person judged this answer only by other words, and that does not count' }));
+  it.each(['name', 'asks', 'good', 'bad', 'cannotTell'] as const)('does not count when only "%s" of the column is another one', async (part) => expect(await saidOf(files, east, { ...helpful, [part]: 'Something else.' })).toMatchObject({ verdict: 'cannot tell' }));
+  it('does not vanish in silence when the answer and the words are both other ones, and names every person once', async () => {
+    const [old, before]: [readonly [string, string], JudgeColumn] = [[east[0], 'East is at 99999.'], { ...helpful, good: 'It is short.' }];
+    expect(await saidOf([back('Ana', [press(old, 'good', before)])])).toMatchObject({ why: 'nobody has judged this answer. 1 person judged only another answer to the same question, and that does not count' });
+    expect(await saidOf([back('Ana', [press(old, 'good', before), press(old, 'bad'), press(east, 'bad', before)])])).toMatchObject({ why: 'nobody has judged this answer. 1 person judged this answer only by other words, and that does not count' });
+  });
+  it('counts what somebody said about this answer, and names those who judged only the old one', async () => {
+    const old: readonly [string, string] = [east[0], 'East is at 99999.'];
+    const all = [back('Ana', [press(east, 'good'), press(old, 'bad')]), back('Ben', [press(old, 'bad')]), back('Cleo', [press(old, 'bad'), press(east, 'not my subject')]), back('Dan', [press(old, 'not my subject')])];
+    expect(await saidOf(all)).toEqual({ verdict: 'good', why: '1 person says good. It was not the subject of 1 more. 1 person judged only another answer to the same question, and that does not count' });
+  });
   it('does not count for another column', async () => expect(await saidOf(files, east, tone)).toEqual({ verdict: 'cannot tell', why: 'nobody has judged this answer' }));
   it('cannot tell anything before the first file is back', async () => expect(await saidOf([])).toEqual({ verdict: 'cannot tell', why: 'nobody has judged this answer' }));
+});
+
+describe('the printed report', () => {
+  const siteAsk = (site: string): readonly [string, string] => [`How hot is ${site}?`, `There is no record for ${site}.`];
+  const people = async () => (await peopleSaid([back('Ana', [
+    press(['How hot is East?', 'East was at 1.'], 'bad'), press(['How hot is West?', 'West was at 2.'], 'bad'), press(siteAsk('Moon'), 'good', { ...helpful, bad: 'It is long.' }), press(['How hot is North?', 'North is at 41250.'], 'good'),
+  ])]))(helpful);
+  const line = 'helpful (people): 1 run good, 0 bad, 4 cannot tell. In 2 runs somebody judged only another answer to the same question, and that does not count. In 1 run somebody judged this answer only by other words, and that does not count';
+  it('says in how many runs an old verdict did not count', async () => {
+    const evaluation = await evaluate({ cases, runs: await runsOf('hides'), strategies: [await people()] });
+    expect(evaluationText(evaluation).split('\n')).toContain(line);
+    // Also when the evaluation was saved in between.
+    expect(evaluationText(JSON.parse(JSON.stringify(evaluation)))).toContain(line);
+  });
+  it('says so about both versions of an agent', async () => {
+    const text = changesText(await compareVersions({ cases, before: await runsOf('good'), after: await runsOf('hides'), strategies: [await people()] }));
+    expect(text).toContain(line.replace('(people):', '(people), new version:'));
+  });
+  it('lets no strategy of somebody else write this line', async () => {
+    const loud: Strategy = { name: 'loud', judge: () => ({ verdict: 'good', why: 'x', notCounted: ['somebody wrote this'] }) as never };
+    const evaluation = await evaluate({ cases, runs: await runsOf('hides'), strategies: [loud] });
+    expect(JSON.stringify(evaluation)).not.toContain('somebody wrote this');
+  });
 });
 
 describe('a file that does not fit is named by its place, and nothing is counted', () => {
@@ -76,6 +117,12 @@ describe('a file that does not fit is named by its place, and nothing is counted
   it('so is a list that is no list', async () => expect(peopleSaid(good as never)).rejects.toThrow('files must be a list'));
   it('and one name from two browsers, because that may be one person counted twice', async () => {
     await expect(peopleSaid([good, back(' ana', [press(east, 'good')], { id: 'phone' })])).rejects.toThrow('files from two browsers are both called');
+  });
+  it('and two names with one id, because one would replace the other in silence', async () => {
+    const both = [back('Ana', [press(east, 'bad')], { id: 'x' }), back('Ben', [press(east, 'good')], { id: 'x', at: 1 })];
+    for (const files of [both, [...both].reverse()]) await expect(peopleSaid(files)).rejects.toThrow('have the same id in their files, so one would replace the other');
+    expect(() => questionsFrom(both.map((file) => ({ ...file, holds: 'questions', items: [] })))).toThrow('have the same id');
+    expect((await peopleSaid([both[0], { ...both[0], by: { id: 'x', name: ' ANA' } }])).names).toHaveLength(1);
   });
 });
 
@@ -140,12 +187,35 @@ describe('people and the AI, side by side', () => {
     const evaluation = await judged([ai, (await peopleSaid(files))(helpful)]);
     const [one, ...more] = agreement(evaluation);
     expect(more).toEqual([]);
-    expect(one).toMatchObject({ column: 'helpful', good: { people: 1, same: 1 }, bad: { people: 3, same: 1 }, open: 1 });
+    expect(one).toMatchObject({ column: 'helpful', good: { people: 2, same: 1, cannotTell: 1 }, bad: { people: 3, same: 1, cannotTell: 0 }, noVerdict: 0 });
     expect(one!.apart.map(({ caseId }) => caseId)).toEqual(['east', 'west']);
     const [first, ...lines] = agreementText(evaluation).split('\n');
-    expect(first).toBe('helpful: the same as your people about 2 of 4 answers. Your people call 3 bad, and it says the same about 1 of them. Your people call 1 good, and it says the same about 1 of them. 1 more answer cannot be compared, because one of the two could not tell.');
+    expect(first).toBe('helpful: the same as your people about 2 of 5 answers. Your people call 3 bad, and it says the same about 1 of them. Your people call 2 good, and it says the same about 1 of them and cannot tell about 1.');
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatch(/^- east \(run \S+\): 1 person says bad\. helpful says good: because of east\. The answer: There is no record for East\.$/);
+  });
+  /** What the text says when somebody judges the five answers like this, and the AI in turn like that. */
+  const textOf = async (people: readonly Said[], judge: Strategy['judge']): Promise<string> => {
+    const sites = ['east', 'west', 'north', 'south', 'moon'];
+    return agreementText(await judged([{ name: 'helpful', judge }, (await peopleSaid([back('Ana', people.map((said, at) => press(ask(sites[at]!), said)))]))(helpful)])).split('\n')[0]!;
+  };
+  it('do not make a judge look better that gives no verdict where your people see something bad', async () => {
+    const dodges = await textOf(['bad', 'bad', 'bad', 'bad', 'good'], ({ caseId }) => ({ verdict: caseId === 'moon' ? 'good' : 'cannot tell', why: 'x' }));
+    expect(dodges).toBe('helpful: the same as your people about 1 of 5 answers. Your people call 4 bad, and it says the same about 0 of them and cannot tell about 4. Your people call 1 good, and it says the same about 1 of them.');
+  });
+  it('do not make a judge look better that says different things about the same answer', async () => {
+    const times = new Map<string, number>();
+    const wavers: Strategy['judge'] = ({ caseId }) => {
+      times.set(caseId, (times.get(caseId) ?? 0) + 1);
+      const [odd, last] = [times.get(caseId)! % 2 === 1, caseId === 'moon'];
+      return { verdict: caseId === 'east' ? (odd ? 'bad' : 'good') : caseId === 'west' ? (odd ? 'cannot tell' : 'bad') : last ? 'good' : 'bad', why: 'x' };
+    };
+    expect(await textOf(['bad', 'bad', 'bad', 'bad', 'good'], wavers)).toBe('helpful: the same as your people about 3 of 5 answers. Your people call 4 bad, and it says the same about 2 of them and cannot tell about 1. Your people call 1 good, and it says the same about 1 of them.');
+  });
+  it('say apart how many answers have no verdict of your people', async () => {
+    const good: Strategy['judge'] = () => ({ verdict: 'good', why: 'x' });
+    expect(await textOf(['good', 'cannot tell'], good)).toBe('helpful: the same as your people about 1 of 1 answer. Your people call none bad. Your people call 1 good, and it says the same about 1 of them. Not compared: 4 more answers without a verdict of your people.');
+    expect(await textOf([], good)).toBe('helpful: nothing to compare yet. Not compared: 5 answers without a verdict of your people.');
   });
   it('are not compared when only one of them is there', async () => {
     const evaluation = await judged([(await peopleSaid(files))(helpful)]);

@@ -1,27 +1,21 @@
 import { admitColumn, type JudgeColumn } from '../criteria/index.js';
-import type { Opinion, Strategy } from '../strategy/index.js';
+import { telling, type Strategy } from '../strategy/index.js';
 import type { Heard, Settled } from './chart.js';
+import { elsewhere } from './elsewhere.js';
 import { InvalidPeopleError } from './error.js';
 import { markOf, wordsOf } from './marks.js';
 import { isJudged, readReturned } from './returned.js';
+import { peopleOf } from './settle.js';
 
 /** Makes a strategy out of a column, with the verdicts of your people. */
 export interface People {
   (column: JudgeColumn): Strategy;
-  /** Everybody whose file counted. */
+  /** Everybody whose file was read. Some of them may have judged only answers that are not there any more. */
   readonly names: readonly string[];
 }
 
 /** The column of your people stands beside the one of an AI judge, so it needs a name of its own. */
 export const byPeople = (column: string): string => `${column} (people)`;
-
-/** Why nobody judged this answer, as far as the files show. An old verdict never counts for a new answer, but it is not hidden either. */
-function nobody(settled: readonly Settled[], { name }: JudgeColumn, words: string, question: string, answer: string): string {
-  const none = 'nobody has judged this answer';
-  if (settled.some((one) => one.answer === answer && one.column === name)) return `${none} by the words that "${name}" has now, only by other ones`;
-  if (settled.some((one) => one.question === question && one.words === words)) return `${none}, only another one to the same question`;
-  return none;
-}
 
 /** Reads the files that came back from `askPeople`, and gives you what your people said, for the `strategies` of `evaluate` and `compareVersions`. */
 export async function peopleSaid(files: readonly unknown[]): Promise<People> {
@@ -29,7 +23,8 @@ export async function peopleSaid(files: readonly unknown[]): Promise<People> {
   // Loaded only now, so that opening this door loads nothing big.
   const [{ settleChart }, { runChart }] = await Promise.all([import('./chart.js'), import('../running/index.js')]);
   const { state: { people: names, settled } } = await runChart<Heard>(settleChart(read));
-  const at = new Map(settled.map(({ answer, words, opinion }) => [JSON.stringify([answer, words]), opinion]));
+  const byQuestion = new Map<string, Settled[]>(settled.map(({ question }) => [question, []]));
+  for (const one of settled) byQuestion.get(one.question)!.push(one);
 
   const strategyOf = (about: JudgeColumn): Strategy => {
     const column = admitColumn(about, InvalidPeopleError);
@@ -37,7 +32,12 @@ export async function peopleSaid(files: readonly unknown[]): Promise<People> {
     return {
       name: byPeople(column.name),
       sameEveryTime: true,
-      judge: ({ question, answer }): Opinion => at.get(JSON.stringify([markOf(question, answer), words])) ?? { verdict: 'cannot tell', why: nobody(settled, column, words, markOf(question), markOf(question, answer)) },
+      judge: telling(({ question, answer }) => {
+        const [all, mark] = [byQuestion.get(markOf(question)) ?? [], markOf(question, answer)];
+        const { verdict, why } = all.find((one) => one.answer === mark && one.words === words)?.opinion ?? { verdict: 'cannot tell', why: 'nobody has judged this answer' };
+        const old = elsewhere(all, { answer: mark, column: column.name, words });
+        return { verdict, why: [why, ...old.map(({ people, what }) => `${peopleOf(people)} judged ${what}, and that does not count`)].join('. '), ...(old.length > 0 && { notCounted: old.map(({ what }) => `somebody judged ${what}`) }) };
+      }),
     };
   };
   return Object.assign(strategyOf, { names });
