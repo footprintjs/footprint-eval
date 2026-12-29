@@ -8,11 +8,6 @@ export type Findings = Verdicts | Changes;
 export interface Asked {
   /** Columns that may not object, such as `honesty` or a strategy of yours, and that have to judge every answer. After a comparison: that may not get worse, and may not judge less than before. */
   readonly columns?: readonly string[];
-  /**
-   * Usually every question that broke stops the release. `true` lets those through that luck alone could explain, as long as luck also explains them all together.
-   * With three runs or fewer of a question on both sides, luck can explain anything about that one question. So give it five or more.
-   */
-  readonly ignoreChance?: boolean;
 }
 
 /** The new version: the one that shall go out. */
@@ -22,10 +17,10 @@ export const comparisonIn = (found: Findings): Changes | undefined => ('after' i
 
 /** Refuses what could never stop anything, such as a misspelled column. */
 export function admitAsked(found: Findings, asked: Asked): Required<Asked> {
-  const { columns = [], ignoreChance = false, ...rest } = asked;
+  const { columns = [], ...rest } = asked;
   const strange = Object.keys(rest);
-  if (strange.length > 0) throw new TypeError(`"${strange.join('", "')}" means nothing here. There is: columns, ignoreChance`);
+  if (strange.length > 0) throw new TypeError(`"${strange.join('", "')}" means nothing here. There is: columns`);
   const known = newest(found).columns.map(({ name }) => name).filter((name) => name !== 'correctness');
   for (const name of columns) if (!known.includes(name)) throw new TypeError(`there is no column "${name}". There is: ${known.join(', ')}`);
-  return { columns, ignoreChance };
+  return { columns: [...new Set(columns)] };
 }

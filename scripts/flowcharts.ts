@@ -29,6 +29,6 @@ export const flowcharts: Readonly<Record<string, Readonly<Record<string, Runnabl
     'Send it': sendChart(ask),
   },
   patterns: { 'Find patterns': patternsChart([]) },
-  release: { 'May it go out?': releaseChart(undefined, { columns: [], ignoreChance: false }) },
+  release: { 'May it go out?': releaseChart(undefined, { columns: [] }) },
   people: { 'What do people say?': settleChart([]) },
 };

@@ -32,10 +32,9 @@ export function releaseChart(found: Findings | undefined, asked: Required<Asked>
   const chart = flowChart<State>(
     'Count what speaks against it',
     (scope) => {
-      const { about: against, letThrough } = objectionsTo(found!, asked);
-      about = against;
+      about = objectionsTo(found!, asked);
       for (const { then } of releaseRules) scope[then] = about[then].length;
-      scope.notes = notesOn(found!, asked, letThrough);
+      scope.notes = notesOn(found!, asked);
     },
     'count',
     { description: 'In what the evaluation or the comparison has found. Nothing is judged again' },

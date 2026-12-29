@@ -6,7 +6,7 @@ export interface Release {
   readonly isOk: boolean;
   /** One sentence for every rule that speaks against it. Empty when it may go out. */
   readonly why: readonly string[];
-  /** What does not stop it, and you should know: what luck excused, questions that nobody could judge, runs that are missing. */
+  /** What does not stop it, and you should know: questions that are still wrong or that nobody could judge, runs that are missing. */
   readonly notes: readonly string[];
   /** How this was decided, told from the record of the check itself. */
   readonly steps: readonly string[];

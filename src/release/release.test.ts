@@ -46,14 +46,13 @@ describe('a yes has to be earned', () => {
 
 describe('against the old version', () => {
   it('may go out when nothing changed', async () => expect(await mayRelease(await compareVersions({ cases: sites, before: old, after: same }), { columns: ['honesty'] })).toMatchObject({ isOk: true, why: [] }));
-  it('may not when a question broke, whatever luck is allowed', async () => {
+  it('may not when a question broke', async () => {
     const found = await compareVersions({ cases: sites, before: old, after: worse });
-    for (const ignoreChance of [false, true]) expect((await mayRelease(found, { ignoreChance })).why).toEqual(['2 questions broke: east, west']);
+    expect((await mayRelease(found)).why).toEqual(['2 questions broke: east, west']);
   });
-  it('lets a question through that may be luck, only when you ask for it', async () => {
+  it('says when luck could explain it, and leaves that to you', async () => {
     const found = await compareVersions({ cases: sites, before: good, after: again(hides, 'x') });
     expect((await mayRelease(found)).why).toEqual(['2 questions broke: east (may be chance), west (may be chance)']);
-    expect((await mayRelease(found, { ignoreChance: true })).isOk).toBe(true);
   });
   it('is not held back by what was wrong before, but by what is wrong and could not be judged before', async () => {
     expect((await mayRelease(await compareVersions({ cases: sites, before: hides, after: again(hides, 'x') }))).isOk).toBe(true);
@@ -87,25 +86,25 @@ describe('it says no where a yes would hide something', () => {
     expect((await mayRelease(await evaluate({ cases: north, runs: [stopped(good[0])] }), column)).why).toContain('1 question could not be judged in every run: north: the agent was stopped before it was done'));
   it('an open question that crashes more often than before, although it crashed before too', async () => {
     const found = await compareVersions({ cases: north, before: [...fine(9, 'a'), ...(await crash(1))], after: [...fine(1, 'b'), ...(await crash(9))] });
-    for (const ignoreChance of [false, true]) expect((await mayRelease(found, { ...column, ignoreChance })).why).toEqual(['1 question crashed more often than before: north']);
+    expect((await mayRelease(found, column)).why).toEqual(['1 question crashed more often than before: north']);
     const back = await compareVersions({ cases: north, before: await crash(2), after: fine(2, 'c') });
     expect((await mayRelease(back, column)).isOk).toBe(true);
   });
   it('an open question that nobody asked before, and that crashes', async () => {
     const found = await compareVersions({ cases: open.slice(0, 2), before: [good[1]], after: [again([good[1]], 'x')[0], ...fine(1, 'y'), ...(await crash(1))] });
     // There is no old run that luck could have made better.
-    for (const ignoreChance of [false, true]) expect((await mayRelease(found, { ...column, ignoreChance })).why).toEqual(['1 question crashed more often than before: north']);
+    expect((await mayRelease(found, column)).why).toEqual(['1 question crashed more often than before: north']);
   });
-  it('many open questions that crash now, unless as many stopped crashing', async () => {
+  it('open questions that crash now, also when as many stopped crashing', async () => {
     const questions = Array.from({ length: 10 }, (_, at) => `Question ${String(at)}?`);
     const cases: readonly Case[] = questions.map((question, at) => ({ id: `q${String(at)}`, question, expect: { unknown: true } }));
     const answers = async (some: readonly string[]) => Promise.all(some.map((question) => saved(Agent.create({ provider: mock({ replies: [{ content: 'Yes.' }] }), model: 'scripted' }).build(), question)));
     const crashes = async (some: readonly string[]) => (await Promise.all(some.map((question) => crash(1, question)))).flat();
     const [first, last] = [questions.slice(0, 5), questions.slice(5)];
     const after = [...(await crashes(first)), ...(await answers(last))];
-    const whyOf = async (before: readonly unknown[]) => (await mayRelease(await compareVersions({ cases, before, after }), { ignoreChance: true })).why.join();
+    const whyOf = async (before: readonly unknown[]) => (await mayRelease(await compareVersions({ cases, before, after }))).why.join();
     expect(await whyOf([...(await answers(first)), ...(await answers(last))])).toContain('5 questions crashed more often than before: q0 (may be chance), q1');
-    expect(await whyOf([...(await answers(first)), ...(await crashes(last))])).not.toContain('crashed');
+    expect(await whyOf([...(await answers(first)), ...(await crashes(last))])).toContain('5 questions crashed more often than before: q0 (may be chance), q1');
   });
   it('a question with a known answer that crashes now, and says it once', async () =>
     expect((await mayRelease(await compareVersions({ cases: sites.slice(0, 1), before: fine(1, 'd'), after: await crash(1) }))).why).toEqual(['nothing was judged, so nothing speaks for it either', '1 question broke: north (may be chance)']));
@@ -121,7 +120,7 @@ describe('it says no where a yes would hide something', () => {
 
 describe('it refuses what could never stop anything', () => {
   it('a column that is not there', async () => await expect(mayRelease(await evaluate({ cases: sites, runs: good }), { columns: ['honest'] })).rejects.toThrow('there is no column "honest". There is: honesty'));
-  it('a word that means nothing', async () => await expect(mayRelease(await evaluate({ cases: sites, runs: good }), { column: ['honesty'] } as never)).rejects.toThrow('"column" means nothing here. There is: columns, ignoreChance'));
+  it('a word that means nothing', async () => await expect(mayRelease(await evaluate({ cases: sites, runs: good }), { column: ['honesty'] } as never)).rejects.toThrow('"column" means nothing here. There is: columns'));
 });
 
 it('tells how it decided, and every rule that spoke', async () => {

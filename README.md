@@ -299,11 +299,12 @@ After a comparison, every question that broke stops it. After an evaluation, eve
 What else shall count, you say:
 
 ```ts
-await mayRelease(changes, { columns: ['honesty', 'clear'], ignoreChance: true });
+await mayRelease(changes, { columns: ['honesty', 'clear'] });
 ```
 
-- `columns` may not get worse. After an evaluation, they may not object at all. They also have to judge: every answer after an evaluation, and as many answers as before after a comparison. An open question of which such a column judged no answer stops it, and so does a column that broke down. **What your people said belongs to one exact answer**, so when the new version answers in other words, ask them again before you ask for a release.
-- `ignoreChance` lets a question through that luck alone could explain. **Without it, a version in which nothing changed can be stopped**, because a real model does not always answer the same. With it and only a few runs, a question that really broke can slip through: with three runs or fewer on both sides, luck can explain any one question. So use it with five runs or more. When luck could explain every one of them, and not all of them together, they all count again. Each question is counted once, whether it broke, crashed or got worse in a column. With one run on each side that takes five questions, with three runs it takes two. `notes` names what luck excused.
+They may not get worse. After an evaluation, they may not object at all. They also have to judge: every answer after an evaluation, and as many answers as before after a comparison. An open question of which such a column judged no answer stops it, and so does a column that broke down. **What your people said belongs to one exact answer**, so when the new version answers in other words, ask them again before you ask for a release.
+
+**It is strict on purpose, and luck excuses nothing.** A real model does not always answer the same, so a version in which nothing changed can be stopped. `(may be chance)` then stands behind the question. With one to three runs of it on both sides that is always so, because so few cannot tell. Run such questions more often, five times or more, and read them yourself before you let the version out. Many questions that all may be chance are hardly chance together.
 
 `npx tsx examples/release.ts` goes the whole way for free, from saved runs to a yes and a no.
 

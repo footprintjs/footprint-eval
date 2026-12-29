@@ -1,7 +1,6 @@
 import type { CaseResult, Verdicts } from '../judge/index.js';
 import { countOf } from '../report/index.js';
 import { comparisonIn, newest, type Asked, type Findings } from './findings.js';
-import { sortOut } from './luck.js';
 import { allOf, movesIn, type Moved, type Respect } from './moves.js';
 import { answersIn, columnIn, isOpen, toldIn } from './sides.js';
 
@@ -21,11 +20,11 @@ const notRead = ({ refused }: Verdicts, whose: string): readonly string[] => ref
 const notJudged = (cases: readonly CaseResult[]): readonly string[] =>
   cases.flatMap(({ id, runs }) => runs.filter(({ result, because }) => result !== 'right' && result !== 'wrong' && because !== 'answer-unknown').slice(0, 1).map(({ why }) => `${id}: ${why}`));
 
-/** Goes through everything that was found, and sorts out what speaks against it, and what luck excuses. */
-export function objectionsTo(found: Findings, { columns, ignoreChance }: Required<Asked>): { readonly about: Objections; readonly letThrough: readonly Moved[] } {
+/** Goes through everything that was found, and sorts out what speaks against it. Luck excuses nothing: it only stands beside the name. */
+export function objectionsTo(found: Findings, { columns }: Required<Asked>): Objections {
   const [now, both] = [newest(found), comparisonIn(found)];
   const { cases } = now;
-  const { counts, letThrough } = sortOut(both === undefined ? [] : movesIn(both, columns), ignoreChance);
+  const counts = (both === undefined ? [] : movesIn(both, columns)).filter(({ way }) => way === 'worse' || way === 'unsure');
   const inThe = (respect: Respect['in'], name?: string): readonly Moved[] => counts.filter(({ about }) => about.in === respect && (about as { name?: string }).name === name);
   const isWorse = ({ way }: Moved): boolean => way === 'worse';
 
@@ -36,7 +35,7 @@ export function objectionsTo(found: Findings, { columns, ignoreChance }: Require
     const less = new Map(inThe('told', name).map((one) => [one.id, named(one)]));
     return cases.flatMap((one, at) => {
       const [old, { right, wrong }] = [both.before.cases[at]!, toldIn(name)(one)];
-      // Not one answer was judged: no luck excuses that, unless the right answer is known and the column never had anything to say here.
+      // Not one answer was judged. That is fine only when the right answer is known and the column never had anything to say here.
       if (right === 0 && wrong > 0 && (isOpen(old, one) || toldIn(name)(old).right > 0)) return [one.id];
       return less.has(one.id) ? [less.get(one.id)!] : [];
     });
@@ -45,7 +44,7 @@ export function objectionsTo(found: Findings, { columns, ignoreChance }: Require
   // Without an old run that was judged, a question cannot have broken. It is just wrong.
   const [broke, wrong] = [true, false].map((wasJudged) => inThe('answers').filter((one) => isWorse(one) && allOf(one.before) > 0 === wasJudged));
 
-  const about: Objections = {
+  return {
     // A crash says nothing about what the agent knows, so crashes alone are not enough.
     'nothing-judged': cases.every(({ runs }) => runs.every(({ because }) => because !== 'earned' && because !== 'does-not-fit')) && asked.every(({ told }) => told === 0) ? ['nothing'] : [],
     'broke': broke!.map(named),
@@ -58,5 +57,4 @@ export function objectionsTo(found: Findings, { columns, ignoreChance }: Require
     'column-objects': asked.filter((one) => one.against.length > 0).map((one) => `${one.name} ${both === undefined ? 'objects to' : 'got worse in'} ${countOf(one.against.length, 'question')}: ${one.against.join(', ')}`),
     'column-silent': asked.flatMap(({ name, told, failed, silent }) => (failed > 0 ? [`${name} broke down in ${countOf(failed, 'run')}`] : told === 0 ? [`${name} said nothing about any answer`] : silent.length > 0 ? [`${name} did not judge every answer to ${countOf(silent.length, 'question')}: ${silent.join(', ')}`] : [])),
   };
-  return { about, letThrough };
 }
