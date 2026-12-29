@@ -43,7 +43,7 @@ describe('evaluate with numbers', () => {
     expect(evaluation.numbers).toMatchObject({ modelCalls: 2, toolCalls: 1, notKnown: [{ what: 'a model call has no token counts', runs: 5 }] });
     expect(evaluation.numbers!.tokens).toBeUndefined();
     expect(evaluation.numbers!.dollars!.perRun).toBeUndefined();
-    expect(evaluationText(evaluation)).toMatch(/tokens not known\. Cost not known a run, at least [\d.]+ dollars together\n- In 5 runs a model call has no token counts/);
+    expect(evaluationText(evaluation)).toMatch(/tokens not known\. Cost of a run not known, at least [\d.]+ dollars together\n- In 5 runs a model call has no token counts/);
   });
 
   it('counts only runs that ask one of the questions', async () => expect((await evaluate({ cases: cases.slice(0, 1), runs: once, numbers: true })).numbers!.runs).toHaveLength(5));

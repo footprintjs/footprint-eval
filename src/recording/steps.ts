@@ -79,7 +79,7 @@ export function stepsOf(events: readonly RecordedEvent[]): readonly Step[] {
     // Your own function gave the answer, so its counts are not those of the call before it.
     if (type === `${start}reliability.recovered` && event['recoveredVia'] === 'fallback') models.delete(id);
     if (type === `${start}stream.llm_end` && open !== undefined) {
-      Object.assign(open.step, tokensOf(event['usage'], open.provider), open.tries === 1 && timeOf(event));
+      Object.assign(open.step, tokensOf(event['usage'], { provider: open.provider, model: open.step.model }), open.tries === 1 && timeOf(event));
       models.delete(id);
     }
     if (type === `${start}stream.tool_start` && typeof event['toolName'] === 'string') tools.set(event['toolCallId'], add<Open<ToolStep>>({ kind: 'tool', tool: event['toolName'], ...(event['args'] !== undefined && { input: event['args'] }), end: 'no result' }));

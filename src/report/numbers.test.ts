@@ -17,7 +17,7 @@ describe('what one version took', () => {
   it('says one call, and two calls', () => expect(text({ modelCalls: 2, toolCalls: 1 })).toContain('On average 2 model calls, 1 tool call, '));
   it('says "not known" and why, and never 0', () => {
     expect(numberLines({ dollars: { together: 0.5, isAll: false }, notKnown: [{ what: 'a model call has no token counts', runs: 2 }], runs: [] })).toEqual([
-      'What it took: time not known. On average model calls not known, tool calls not known, tokens not known. Cost not known a run, at least 0.5 dollars together',
+      'What it took: time not known. On average model calls not known, tool calls not known, tokens not known. Cost of a run not known, at least 0.5 dollars together',
       '- In 2 runs a model call has no token counts',
     ]);
   });

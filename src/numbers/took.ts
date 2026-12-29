@@ -19,6 +19,8 @@ export interface RunNumbers {
   readonly dollars?: number;
   /** What its known steps cost, also when it came to no answer. `isAll` is false when the cost of something is not known. */
   readonly spent?: { readonly dollars: number; readonly isAll: boolean };
+  /** It came to no answer, or was stopped before it was done. So it counts in no average, or it would look fast. */
+  readonly leftOut?: true;
   /** Every call of a model and of a tool, in order. A run without an answer of its own has its steps too, but only `spent` of the numbers above. */
   readonly steps: readonly (PricedStep | ToolStep)[];
   /** Why a number above is absent, or why the cost of its steps is not all of it. */
@@ -60,7 +62,7 @@ export function tookOf(run: SavedRun, prices?: Prices): RunNumbers {
   const spent = prices && { spent: { dollars: models.reduce((sum, part) => sum + (part.dollars ?? 0), 0), isAll: dollars !== undefined } };
   // Neither of these did the whole work, and would look fast.
   const unfinished = run.stoppedEarly ? 'the agent was stopped before it was done, so only the cost counts' : events.some(({ type }) => type === 'agentfootprint.agent.turn_end') ? undefined : 'there is no answer, so only the cost counts';
-  if (unfinished !== undefined) return { runId, question, ...spent, steps, notKnown: [unfinished, ...why] };
+  if (unfinished !== undefined) return { runId, question, ...spent, leftOut: true, steps, notKnown: [unfinished, ...why] };
   const seconds = secondsOf(run);
   if (seconds === undefined) why.add('the time is not recorded');
   const numbers = known({

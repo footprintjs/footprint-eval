@@ -41,7 +41,7 @@ export function numberLines(numbers: Numbers | undefined, whose = ''): readonly 
   const { seconds, modelCalls, toolCalls, tokens, dollars } = numbers;
   const said = (what: Measure, value: number | undefined): string => (value === undefined ? `${names[what].name} not known` : what === 'seconds' || what === 'dollars' ? amountOf(what, value) : `${amountOf(what, value)} ${value === 1 ? names[what].name.replace(/s$/, '') : names[what].name}`);
   const time = seconds === undefined ? 'time not known' : `${amountOf('seconds', seconds.middle)} in the middle run of a question, and ${amountOf('seconds', seconds.slowest)} in the slowest run of all`;
-  const money = dollars && (dollars.together === undefined ? 'cost not known' : `${said('dollars', dollars.perRun)} a run, ${dollars.isAll ? '' : 'at least '}${amountOf('dollars', dollars.together)} together`);
+  const money = dollars && (dollars.together === undefined ? 'cost not known' : `${dollars.perRun === undefined ? 'cost of a run not known' : `${said('dollars', dollars.perRun)} a run`}, ${dollars.isAll ? '' : 'at least '}${amountOf('dollars', dollars.together)} together`);
   return [
     [`What it took${whose === '' ? '' : `, ${whose} version`}: ${time}`, `On average ${said('modelCalls', modelCalls)}, ${said('toolCalls', toolCalls)}, ${said('tokens', tokens)}`, ...(money === undefined ? [] : [money.replace(/^c/, 'C')])].join('. '),
     ...unknownLines(numbers).map((line) => `- ${line}`),

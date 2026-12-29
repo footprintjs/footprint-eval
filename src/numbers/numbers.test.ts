@@ -72,6 +72,12 @@ describe('what is not known', () => {
     expect(numbersOf([], prices, 1).dollars).not.toHaveProperty('together');
     expect(numbersOf([run('a')], prices, 2)).toMatchObject({ dollars: { perRun: expect.closeTo(0.00015, 12), together: expect.closeTo(0.00015, 12), isAll: false }, notKnown: [{ runs: 2 }] });
   });
+  it('is an average as soon as one run with an answer does not have the number, because the long runs are often the ones without it', () => {
+    const runs = [run('a'), run('a', { calls: [usage, {}] }), run('b')];
+    expect(without(numbersOf(runs, prices))).toEqual({ seconds: { middle: 1, slowest: 1 }, modelCalls: 5 / 4, toolCalls: 0, dollars: { together: expect.closeTo(0.00045, 12), isAll: false }, notKnown: [{ what: 'a model call has no token counts', runs: 1 }] });
+    // Nobody knows how long a run was that is not whole.
+    expect(without(numbersOf([run('a'), run('a', { more: { whole: false } })]))).toEqual({ notKnown: [{ what: 'the recording is not whole, so nothing of it counts here', runs: 1 }] });
+  });
   it('is 0 dollars only when the price is 0', () => expect(one({}, { m: { input: 0, output: 0 } }).dollars).toEqual({ perRun: 0, together: 0, isAll: true }));
   it('is the cost when there is no run at all, and not 0 dollars', () => expect(without(numbersOf([], prices))).toEqual({ dollars: { isAll: false }, notKnown: [] }));
   it('says nothing about a recording that is not whole, not even its steps', () => {
@@ -147,6 +153,33 @@ describe('two versions', () => {
   it.each([[7, true], [8, false]])('shares one time in 20 among all five numbers: %i questions asked once, twice as slow, may be chance: %s', (count, mayBeChance) => {
     const once = (factor: number) => numbersOf(Array.from({ length: count }, (_, at) => run(`q${String(at)}`, { seconds: factor * (1 + at) })), prices);
     expect(numberChanges(once(1), once(2))[0]).toMatchObject({ what: 'seconds', change: 'more', mayBeChance });
+  });
+  const sixteen = Array.from({ length: 16 }, (_, at) => `q${String(at)}`);
+  const cheap = (what: string, before: ReturnType<typeof numbersOf>, after: ReturnType<typeof numbersOf>) => numberChanges(before, after).find((one) => one.what === what);
+  it('does not call a version cheaper by those of its runs whose cost is known', () => {
+    const [dear, half] = [{ calls: [usage, usage] }, { calls: [usage] }];
+    // Half of the questions, and one run in five of a single one.
+    for (const [rounds, isUnknown] of [[1, (at: number) => at % 2 === 0], [5, (at: number, round: number) => at === 0 && round === 0]] as const) {
+      const all = (told: (at: number, round: number) => Told) => numbersOf(sixteen.flatMap((question, at) => Array.from({ length: rounds }, (_, round) => run(question, told(at, round)))), prices);
+      const [before, after] = [all(() => dear), all((at, round) => (isUnknown(at, round) ? { calls: [usage, {}, {}, {}, {}, {}] } : half))];
+      expect([cheap('tokens', before, all(() => half)), cheap('dollars', before, all(() => half))]).toMatchObject([{ change: 'less', mayBeChance: false }, { change: 'less', mayBeChance: false }]);
+      expect([cheap('tokens', before, after), cheap('dollars', before, after), cheap('dollars', after, before)]).toEqual([{ what: 'tokens', change: 'not known' }, { what: 'dollars', change: 'not known' }, { what: 'dollars', change: 'not known' }]);
+      expect(cheap('modelCalls', before, after)).toMatchObject({ before: 2 });
+    }
+    expect(cheap('dollars', numbersOf([...sixteen.map((question) => run(question, dear)), run('old', { calls: [{}] })], prices), numbersOf([...sixteen.map((question) => run(question, half)), run('new', { calls: [{}] })], prices))).toMatchObject({ change: 'less', mayBeChance: false });
+  });
+  it('does not call a version quicker by its short runs when the long ones were stopped or broke off', () => {
+    const five = (told: (round: number) => Told) => numbersOf(questions.flatMap((question) => Array.from({ length: 5 }, (_, round) => run(question, told(round)))), prices);
+    const [before, stopped, broke] = [five(() => ({ tools: 3 })), { tools: 9, more: { stoppedEarly: true } }, { tools: 9, hasEnd: false }];
+    for (const long of [stopped, broke]) {
+      expect(cheap('toolCalls', before, five((round) => (round < 3 ? long : { tools: 1 })))).toMatchObject({ before: 3, after: 1, change: 'less', mayBeChance: true });
+      expect(cheap('toolCalls', five((round) => (round < 3 ? long : { tools: 1 })), before)).toMatchObject({ change: 'more', mayBeChance: true });
+      // One of them changes nothing about what the others say clearly.
+      expect(cheap('toolCalls', before, five((round) => (round < 1 ? long : { tools: 1 })))).toMatchObject({ change: 'less', mayBeChance: false });
+    }
+    // A question that never got an answer counts too.
+    const once = (told: (at: number) => Told) => numbersOf(sixteen.map((question, at) => run(question, told(at))));
+    expect(cheap('toolCalls', once(() => ({ tools: 3 })), once((at) => (at < 6 ? stopped : { tools: 1 })))).toMatchObject({ change: 'less', questions: { thisWay: 10, of: 10 }, mayBeChance: true });
   });
   it('says what cannot be compared, and leaves out dollars when a side has no price', () => {
     const blind = numbersOf(questions.map((question) => run(question, { calls: [{}] })));

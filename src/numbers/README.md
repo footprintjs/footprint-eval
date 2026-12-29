@@ -23,8 +23,8 @@ Types: [`NumberChange`](changes.ts), [`Price`](price.ts), [`Prices`](price.ts), 
 - **`costOf`** ([price.ts](price.ts)): What one model call cost, or why nobody can know.
 - **`tookOf`** ([took.ts](took.ts)): Reads what one run took.
 - **`middleOf`** ([typical.ts](typical.ts)): The one in the middle.
-- **`byQuestion`** ([typical.ts](typical.ts)): Every known number of one kind, question by question.
+- **`byQuestion`** ([typical.ts](typical.ts)): One kind of number, question by question.
 - **`typicalOf`** ([typical.ts](typical.ts)): One number for all questions: of each question the middle run for seconds, and the average for everything else, and then the average of the questions.
 - **`unseenIn`** ([unseen.ts](unseen.ts)): Finds what AgentFootprint asked for itself without a step for it.
 
-Types: [`Unseen`](unseen.ts)
+Types: [`OneQuestion`](typical.ts), [`Unseen`](unseen.ts)

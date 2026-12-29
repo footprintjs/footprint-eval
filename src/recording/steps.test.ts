@@ -79,7 +79,8 @@ describe('the steps of a run', () => {
   it('does not count a try that a circuit breaker held back', () => {
     const held = (action: string): RecordedEvent => ({ type: 'agentfootprint.reliability.retried', payload: { action, errorKind: 'circuit-open' }, meta: { runtimeStageId: 'a' } });
     const [first, end] = asked('a');
-    expect(stepsOf([first!, held('retry-other'), end!])).toEqual([{ kind: 'model', tokens: { ...usage, thinking: 0 }, milliseconds: 505 }]);
+    // Another one answered, and nobody knows which. So nobody knows either how it counts what went through its cache.
+    expect(stepsOf([first!, held('retry-other'), end!])).toEqual([{ kind: 'model', milliseconds: 505 }]);
     expect(stepsOf([first!, held('retry'), end!])).toEqual([{ kind: 'model', model: 'm', tokens: { ...usage, thinking: 0 }, milliseconds: 505 }]);
   });
 
@@ -88,6 +89,15 @@ describe('the steps of a run', () => {
     expect(['gemini', 'gemini+retry', 'gemini|anthropic', 'anthropic', 'anthropic|gemini'].map((name) => { const step = from(name); return step?.kind === 'model' && step.tokens?.input; })).toEqual([100, 100, 100, 1000, 1000]);
     const fell: RecordedEvent = { type: 'agentfootprint.fallback.triggered', payload: { kind: 'provider', fallback: 'gemini' }, meta: { runtimeStageId: 'a' } };
     expect(stepsOf([event('llm_start', { model: 'm', provider: 'x|gemini' }, 'a'), fell, event('llm_end', { usage: { input: 1000, output: 1, cacheRead: 900 } }, 'a')])[1]).toMatchObject({ tokens: { input: 100 } });
+  });
+
+  it('does not know the tokens when something came out of a cache and nobody can tell how that was counted', () => {
+    const from = (provider: string | undefined, model: string | undefined, more: object = { cacheRead: 900 }) => (stepsOf([event('llm_start', { model, provider }, 'a'), event('llm_end', { usage: { input: 1000, output: 1, ...more } }, 'a')])[0] as { tokens?: { input: number } }).tokens?.input;
+    // Google's connection can have any other name, and then only the model gives it away.
+    expect([from('measured', 'gemini-x'), from('main|other', 'models/Gemini-X', { cacheWrite: 900 }), from('measured', undefined)]).toEqual([undefined, undefined, undefined]);
+    expect([from('measured', 'gemini-x', {}), from('measured', undefined, {})]).toEqual([1000, 1000]);
+    expect([from('measured', 'gemini-x', { cacheRead: 900, inputBasis: 'total' }), from('measured', 'gemini-x', { cacheRead: 900, inputBasis: 'fresh' })]).toEqual([100, 1000]);
+    expect([from('measured', 'claude-x'), from('anthropic', undefined), from('browser-anthropic+retry', undefined), from('bedrock|gemini', undefined)]).toEqual([1000, 1000, 1000, 1000]);
   });
 
   it('says how a tool ended, and how long it took also when it failed', () => {

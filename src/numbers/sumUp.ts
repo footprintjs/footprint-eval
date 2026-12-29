@@ -3,7 +3,7 @@ import type { Prices } from './price.js';
 import { tookOf, type RunNumbers } from './took.js';
 import { byQuestion, typicalOf, type Measure } from './typical.js';
 
-/** What one version took. It stands beside the results and never changes one. Every question counts the same, however often it was asked. */
+/** What one version took. It stands beside the results and never changes one. Every question counts the same, however often it was asked. A number that is missing in a run with an answer is not known for the version either. */
 export interface Numbers {
   /** Until the answer. `middle`: of each question its middle run, and the average of those. `slowest`: the slowest run of all. */
   readonly seconds?: { readonly middle: number; readonly slowest: number };
@@ -42,7 +42,9 @@ export function numbersOf(saved: readonly SavedRun[], prices?: Prices, unread = 
   const [slowest, reasons] = [runs.reduce((most, { seconds = 0 }) => Math.max(most, seconds), 0), [...Array.from({ length: unread }, () => 'the file was not read, so nothing of it counts here'), ...runs.flatMap(({ notKnown }) => notKnown)]];
   const typical = (what: Measure): number | undefined => {
     const questions = [...byQuestion(runs, what).values()];
-    return questions.length === 0 ? undefined : typicalOf(what, questions);
+    const answered = questions.flatMap(({ values }) => (values.length > 0 ? [values] : []));
+    // Without the runs that do not have the number, often the long ones, a version would look quick or cheap.
+    return answered.length === 0 || questions.some(({ missing }) => missing > 0) ? undefined : typicalOf(what, answered);
   };
   const [middle, modelCalls, toolCalls, tokens] = [typical('seconds'), typical('modelCalls'), typical('toolCalls'), typical('tokens')];
   return {

@@ -11,12 +11,22 @@ export function middleOf(values: readonly number[]): number {
 
 const meanOf = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-/** Every known number of one kind, question by question. */
-export function byQuestion(runs: readonly RunNumbers[], what: Measure): ReadonlyMap<string, readonly number[]> {
-  const all = new Map<string, number[]>();
+/** One kind of number, in every run of one question. */
+export interface OneQuestion {
+  readonly values: readonly number[];
+  /** How many runs came to no answer. Nobody knows what they would have taken. */
+  readonly leftOut: number;
+  /** How many others do not have this number. They are often the long ones, so the rest says nothing about the question. */
+  readonly missing: number;
+}
+
+/** One kind of number, question by question. */
+export function byQuestion(runs: readonly RunNumbers[], what: Measure): ReadonlyMap<string, OneQuestion> {
+  const all = new Map<string, OneQuestion>();
   for (const run of runs) {
+    const { values, leftOut, missing } = all.get(run.question) ?? { values: [], leftOut: 0, missing: 0 };
     const value = run[what];
-    if (value !== undefined) all.set(run.question, [...(all.get(run.question) ?? []), value]);
+    all.set(run.question, { values: value === undefined ? values : [...values, value], leftOut: leftOut + (run.leftOut === true ? 1 : 0), missing: missing + (value === undefined && run.leftOut !== true ? 1 : 0) });
   }
   return all;
 }
