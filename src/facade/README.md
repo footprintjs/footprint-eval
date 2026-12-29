@@ -6,7 +6,7 @@ The two functions you call. They check the cases, read the files, run the flowch
 
 The flowcharts are loaded when one of the two is called, so a program that only imports the library does not wait for them.
 
-Uses [`compare`](../compare), [`expectation`](../expectation), [`judge`](../judge), [`recording`](../recording), [`report`](../report), [`running`](../running), [`strategy`](../strategy).
+Uses [`compare`](../compare), [`expectation`](../expectation), [`judge`](../judge), [`numbers`](../numbers), [`recording`](../recording), [`report`](../report), [`running`](../running), [`strategy`](../strategy).
 
 ## What it offers
 
@@ -17,4 +17,5 @@ Types: [`Bring`](evaluate.ts), [`Evaluation`](evaluate.ts)
 
 ## What works inside
 
+- **`countWith`** ([countWith.ts](countWith.ts)): Prepares what the runs took, or nothing when nobody asked.
 - **`usualAtOnce`** ([evaluate.ts](evaluate.ts)): How many looks run at the same time when nobody says otherwise.

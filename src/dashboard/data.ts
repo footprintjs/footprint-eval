@@ -1,6 +1,9 @@
-import type { CaseResult, Verdicts } from '../judge/index.js';
-import { columnLines, leftOut, linesOf, inFull } from '../report/index.js';
+import type { Verdicts } from '../judge/index.js';
+import type { WithNumbers } from '../numbers/index.js';
+import { inFull } from '../report/index.js';
 import type { Cell, Verdict } from '../strategy/index.js';
+import { numbersIn, type PageNumbers, type PageTook } from './numbers.js';
+import { plain, versionOf, worseIn } from './version.js';
 
 /** One version of your agent, judged. */
 export interface Version {
@@ -9,7 +12,7 @@ export interface Version {
   /** What is special about it, in a sentence. */
   readonly about?: string;
   /** What `evaluate` gave back, or the same read from a JSON file. Judge all versions with the same strategies. */
-  readonly evaluation: Verdicts;
+  readonly evaluation: Verdicts & WithNumbers;
 }
 
 /** Everything the page shows, and nothing else: no recording and no list of expected answers. A reason may quote one. */
@@ -17,6 +20,8 @@ export interface PageData {
   readonly title: string;
   readonly columns: readonly string[];
   readonly versions: readonly PageVersion[];
+  /** Absent when no version was counted. */
+  readonly numbers?: PageNumbers;
 }
 
 export interface PageVersion {
@@ -29,39 +34,14 @@ export interface PageVersion {
   readonly rows: readonly PageRow[];
   /** What a reader has to know before trusting the page: strategies that broke down, files that were left out. */
   readonly remarks: readonly string[];
+  /** The questions that got worse since the first version, by the same rule as in `compareVersions`. The first version has none. */
+  readonly worse?: readonly string[];
 }
 
 export interface PageRow {
   readonly id: string;
   readonly question: string;
-  readonly runs: readonly { readonly answer?: string; readonly cells: readonly Omit<Cell, 'column'>[] }[];
-}
-
-const needsAPersonFirst: readonly string[] = ['wrong', 'contradiction', 'not tested', 'right'];
-
-/** Written out as in the text report, because on the page these words share a line with our own sentences. */
-const plain = (text: string): string => linesOf([text]);
-
-const rowOf = ({ id, runs }: CaseResult, question: string): PageRow => ({
-  id,
-  question,
-  runs: runs.map(({ answer, cells }) => ({ ...(answer !== undefined && { answer }), cells: cells.map(({ column: _, ...cell }) => cell) })),
-});
-
-function versionOf({ name, about = '', evaluation }: Version, questions: ReadonlyMap<string, string>): PageVersion {
-  const { cases, columns } = evaluation;
-  const sorted = [...cases].sort((a, b) => needsAPersonFirst.indexOf(a.result) - needsAPersonFirst.indexOf(b.result));
-  // By their ids, because a run whose question is in two cases stands in both.
-  const runs = new Set(cases.flatMap((one) => one.runs.flatMap(({ runId }) => runId ?? []))).size;
-  return {
-    name: plain(name),
-    about,
-    runs,
-    counts: columns.map(({ counts }) => counts),
-    rows: sorted.map((one) => rowOf(one, questions.get(one.id)!)),
-    // Only what the map cannot show.
-    remarks: [...(runs === 0 ? ['No saved run of this version asks any of these questions.'] : []), ...columnLines({ cases, columns: columns.filter(({ failed, sameEveryTime }) => failed > 0 || !sameEveryTime) }), ...leftOut(evaluation)].map(plain),
-  };
+  readonly runs: readonly { readonly answer?: string; readonly cells: readonly Omit<Cell, 'column'>[]; readonly took?: PageTook }[];
 }
 
 /** Picks out what the page shows. Refuses what would make a page that misleads. */
@@ -78,7 +58,9 @@ export function dataOf({ title = 'What did the agent get wrong?', versions }: { 
   const odd = versions.find((version) => columnsOf(version).join('\n') !== columns.join('\n'));
   if (odd !== undefined) throw new TypeError(`version "${odd.name}" was judged by other strategies than "${names[0]!}", so the two cannot stand side by side`);
   const questions = questionsOf(versions);
-  return { title, columns: columns.map(plain), versions: versions.map((version) => versionOf(version, questions)) };
+  const numbers = numbersIn(versions.map(({ name, evaluation }) => ({ name: plain(name), numbers: evaluation.numbers })));
+  const shown = versions.map((version, at) => ({ ...versionOf(version, questions), ...(at > 0 && { worse: worseIn(versions[0]!, version) }) }));
+  return { title, columns: columns.map(plain), versions: shown, ...(numbers && { numbers }) };
 }
 
 /**

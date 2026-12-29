@@ -3,8 +3,9 @@
  *
  * It decides nothing. Line breaks and control characters from a file are written out, so that no tool or model can add a line to a report.
  */
-export { changesText } from './changes.js';
+export { changesText, type NumberedChanges } from './changes.js';
 export { columnLines } from './columns.js';
 export { evaluationText } from './evaluation.js';
 export { leftOut } from './leftOut.js';
 export { countOf, inFull, linesOf } from './lines.js';
+export { amountOf, digitsApart, digitsOf, unknownLines, wordFor } from './numbers.js';

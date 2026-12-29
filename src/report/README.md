@@ -6,7 +6,7 @@ The results as plain text, with the cases that need a person first. It also says
 
 It decides nothing. Line breaks and control characters from a file are written out, so that no tool or model can add a line to a report.
 
-Uses [`compare`](../compare), [`difference`](../difference), [`judge`](../judge), [`strategy`](../strategy). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`patterns`](../patterns), [`people`](../people).
+Uses [`compare`](../compare), [`difference`](../difference), [`judge`](../judge), [`numbers`](../numbers), [`strategy`](../strategy). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`patterns`](../patterns), [`people`](../people), [`release`](../release).
 
 ## What it offers
 
@@ -17,8 +17,17 @@ Uses [`compare`](../compare), [`difference`](../difference), [`judge`](../judge)
 - **`countOf`** ([lines.ts](lines.ts)): `1 case`, `2 cases`.
 - **`inFull`** ([lines.ts](lines.ts)): A question with what was asked before it, when the case says so.
 - **`linesOf`** ([lines.ts](lines.ts)): Puts lines together.
+- **`amountOf`** ([numbers.ts](numbers.ts)): The same with its unit: `1.93 s`, `0.000267 dollars`.
+- **`digitsApart`** ([numbers.ts](numbers.ts)): How many digits it takes until two numbers read differently, at least three.
+- **`digitsOf`** ([numbers.ts](numbers.ts)): A number with three digits that count: `1.93`, `0.000267`.
+- **`unknownLines`** ([numbers.ts](numbers.ts)): What is not known, and in how many runs.
+- **`wordFor`** ([numbers.ts](numbers.ts)): `slower`, `cheaper` and so on, but only when luck would rarely make such a difference.
+
+Types: [`NumberedChanges`](changes.ts)
 
 ## What works inside
 
 - **`objections`** ([columns.ts](columns.ts)): What the strategies you brought object to in one case, each with its first reason.
 - **`shifts`** ([columns.ts](columns.ts)): The columns in which one case got worse or better, honesty included.
+- **`numberLines`** ([numbers.ts](numbers.ts)): What one version took.
+- **`shiftLines`** ([numbers.ts](numbers.ts)): What the new version takes more or less of, the clear differences first.

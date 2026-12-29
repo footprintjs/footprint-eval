@@ -8,7 +8,7 @@ Honesty and the strategies you bring are compared column by column. They never c
 
 Shares are compared, not the worst run, so more runs on one side do not make it look worse. A case that broke is compared with the old runs that were right, so a fault that showed now and then before does not pass for noise.
 
-Uses [`chance`](../chance), [`difference`](../difference), [`expectation`](../expectation), [`judge`](../judge), [`recording`](../recording), [`repeats`](../repeats), [`strategy`](../strategy). Used by [`facade`](../facade), [`report`](../report).
+Uses [`chance`](../chance), [`change`](../change), [`difference`](../difference), [`expectation`](../expectation), [`judge`](../judge), [`recording`](../recording), [`repeats`](../repeats), [`strategy`](../strategy). Used by [`facade`](../facade), [`release`](../release), [`report`](../report).
 
 ## Its steps
 
@@ -74,19 +74,12 @@ What every step does:
 
 - **`compareChart`** ([chart.ts](chart.ts)): Two whole evaluations inside one flowchart, then case by case what changed and where it started.
 
-Types: [`CaseChange`](chart.ts), [`Changes`](chart.ts), [`Change`](changeRules.ts), [`ColumnChange`](columns.ts), [`ColumnTally`](columns.ts), [`Tally`](tally.ts)
+Types: [`CaseChange`](chart.ts), [`Changes`](chart.ts), [`ColumnChange`](columns.ts), [`ColumnTally`](columns.ts), [`Change`](../change/changeRules.ts), [`Tally`](../change/tally.ts)
 
 ## What works inside
 
-- **`changeRules`** ([changeRules.ts](changeRules.ts)): What happened to a case, as a table.
-- **`cannotTell`** ([changeRules.ts](changeRules.ts)): What is said when no rule fits.
-- **`changes`** ([changeRules.ts](changeRules.ts)): Everything that can happen to a case, in the order in which it is counted.
-- **`sentenceFor`** ([changeRules.ts](changeRules.ts)): The same rules in the words of the flowchart.
 - **`changeOf`** ([chart.ts](chart.ts)): What happened to one case, as a flowchart, so the record says which rule decided.
 - **`columnChanges`** ([columns.ts](columns.ts)): Every column but correctness, which is the change of the case itself.
 - **`pairUp`** ([pair.ts](pair.ts)): Puts one case of both versions side by side: its results, its tallies, and where the runs part ways.
-- **`tallyOf`** ([tally.ts](tally.ts)): Counts the runs of one case by their result.
-- **`wasJudged`** ([tally.ts](tally.ts)): Is there a run that is right or wrong?
-- **`shareNow`** ([tally.ts](tally.ts)): Is the new version right less often, more often, or equally often?
 
-Types: [`ChangeFacts`](changeRules.ts), [`Pair`](pair.ts), [`Share`](tally.ts)
+Types: [`Pair`](pair.ts)

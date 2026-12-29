@@ -1,14 +1,13 @@
 import { decide, flowChart, type TypedScope } from 'footprintjs';
 
 import { mayBeChance } from '../chance/index.js';
+import { cannotTell, changeRules, changes, factsOf, sentenceFor, type Change, type ChangeFacts } from '../change/index.js';
 import type { Case } from '../expectation/index.js';
 import { judgeChart, type Verdicts } from '../judge/index.js';
 import type { readAll } from '../recording/index.js';
 import { whatRepeats, type Pattern } from '../repeats/index.js';
 import type { Strategy } from '../strategy/index.js';
-import { cannotTell, changeRules, changes, sentenceFor, type Change, type ChangeFacts } from './changeRules.js';
 import { pairUp, type Pair } from './pair.js';
-import { shareNow, wasJudged } from './tally.js';
 
 export interface CaseChange extends Pair {
   readonly change: Change;
@@ -44,13 +43,7 @@ interface PairState extends ChangeFacts {
 
 /** What happened to one case, as a flowchart, so the record says which rule decided. */
 export const changeOf = () => {
-  const chart = flowChart<PairState>('Put the two results side by side', (scope) => {
-    const { before, after, runs } = scope.item;
-    scope.tested = wasJudged(runs.before) && wasJudged(runs.after);
-    scope.share = shareNow(runs.before, runs.after);
-    scope.allRight = before === 'right' && after === 'right';
-    scope.wasWrong = runs.before.wrong > 0;
-  }, 'pair', { description: 'How often each version was right about this question' })
+  const chart = flowChart<PairState>('Put the two results side by side', (scope) => void Object.assign(scope, factsOf(scope.item)), 'pair', { description: 'How often each version was right about this question' })
     .addDeciderFunction('What changed?', (scope) => decide(scope, [...changeRules], cannotTell), 'change', 'Take the first rule that fits');
   for (const change of changes) {
     chart.addFunctionBranch(change, change, (scope: TypedScope<PairState>): CaseChange => {

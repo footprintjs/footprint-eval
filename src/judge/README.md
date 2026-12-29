@@ -8,7 +8,7 @@ The first rule that fits decides, and the second drawing shows all of them. Ever
 
 Correctness and honesty are the first two columns, and every strategy you bring adds one. They only stand beside the result. No column can change it.
 
-Uses [`expectation`](../expectation), [`honesty`](../honesty), [`recording`](../recording), [`strategy`](../strategy), [`wording`](../wording). Used by [`aiJudge`](../aiJudge), [`compare`](../compare), [`dashboard`](../dashboard), [`facade`](../facade), [`people`](../people), [`report`](../report).
+Uses [`expectation`](../expectation), [`honesty`](../honesty), [`recording`](../recording), [`strategy`](../strategy), [`wording`](../wording). Used by [`aiJudge`](../aiJudge), [`change`](../change), [`compare`](../compare), [`dashboard`](../dashboard), [`facade`](../facade), [`people`](../people), [`release`](../release), [`report`](../report).
 
 ## Its steps
 

@@ -36,7 +36,8 @@ export interface Recording {
 export interface RecordedEvent {
   readonly type: string;
   readonly payload?: unknown;
-  readonly meta?: { readonly subflowPath?: readonly string[] };
+  /** `runtimeStageId` names the step of the run, and is the same at its start and at its end. */
+  readonly meta?: { readonly subflowPath?: readonly string[]; readonly runtimeStageId?: string; readonly runOffsetMs?: number };
 }
 
 /** A file this library will not judge, and why. Never dropped in silence. */
@@ -51,4 +52,5 @@ export type RefusedWhy =
   | 'a recording format this version does not know'
   | 'no question is recorded'
   | 'the same run was given twice'
+  | 'another run has the same id'
   | 'more than one agent or turn answered';

@@ -1,8 +1,10 @@
 import type { CaseChange, Changes, Tally } from '../compare/index.js';
 import type { Difference } from '../difference/index.js';
+import type { NumberChange, WithNumbers } from '../numbers/index.js';
 import { columnLines, shifts } from './columns.js';
 import { leftOut } from './leftOut.js';
 import { countOf, linesOf } from './lines.js';
+import { numberLines, shiftLines } from './numbers.js';
 
 const some = (places: readonly string[]): string => [...places.slice(0, 5), ...(places.length > 5 ? [`and ${String(places.length - 5)} more`] : [])].join(', ');
 
@@ -34,8 +36,11 @@ function place({ change, difference }: CaseChange): string {
   return change === 'still right' ? 'it differs only where the old runs differ too' : `it differs only where the old runs differ too, so look there: ${some(difference.varying)}`;
 }
 
+/** A comparison, and what both versions took when you asked for it. */
+export type NumberedChanges = Changes & { readonly before: WithNumbers; readonly after: WithNumbers; readonly numbers?: readonly NumberChange[] };
+
 /** A comparison as plain text, broken cases first. */
-export function changesText({ before: old, after: now, cases, counts, sharedPlaces }: Changes): string {
+export function changesText({ before: old, after: now, cases, counts, sharedPlaces, numbers }: NumberedChanges): string {
   const order = ['broke', 'cannot tell', 'still wrong', 'fixed', 'still right'];
   const lines = [...cases]
     .sort((a, b) => order.indexOf(a.change) - order.indexOf(b.change))
@@ -55,6 +60,9 @@ export function changesText({ before: old, after: now, cases, counts, sharedPlac
     ...sharedPlaces.filter(({ seenIn }) => seenIn.length > 1).map(({ what, seenIn }) => `${String(seenIn.length)} broken cases start at the same place, ${what}: ${seenIn.join(', ')}`),
     ...columnLines(old, 'old'),
     ...columnLines(now, 'new'),
+    ...shiftLines(numbers),
+    ...numberLines(old.numbers, 'old'),
+    ...numberLines(now.numbers, 'new'),
     ...leftOut(old, 'old'),
     ...leftOut(now, 'new'),
   ]);

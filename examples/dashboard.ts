@@ -4,7 +4,7 @@ import { evaluate } from '../src/index.js';
 import { cases, runsOf, type Version } from './siteAgent.js';
 import { helpful, short, tone } from './strategies.js';
 
-const judged = async (version: Version) => evaluate({ cases, runs: await runsOf(version), strategies: [short, helpful, tone] });
+const judged = async (version: Version) => evaluate({ cases, runs: await runsOf(version), strategies: [short, helpful, tone], numbers: true });
 
 const board = await serveDashboard({
   versions: [
