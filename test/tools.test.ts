@@ -21,10 +21,12 @@ interface Setting {
   readonly broken?: (site: string) => boolean;
   /** AgentFootprint's rules around every call of a tool. */
   readonly rules?: readonly ToolMiddleware[];
+  /** What the tool itself does when the model leaves out the page. */
+  readonly page?: { readonly assume: number } | { readonly ask: string; readonly choices: readonly number[] };
 }
 /** An agent whose tool always finds the same, whatever it is asked for, as a careless tool would. Another tool finds nothing. */
-function agentThat(asked: readonly object[], { redact, broken = () => false, rules = [] }: Setting = {}) {
-  const readSite = defineTool({ name: 'read_site', description: 'Read one site', inputSchema: { type: 'object', properties: { site: { type: 'string' }, page: { type: 'number' } } }, execute: ({ site }: { site: string }) => { if (broken(site)) throw new Error('no power, last seen 38115'); return { heat: 38115 }; } });
+function agentThat(asked: readonly object[], { redact, broken = () => false, rules = [], page }: Setting = {}) {
+  const readSite = defineTool({ name: 'read_site', description: 'Read one site', inputSchema: { type: 'object', properties: { site: { type: 'string' }, page: { type: 'number' } } }, ...(page && { askOrAssume: { page } }), execute: ({ site }: { site: string }) => { if (broken(site)) throw new Error('no power, last seen 38115'); return { heat: 38115 }; } });
   const incidents = defineTool({ name: 'incidents', description: 'What went wrong', inputSchema: { type: 'object', properties: {} }, execute: () => null });
   const calls = asked.map((args, at) => ({ toolCalls: [{ id: `call-${String(at)}`, name: 'nothing' in args ? 'incidents' : 'read_site', args: 'nothing' in args ? {} : args }] }));
   const answer = { content: 'East is at 38115.' };
@@ -116,6 +118,27 @@ describe('the column "backed"', () => {
   });
   it('cannot tell as soon as one call waited for a person, also beside others', async () =>
     expect(await cellOf(await approved([{ site: 'East' }, { site: 'North' }], [], (site) => site === 'North'))).toMatchObject({ verdict: 'cannot tell', why: 'footprint-eval does not know with which input read_site ran' }));
+  it('cannot tell when the tool filled in a part itself, because the agent was told and the judge would not be', async () => {
+    const before = sent.length;
+    const unknown = { verdict: 'cannot tell', why: 'footprint-eval does not know with which input read_site ran' };
+    expect(await cellOf(await run([{ site: 'East' }], { page: { assume: 2 } }))).toMatchObject(unknown);
+    // A person is asked for the missing part, and the run goes on with the answer.
+    const agent = agentThat([{ site: 'East' }], { page: { ask: 'Which page?', choices: [1, 2] } });
+    const recorder = recordRun(agent as never);
+    const paused = (await agent.run({ message: question })) as RunnerPauseOutcome;
+    const { requestId, fields } = (paused as unknown as { awaitingInput: { requestId: string; fields: readonly { id: string }[] } }).awaitingInput;
+    await agent.resume(paused.checkpoint, { requestId, values: { [fields[0]!.id]: 2 } });
+    recorder.stop();
+    const asked = JSON.parse(JSON.stringify(buildRecordingEnvelope(recorder, { run: { complete: true, runId: 'run-2' } }))) as unknown;
+    expect(JSON.stringify(asked)).toContain('was chosen by the person when asked');
+    expect(await cellOf(asked)).toMatchObject(unknown);
+    expect(sent).toHaveLength(before);
+  });
+  it('is asked when the agent named that part itself, and when a rule of the agent added something else', async () => {
+    const tenant: ToolMiddleware = { name: 'tenant', onToolCall: ({ args }) => allow({ ...args, tenant: 't-1' }, 'who asks') };
+    expect(await cellOf(await run([{ site: 'East', page: 3 }], { page: { assume: 2 }, rules: [tenant] }))).toMatchObject({ verdict: 'good' });
+    expect(JSON.parse(sent.at(-1)!)).toMatchObject({ tools: [{ input: { site: 'East', page: 3 }, returned: { heat: 38115 } }] });
+  });
   it('needs no known answer', async () => {
     const open = await evaluate({ cases: [{ id: 'open', question, expect: { unknown: true } }], runs: [await run([{ site: 'East' }])], strategies });
     expect(open.cases[0]).toMatchObject({ result: 'not tested', runs: [{ because: 'answer-unknown', cells: expect.arrayContaining([expect.objectContaining({ column: 'backed', verdict: 'good' })]) }] });
