@@ -26,7 +26,7 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   compare: ['chance', 'change', 'difference', 'expectation', 'judge', 'recording', 'repeats', 'strategy'],
   report: ['compare', 'difference', 'judge', 'numbers', 'strategy'],
   patterns: ['difference', 'recording', 'repeats', 'report', 'running'],
-  aiJudge: ['criteria', 'judge', 'running', 'strategy'],
+  aiJudge: ['criteria', 'judge', 'recording', 'running', 'strategy'],
   people: ['criteria', 'judge', 'page', 'recording', 'report', 'running', 'strategy'],
   collect: ['expectation', 'recording'],
   dashboard: ['change', 'judge', 'numbers', 'page', 'people', 'report', 'strategy'],

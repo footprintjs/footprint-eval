@@ -10,6 +10,11 @@ export interface ToolEvent {
   readonly entered?: unknown;
   readonly notExecuted?: unknown;
   readonly notDispatched?: unknown;
+  readonly args?: unknown;
+  readonly argument?: unknown;
+  readonly changedArgKeys?: unknown;
+  readonly result?: unknown;
+  readonly modelResult?: unknown;
 }
 
 /** A tool that was refused, never started, threw, or reported a failure did not work, whatever text it left behind. */

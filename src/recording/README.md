@@ -8,7 +8,7 @@ AgentFootprint adds its honesty line below the answer. It is taken off again, wi
 
 A file it cannot judge is named with its reason, never skipped in silence. This version judges runs of one agent answering one question.
 
-Uses no other folder. Used by [`collect`](../collect), [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`numbers`](../numbers), [`patterns`](../patterns), [`people`](../people), [`strategy`](../strategy).
+Uses no other folder. Used by [`aiJudge`](../aiJudge), [`collect`](../collect), [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`numbers`](../numbers), [`patterns`](../patterns), [`people`](../people), [`strategy`](../strategy).
 
 ## What it offers
 
@@ -17,10 +17,11 @@ Uses no other folder. Used by [`collect`](../collect), [`compare`](../compare), 
 - **`isHidden`** ([hidden.ts](hidden.ts)): Were the contents of this run hidden when it was saved?
 - **`stepsOf`** ([steps.ts](steps.ts)): Every call of a model and of a tool, in the order in which they started.
 - **`toolCalls`** ([tools.ts](tools.ts)): Every call of a tool that started, in order.
+- **`workedCalls`** ([tools.ts](tools.ts)): Every call of a tool that worked, in the order in which they ended.
 - **`FORMAT`** ([read.ts](read.ts)): The marker `persistRecording` writes.
 - **`readRecording`** ([read.ts](read.ts)): One parsed file from `persistRecording`, read as the facts an evaluation needs, or the reason it cannot be.
 
-Types: [`ModelStep`](steps.ts), [`Step`](steps.ts), [`ToolStep`](steps.ts), [`Tokens`](tokens.ts), [`ToolCall`](tools.ts), [`RecordedEvent`](types.ts), [`Recording`](types.ts), [`Refused`](types.ts), [`RefusedWhy`](types.ts), [`SavedRun`](types.ts)
+Types: [`ModelStep`](steps.ts), [`Step`](steps.ts), [`ToolStep`](steps.ts), [`Tokens`](tokens.ts), [`ToolCall`](tools.ts), [`WorkedCall`](tools.ts), [`RecordedEvent`](types.ts), [`Recording`](types.ts), [`Refused`](types.ts), [`RefusedWhy`](types.ts), [`SavedRun`](types.ts)
 
 ## What works inside
 

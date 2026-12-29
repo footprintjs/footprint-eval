@@ -61,6 +61,10 @@ step_judge --> step_stopped_early
 step_stopped_early["not tested (stopped-early)"]
 step_judge --> step_tool_not_used
 step_tool_not_used["not tested (tool-not-used)"]
+step_judge --> step_input_not_known
+step_input_not_known["not tested (input-not-known)"]
+step_judge --> step_other_input
+step_other_input["not tested (other-input)"]
 step_judge --> step_always_the_same
 step_always_the_same["not tested (always-the-same)"]
 step_judge --> step_earned
@@ -84,6 +88,8 @@ What every step does:
 - **not tested (answer-unknown)**: The result is not tested: nobody has said yet what the right answer is.
 - **not tested (stopped-early)**: The result is not tested: the words are right, but the agent was stopped before it was done.
 - **not tested (tool-not-used)**: The result is not tested: the words are right, but a tool it must use did not both run and work.
+- **not tested (input-not-known)**: The result is not tested: the words are right, but footprint-eval does not know with which input a tool ran.
+- **not tested (other-input)**: The result is not tested: the words are right, but a tool it must use worked only with another input.
 - **not tested (always-the-same)**: The result is not tested: the agent gives this same answer to every question, so it shows nothing.
 - **right (earned)**: The result is right: the expected answer, from a whole run, and every tool it must use ran and worked.
 - **not tested (fact-missing)**: The result is not tested: no rule fits, because a fact is missing.

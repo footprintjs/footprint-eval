@@ -22,7 +22,8 @@ function admitted(ask: readonly JudgeColumn[]): JudgeData['columns'] {
   const names = columns.map(({ name }) => name.trim().toLowerCase());
   const twice = columns.find((_, at) => names.indexOf(names[at]!) < at);
   if (twice !== undefined) throw new InvalidPeopleError(`two columns are called "${twice.name}"`);
-  const compares = columns.find(({ seesExpected }) => seesExpected);
+  const [compares, needsTools] = [columns.find(({ seesExpected }) => seesExpected), columns.find(({ seesTools }) => seesTools)];
+  if (needsTools !== undefined) throw new InvalidPeopleError(`the column "${needsTools.name}" compares with what the tools returned, and the page does not show that`);
   if (compares !== undefined) throw new InvalidPeopleError(`the column "${compares.name}" compares with what the case expects, and the page does not show that`);
   return columns.map((column) => ({ name: column.name, asks: column.asks, good: column.good, bad: column.bad, cannotTell: column.cannotTell ?? whenUnsure, words: wordsOf(column) }));
 }

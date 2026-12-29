@@ -18,7 +18,7 @@ export interface JudgeSettings {
   readonly price: Price;
   /** The most this judge may spend, in dollars, over all its columns and until your program ends. */
   readonly limit: number;
-  /** A folder. Every verdict becomes one file in it, and is never paid for again. The files hold the questions and answers. */
+  /** A folder. Every verdict becomes one file in it, and is never paid for again. The files hold everything that was sent: the questions, the answers, and for a column that sees them also what the case expects and what the tools returned. */
   readonly savedIn: string;
   /** The longest reply, thinking included, 4,000 tokens unless you say otherwise. A reply that is cut off gives no verdict. */
   readonly maxTokens?: number;
