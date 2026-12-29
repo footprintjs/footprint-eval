@@ -46,7 +46,9 @@ function triesAgain(type: string, { action, kind }: Bag): 'same' | 'other' | und
 function helpersOf(type: string, payload: Bag): readonly ModelStep[] {
   if (type === `${start}memory.strategy_applied`) {
     const { summarizerCalled, usage, ...rest } = bagOf(payload['scoreEvidence']);
-    return summarizerCalled === true ? [{ ...modelOf(rest), helps: 'memory', ...tokensOf(usage) }] : [];
+    // Only what was read and written is kept here. A Gemini model counts its thinking beside that, so its tokens are not known.
+    const isLess = /gemini/i.test(String(rest['model']));
+    return summarizerCalled === true ? [{ ...modelOf(rest), helps: 'memory', ...(!isLess && tokensOf(usage)) }] : [];
   }
   if (type !== `${start}skill.turn_routed`) return [];
   // It says that a model was asked, but not which one, and not whether it had to be asked twice.

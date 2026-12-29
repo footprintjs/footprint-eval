@@ -25,6 +25,6 @@ Types: [`NumberChange`](changes.ts), [`Price`](price.ts), [`Prices`](price.ts), 
 - **`middleOf`** ([typical.ts](typical.ts)): The one in the middle.
 - **`byQuestion`** ([typical.ts](typical.ts)): Every known number of one kind, question by question.
 - **`typicalOf`** ([typical.ts](typical.ts)): One number for all questions: of each question the middle run for seconds, and the average for everything else, and then the average of the questions.
-- **`unseenIn`** ([unseen.ts](unseen.ts)): Finds what AgentFootprint asked for itself and keeps in the state of the run, not among its steps.
+- **`unseenIn`** ([unseen.ts](unseen.ts)): Finds what AgentFootprint asked for itself without a step for it.
 
 Types: [`Unseen`](unseen.ts)

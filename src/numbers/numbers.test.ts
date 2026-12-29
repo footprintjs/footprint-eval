@@ -144,6 +144,10 @@ describe('two versions', () => {
     const [before, now] = [numbersOf(ten.flatMap((at) => many(`q${String(at)}`, 5, 1 + at))), numbersOf(ten.flatMap((at) => many(`q${String(at)}`, 5, at >= 6 ? 3 * (1 + at) : 1 + at - 0.005)))];
     expect(numberChanges(before, now)[0]).toMatchObject({ what: 'seconds', change: 'more', mayBeChance: false });
   });
+  it.each([[7, true], [8, false]])('shares one time in 20 among all five numbers: %i questions asked once, twice as slow, may be chance: %s', (count, mayBeChance) => {
+    const once = (factor: number) => numbersOf(Array.from({ length: count }, (_, at) => run(`q${String(at)}`, { seconds: factor * (1 + at) })), prices);
+    expect(numberChanges(once(1), once(2))[0]).toMatchObject({ what: 'seconds', change: 'more', mayBeChance });
+  });
   it('says what cannot be compared, and leaves out dollars when a side has no price', () => {
     const blind = numbersOf(questions.map((question) => run(question, { calls: [{}] })));
     expect(numberChanges(old, blind).map(({ what, change }) => [what, change])).toEqual([['seconds', expect.any(String)], ['modelCalls', 'same'], ['toolCalls', 'less'], ['tokens', 'not known']]);

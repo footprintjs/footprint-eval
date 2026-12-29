@@ -27,6 +27,18 @@ describe('the steps of a run', () => {
     ['a hidden count', { usage: '[REDACTED]' }],
   ])('has no tokens with %s', (_, end) => expect(only(end)).toEqual({ kind: 'model', model: 'm' }));
 
+  it('counts thinking beside the output, unless the provider says that these are its final counts', () => {
+    const told = { input: 5, output: 9, thinking: 4 };
+    expect([only({ usage: told }), only({ usage: { ...told, final: true } }), only({ usage: { ...told, final: false } })]).toMatchObject([{ tokens: { output: 9, thinking: 4 } }, { tokens: { output: 9, thinking: 0 } }, { tokens: { thinking: 4 } }]);
+  });
+  it('takes what went through the cache out of the input when the provider says that it is in there', () => {
+    const told = { input: 100, output: 1, cacheRead: 60, cacheWrite: 30 };
+    expect([only({ usage: { ...told, inputBasis: 'total' } }), only({ usage: { ...told, inputBasis: 'fresh' } }), only({ usage: told })]).toMatchObject([{ tokens: { input: 10 } }, { tokens: { input: 100 } }, { tokens: { input: 100 } }]);
+  });
+  it('believes a provider that says how it counts more than its name', () => {
+    const from = (inputBasis?: string) => stepsOf([event('llm_start', { model: 'm', provider: 'gemini' }, 'a'), event('llm_end', { usage: { input: 1000, output: 1, cacheRead: 900, inputBasis } }, 'a')])[0];
+    expect([from(), from('total'), from('fresh')]).toMatchObject([{ tokens: { input: 100 } }, { tokens: { input: 100 } }, { tokens: { input: 1000 } }]);
+  });
   it('counts input that came only out of the cache', () => expect(only({ usage: { input: 0, output: 1, cacheRead: 9 } })).toMatchObject({ tokens: { input: 0, cacheRead: 9 } }));
 
   it('knows nothing about a call that never ended, and does not give it the counts of the next one', () => {

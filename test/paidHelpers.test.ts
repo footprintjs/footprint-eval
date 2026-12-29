@@ -19,8 +19,9 @@ describe('a paid call that is easy to miss', () => {
     const numbers = await choosing(llmClassifier(paid, { model: 'dear' }));
     expect(paid.asked).toBeGreaterThan(0);
     expect(numbers.runs[0]!.steps).toMatchObject([{ kind: 'model', helps: 'skill' }, { kind: 'model', model: 'cheap' }]);
-    expect(numbers).toMatchObject({ dollars: { together: expect.closeTo(one, 12), isAll: false }, notKnown: [{ what: uncounted, runs: 1 }] });
+    expect(numbers).toMatchObject({ dollars: { together: expect.closeTo(one, 12), isAll: false }, notKnown: [{ what: uncounted, runs: 1 }, { what: 'a model was asked which skill fits, and it is not recorded how often', runs: 1 }] });
     expect(numbers.dollars).not.toHaveProperty('perRun');
+    expect(numbers).not.toHaveProperty('modelCalls');
   });
   it('is your own way to choose the skill, because the recording does not say what it did', async () => {
     const numbers = await choosing({ name: 'my-own', score: (_, candidates) => candidates.map(({ id }) => ({ id, score: 1 })) });
@@ -50,7 +51,8 @@ describe('a paid call that is easy to miss', () => {
     const facts = { ...usual, ...factPipeline({ store, extractor: llmFactExtractor({ provider: paid }) }) } as unknown as typeof usual;
     const numbers = await numbersIn(await record(provider(), (builder) => builder.memory(facts)));
     expect(paid.asked).toBe(1);
-    expect(numbers).toMatchObject({ modelCalls: 1, dollars: { together: expect.closeTo(one, 12), isAll: false } });
+    expect(numbers).toMatchObject({ dollars: { together: expect.closeTo(one, 12), isAll: false } });
+    expect(numbers).not.toHaveProperty('modelCalls');
     expect(numbers.notKnown).toEqual([{ what: expect.stringContaining('facts were drawn out for a memory'), runs: 1 }]);
   });
 });

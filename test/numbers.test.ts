@@ -60,6 +60,7 @@ describe('evaluate with numbers', () => {
     const judge = vi.fn(() => ({ verdict: 'good' as const, why: 'x' }));
     const wrong = { cases, strategies: [{ name: 'paid', judge }], numbers: { price: { scripted: { input: -1, output: 5 } } } };
     await expect(evaluate({ ...wrong, runs: once })).rejects.toThrow('0 or more');
+    for (const numbers of [null, 1, 'yes']) await expect(evaluate({ cases, runs: once, numbers: numbers as never })).rejects.toThrow('numbers must be true, or { price }');
     await expect(compareVersions({ ...wrong, before: once, after: once })).rejects.toThrow('0 or more');
     expect(judge).not.toHaveBeenCalled();
   });

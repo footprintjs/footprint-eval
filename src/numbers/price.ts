@@ -11,7 +11,7 @@ export interface Price {
   readonly cacheRead?: number;
   /** For input that was written into the cache. Usually a little dearer. */
   readonly cacheWrite?: number;
-  /** For thinking that the provider reports apart. Give 0 when it is counted in the output already. */
+  /** For thinking that the provider reports beside the output. Give 0 when you know that the output holds it already. */
   readonly thinking?: number;
 }
 
@@ -37,11 +37,13 @@ export function admitPrices(prices: unknown): Prices {
 }
 
 /** What one model call cost, or why nobody can know. Never a guess, and never 0 for something unknown. */
-export function costOf({ model, tokens }: ModelStep, prices: Prices): { readonly dollars: number } | { readonly why: string } {
+export function costOf({ model, tokens, helps }: ModelStep, prices: Prices): { readonly dollars: number } | { readonly why: string } {
   if (tokens === undefined) return { why: 'a model call has no token counts' };
   if (model === undefined) return { why: 'a model call does not say which model it was' };
   if (!Object.hasOwn(prices, model)) return { why: `there is no price for ${model}` };
   const price = prices[model]!;
+  // AgentFootprint does not keep what was thought for a summary, and this price says that it costs something.
+  if (helps === 'memory' && price.thinking !== undefined && price.thinking > 0) return { why: `how much ${model} thought for a summary is not recorded` };
   const used = (Object.keys(kinds) as (keyof Tokens)[]).filter((kind) => tokens[kind] > 0);
   const missing = used.find((kind) => price[kind] === undefined);
   if (missing !== undefined) return { why: `the price of ${model} has none for ${kinds[missing]}` };

@@ -14,7 +14,7 @@ export interface RunNumbers {
   readonly seconds?: number;
   readonly modelCalls?: number;
   readonly toolCalls?: number;
-  /** Read and written together, whether they went through a cache or not. */
+  /** Read, thought and written together, whether they went through a cache or not. */
   readonly tokens?: number;
   readonly dollars?: number;
   /** What its known steps cost, also when it came to no answer. `isAll` is false when the cost of something is not known. */
@@ -65,9 +65,9 @@ export function tookOf(run: SavedRun, prices?: Prices): RunNumbers {
   if (seconds === undefined) why.add('the time is not recorded');
   const numbers = known({
     seconds,
-    modelCalls: models.length === 0 ? undefined : models.length + unseen.calls,
+    modelCalls: models.length === 0 || unseen.calls === undefined ? undefined : models.length + unseen.calls,
     toolCalls: steps.length - models.length,
-    tokens: sumOf(parts.map(({ tokens }) => tokens && tokens.input + tokens.output + tokens.cacheRead + tokens.cacheWrite)),
+    tokens: sumOf(parts.map(({ tokens }) => tokens && Object.values(tokens).reduce((sum, count) => sum + count, 0))),
     dollars,
   });
   return { runId, question, ...numbers, ...spent, steps, notKnown: [...why] };
