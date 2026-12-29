@@ -12,4 +12,6 @@ export interface JudgeColumn {
   readonly cannotTell?: string;
   /** Show an AI judge what the case expects (`says` and `neverSays`) too. Otherwise it does not know the right answer. */
   readonly seesExpected?: boolean;
+  /** Show an AI judge what the tools returned during the run too, and what they were asked for. They come out of the recording and can be long. */
+  readonly seesTools?: boolean;
 }

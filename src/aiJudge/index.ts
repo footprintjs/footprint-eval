@@ -3,7 +3,7 @@
  *
  * Each flowchart gets only the few things it needs, and knows nothing of files, money or providers. A step that fails ends the look, and nothing is saved. The flowcharts are loaded with the first look, and the part that asks only when something has to be asked.
  */
-export { helpful, meaning, tone, type JudgeColumn } from '../criteria/index.js';
+export { backed, helpful, meaning, tone, type JudgeColumn } from '../criteria/index.js';
 export { InvalidJudgeError } from './admit.js';
 export { aiJudge } from './aiJudge.js';
 export { inOtherWords, type OtherWords } from './otherWords.js';
