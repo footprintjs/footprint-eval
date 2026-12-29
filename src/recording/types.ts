@@ -27,8 +27,8 @@ export interface Recording {
 export interface RecordedEvent {
   readonly type: string;
   readonly payload?: unknown;
-  /** `runtimeStageId` names the step of the run, and is the same at its start and at its end. */
-  readonly meta?: { readonly subflowPath?: readonly string[]; readonly runtimeStageId?: string; readonly runOffsetMs?: number };
+  /** `runtimeStageId` names the step of the run, and is the same at its start and at its end. `runOffsetMs` starts again at 0 when a run goes on after it waited for a person, and `wallClockMs` is the time of day. */
+  readonly meta?: { readonly subflowPath?: readonly string[]; readonly runtimeStageId?: string; readonly runOffsetMs?: number; readonly wallClockMs?: number };
 }
 
 /** A file this library will not judge, and why. Never dropped in silence. */

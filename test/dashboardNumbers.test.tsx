@@ -52,7 +52,7 @@ describe('numbers and steps', () => {
     expect(html).toMatch(/<summary>[\d.]+ s, 2 model calls, 1 tool call, at least [\d.]+ dollars<\/summary>/);
     expect(html).toMatch(/read_site<\/b> <span class="text">\{&quot;site&quot;:&quot;East&quot;\}/);
     expect(html).toContain('In 5 runs a model call has no token counts');
-    expect(html).toContain('a run that broke off or was stopped counts like a usual one, or with what it had taken by then when that is more.');
+    expect(html).toContain('a run that did not finish counts like a usual one, or with what it had taken by then when that is more.');
     expect(html).toContain('every question only with itself');
   });
   it('are not there when nobody asked, and then the page holds no input of a tool', async () => {
