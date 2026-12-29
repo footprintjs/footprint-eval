@@ -17,6 +17,7 @@ export interface Moved {
   readonly after: Count;
 }
 
+/** Runs that were judged. */
 export const allOf = ({ right, wrong }: Count): number => right + wrong;
 /** Below 0 when the new share is smaller. Without a division, so that no runs are no trouble. */
 const rise = (before: Count, after: Count): number => after.right * allOf(before) - before.right * allOf(after);
@@ -29,7 +30,7 @@ export function moveOf(id: string, about: Respect, old: Side, now: Side, among =
   if (allOf(old) === 0) return { ...found, way: now.wrong > 0 ? 'worse' : 'same', mayBeChance: false };
   const [change, best] = [rise(old, now), { before: atBest(old), after: atBest(now) }];
   if (change < 0) return { ...found, way: 'worse', mayBeChance: mayBeChance(old, now, among) };
-  if (allOf(now) > 0 && rise(best.before, best.after) < 0) return { id, about, ...best, way: 'unsure', mayBeChance: mayBeChance(best.before, best.after, among) };
+  if (rise(best.before, best.after) < 0) return { id, about, ...best, way: 'unsure', mayBeChance: mayBeChance(best.before, best.after, among) };
   return { ...found, way: change > 0 ? 'better' : 'same', mayBeChance: change > 0 && mayBeChance(old, now, among) };
 }
 

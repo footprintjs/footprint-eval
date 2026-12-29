@@ -33,6 +33,10 @@ it('counts a question once, by its first change, however many columns say the sa
   // Five that broke stay five, also when a column likes them better.
   expect(counts([...some(5), ...some(5, { about: clear!, isBetter: true })])).toBe(5);
 });
+it('takes the first change also when each kind alone would be a small matter', () => {
+  const liked = { about: clear!, isBetter: true };
+  expect(counts([...some(3), ...some(2, { about: crashes!, letter: 'c' }), ...some(3, liked), ...some(2, { ...liked, letter: 'c' })])).toBe(5);
+});
 it('looks at how far they fell, and not only at how many', () => {
   expect([counts(some(4, { runs: 3 })), counts(some(2, { runs: 3 })), counts(some(1, { runs: 3 }))]).toEqual([4, 2, 0]);
 });

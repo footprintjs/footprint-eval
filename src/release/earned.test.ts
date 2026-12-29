@@ -56,6 +56,19 @@ describe('a column that was named has to judge', () => {
     expect(await asked({ cases, before: same, after: same }, { columns })).toMatchObject({ isOk: true });
     expect((await asked({ cases, before: { ...same, hello: ['hello good'] }, after: same }, { columns, ignoreChance: true })).why).toEqual(['reads did not judge every answer to 1 question: hello']);
   });
+  it('also where it was silent before, when nobody knows the right answer', async () => {
+    const same = { a: ['good'], b: ['x'] };
+    for (const ignoreChance of [false, true]) expect((await asked({ cases: [open('a'), open('b')], before: same, after: same }, { columns, ignoreChance })).why).toEqual(['reads did not judge every answer to 1 question: b']);
+  });
+  it('and old runs that broke off are no excuse for it', async () => {
+    const before = [...(await runsOf({ a: ['good'] })), ...cut(await runsOf({ a: ['x', 'x', 'x', 'x'] }))];
+    const found = await compareVersions({ cases: [open('a')], before, after: await runsOf({ a: ['good', 'x', 'x', 'x', 'x'] }), strategies: [reads] });
+    expect((await mayRelease(found, { columns })).why).toContain('reads did not judge every answer to 1 question: a (may be chance)');
+  });
+  it('and an old run that crashed is none that it could have liked', async () => {
+    const versions = { cases: [open('a')], before: { a: ['bad', undefined, undefined, undefined, undefined] }, after: { a: five('bad') } };
+    expect(await asked(versions, { columns })).toMatchObject({ isOk: true, why: [] });
+  });
   it('and says nothing twice about a run that crashed', async () => {
     const versions = { cases: [known('a'), known('b')], before: { a: ['a good'], b: [undefined] }, after: { a: ['a good'], b: [undefined] } };
     expect(await asked(versions, { columns })).toMatchObject({ isOk: true });
@@ -99,6 +112,12 @@ describe('it also says what does not stop it', () => {
     expect(await mayRelease(found)).toMatchObject({ isOk: true, notes: ['1 question has no known answer, so only a crash there could stop it: b.', '1 question has fewer runs than before: a.', '2 runs of the new version asked a question that is in no case.'] });
     expect((await mayRelease(found.after)).notes).toEqual(['1 question has no known answer, so only a crash there could stop it: b.', '2 runs asked a question that is in no case.']);
   });
+  it('runs of the old version that asked no question of yours', async () =>
+    expect((await asked({ cases: [known('a')], before: { a: ['a good'], c: ['x'] }, after: { a: ['a good', 'a good'] } })).notes).toEqual(['1 run of the old version asked a question that is in no case.']));
+  it('a question that was not asked at all any more', async () =>
+    expect((await asked({ cases: [known('a'), known('b')], before: { a: ['a good'], b: ['b good'] }, after: { a: ['a good'] } })).notes).toEqual(['1 question has fewer runs than before: b.']));
+  it('what luck excused, and every question once', async () =>
+    expect(await asked({ cases: [known('a')], before: { a: five('a good') }, after: { a: ['a good', 'a good', 'a good', 'a good', 'bad'] } }, { columns, ignoreChance: true })).toMatchObject({ isOk: true, notes: ['1 question got worse in something, and luck alone could explain it: a.'] }));
   it('and nothing when there is nothing to say', async () => expect((await asked({ cases: [known('a')], before: { a: ['a good'] }, after: { a: ['a good'] } })).notes).toEqual([]));
 });
 

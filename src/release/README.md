@@ -68,7 +68,7 @@ Types: [`Release`](mayRelease.ts), [`Asked`](findings.ts), [`Findings`](findings
 - **`comparisonIn`** ([findings.ts](findings.ts)): Both versions, when there were two.
 - **`admitAsked`** ([findings.ts](findings.ts)): Refuses what could never stop anything, such as a misspelled column.
 - **`sortOut`** ([luck.ts](luck.ts)): Everything that got worse: what counts, and what is let through.
-- **`allOf`** ([moves.ts](moves.ts)): 
+- **`allOf`** ([moves.ts](moves.ts)): Runs that were judged.
 - **`moveOf`** ([moves.ts](moves.ts)): Did it get worse?
 - **`movesIn`** ([moves.ts](moves.ts)): Every question in every respect that counts: answers first, then crashes, then the columns that were named.
 - **`notesOn`** ([notes.ts](notes.ts)): What does not stop a release, and should not stay unsaid either.
