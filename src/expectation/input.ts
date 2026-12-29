@@ -42,6 +42,8 @@ export function inputFit({ uses = [] }: Expectation, calls: readonly Call[]): { 
   const checked = uses.filter(isWithInput).map((use) => ({ use, fit: fitOfTool(use, calls) }));
   if (checked.length === 0) return undefined;
   const fit = allOf(checked.map((one) => one.fit));
+  // Beside a call that fits, another one can have an input that nobody knows. There is nothing to explain then.
+  if (fit === 'yes') return { fit, why: '' };
   const why = checked.filter((one) => one.fit === fit).map(({ use }) => {
     if (fit === 'not known') return `footprint-eval does not know with which input ${use.tool} ran`;
     // Only calls that worked are here. It may have been asked with the right input too, and have failed.

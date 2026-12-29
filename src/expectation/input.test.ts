@@ -46,6 +46,10 @@ describe('all calls of a run', () => {
     expect(inputFit({ uses: ['read_site'] }, [east])).toBeUndefined();
   });
   it('is content with one call that fits, whatever else was asked', () => expect(inputFit({ uses }, [{ tool: 'read_site', input: { site: 'North' } }, east])).toMatchObject({ fit: 'yes' }));
+  it('is content with it also beside a call of which nobody knows the input, in any order', () => {
+    const calls = [east, { tool: 'read_site', input: undefined }, { tool: 'read_site', input: 'East', changed: ['site'] }];
+    for (const all of [calls, [...calls].reverse()]) expect(inputFit({ uses }, all)).toEqual({ fit: 'yes', why: '' });
+  });
   it('names both inputs when none fits, and not a long list', () => {
     const calls = ['A', 'B', 'B', 'C', 'D', 'E'].map((site) => ({ tool: 'read_site', input: { site } }));
     expect(inputFit({ uses }, calls)).toEqual({ fit: 'other', why: 'read_site worked with {"site":"A"} and {"site":"B"} and {"site":"C"} and 2 more, and not with {"site":"East"}' });

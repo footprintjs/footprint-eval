@@ -21,7 +21,7 @@ export interface Bring {
 export const usualAtOnce = 8;
 
 /**
- * Judges saved runs against questions whose answers you know.
+ * Judges saved runs against your questions, and what a right answer to each of them is.
  * It reads files only and calls no agent, no model and no network. Only a strategy you bring may do so.
  *
  * @param input.runs parsed files from AgentFootprint's `persistRecording`, in any order.
