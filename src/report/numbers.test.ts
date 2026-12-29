@@ -39,6 +39,15 @@ describe('what changed', () => {
       'Cannot be compared: cost',
     ]);
   });
+  it('says once for each line how many questions it is silent about', () => {
+    const without = (leftOut: number, one: NumberChange): NumberChange => ({ ...one, leftOut });
+    expect(shiftLines([without(1, change('seconds', 1.9, 3.8)), change('modelCalls', 3, 1), without(1, change('toolCalls', 3, 1)), without(2, change('tokens', 2, 3, true)), without(2, { what: 'dollars', change: 'same', before: 5, after: 5 })])).toEqual([
+      'Clearly different in the new version, without 1 question that a version never answered: slower (1.9 s before, 3.8 s now); fewer tool calls (3 before, 1 now)',
+      'Clearly different in the new version: fewer model calls (3 before, 1 now)',
+      'Different, but may be chance, without 2 questions that a version never answered: tokens (2 before, 3 now)',
+      'About the same, without 2 questions that a version never answered: cost',
+    ]);
+  });
   it('calls two numbers that read the same about the same, unless the difference is clear', () => {
     expect(shiftLines([change('tokens', 2069, 2071, true)])).toEqual(['About the same: tokens']);
     // Then with as many digits as it takes to see it.

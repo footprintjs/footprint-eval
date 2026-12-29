@@ -5,6 +5,7 @@ import { numberChanges, type Numbers, type RunNumbers } from './index.js';
 /**
  * Nobody knows what a run without an answer would have taken, only that it is at least what it had taken by then.
  * So whatever the truth is, no clear word may be turned round by it, and none may stand beside averages that say the same while the runs had taken the opposite. The truth can still make a clear word less clear.
+ * And whatever is said, clear or not, stands beside averages that no known run contradicts, or names how many questions are left out.
  */
 let seed = 11;
 const random = (below: number): number => { seed = (seed * 48271) % 2147483647; return seed % below; };
@@ -20,7 +21,7 @@ const answeredBy = (runs: readonly One[]): number => new Set(runs.flatMap(({ que
 
 it('no clear word is turned round, or stands beside averages that hide the opposite', () => {
   const words: Record<string, number> = {};
-  const [wrong, seen]: [string[], Record<string, number>] = [[], { circles: 0, 'the averages say the opposite': 0 }];
+  const [wrong, seen]: [string[], Record<string, number>] = [[], { circles: 0, 'left out': 0, 'never answered': 0, 'the averages say the opposite': 0 }];
   for (let at = 0; at < 1500; at++) {
     const [questions, rounds, factor, unfinished, lacking, circles] = [1 + random(12), 1 + random(5), [1, 2, 3][random(3)]!, [0, 1, 3, 7][random(4)]!, random(12) === 0, random(2) === 0];
     // A run that goes in circles would take 40 times as long, and is stopped somewhere on the way. Others break off anywhere.
@@ -30,14 +31,23 @@ it('no clear word is turned round, or stands beside averages that hide the oppos
       return { question: `q${String(run % questions)}`, kind, truth, byThen: Math.floor((truth * random(101)) / 100) };
     });
     const [before, after] = random(2) === 0 ? [all(1), all(factor)] : [all(factor), all(1)];
-    const [word, { before: old = 0, after: now = 0 }] = [wordOn(before, after), changeOf(before, after)];
+    // Now and then a version breaks off whenever it is asked the first question, or any question.
+    const lost = random(8);
+    if (lost < 2) [before, after][random(2)]!.forEach((one, run, some) => { if (lost === 0 || run % questions === 0) (some as One[])[run] = { ...one, kind: 'broke off' }; });
+    const [word, { before: old = 0, after: now = 0, leftOut }] = [wordOn(before, after), changeOf(before, after)];
     words[word] = (words[word] ?? 0) + 1;
     if ([...before, ...after].some(({ kind }) => kind === 'missing')) {
       if (word !== 'not known') wrong.push('a word although a number is missing');
       continue;
     }
     // An average never says less than what is known to have been taken.
-    if (word !== 'not known' && answeredBy(before) === questions && answeredBy(after) === questions && (old < byThenOf(before) - 1e-6 || now < byThenOf(after) - 1e-6)) wrong.push('an average below what the runs had taken');
+    if (leftOut !== undefined) seen['left out']!++;
+    if (word !== 'not known' && leftOut === undefined && (old < byThenOf(before) - 1e-6 || now < byThenOf(after) - 1e-6)) wrong.push('an average below what the runs had taken');
+    // Nobody knows what is usual for a version that never answered.
+    if (Math.min(answeredBy(before), answeredBy(after)) === 0) {
+      seen['never answered']!++;
+      if (word === 'no word') wrong.push('something unclear about a version that never answered');
+    }
     if (word !== 'more' && word !== 'less') continue;
     if (circles) seen['circles']!++;
     if ((word === 'more') === now > old) {
@@ -54,6 +64,6 @@ it('no clear word is turned round, or stands beside averages that hide the oppos
   }
   expect(wrong).toEqual([]);
   expect(Object.keys(words).sort()).toEqual(['less', 'more', 'no word', 'not known']);
-  expect(Math.min(...Object.values(words), seen['circles']!)).toBeGreaterThan(50);
+  expect(Math.min(...Object.values(words), seen['circles']!, seen['left out']!, seen['never answered']!)).toBeGreaterThan(50);
   expect(seen['the averages say the opposite']).toBeGreaterThan(5);
 }, 60_000);

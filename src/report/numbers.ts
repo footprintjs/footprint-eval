@@ -48,15 +48,21 @@ export function numberLines(numbers: Numbers | undefined, whose = ''): readonly 
   ];
 }
 
+/** One line for all changes of a kind. It says which questions the numbers in it are silent about, and those that are silent about fewer get a line of their own. */
+const line = (title: string, some: readonly NumberChange[], say: (one: NumberChange) => string): readonly string[] =>
+  [...new Set(some.map(({ leftOut }) => leftOut))].map((left) => `${title}${left === undefined ? '' : `, without ${countOf(left, 'question')} that a version never answered`}: ${some.filter(({ leftOut }) => leftOut === left).map(say).join('; ')}`);
+
 /** What the new version takes more or less of, the clear differences first. */
 export function shiftLines(changes: readonly NumberChange[] | undefined): readonly string[] {
   if (changes === undefined) return [];
   const amounts = ({ what, before, after }: NumberChange, digits = 3): string => `${amountOf(what, before!, digits)} before, ${amountOf(what, after!, digits)} now`;
-  const line = (title: string, some: readonly string[]): readonly string[] => (some.length === 0 ? [] : [`${title}: ${some.join('; ')}`]);
-  const clear = changes.flatMap((one) => (wordFor(one) === undefined ? [] : [`${wordFor(one)!} (${amounts(one, digitsApart(one.before!, one.after!))})`]));
   // Two numbers that read the same are no difference to a reader.
   const looksSame = ({ what, before, after, change, mayBeChance }: NumberChange): boolean => change === 'same' || (mayBeChance === true && amountOf(what, before!) === amountOf(what, after!));
-  const lucky = changes.filter((one) => one.mayBeChance && !looksSame(one)).map((one) => `${names[one.what].name} (${amounts(one)})`);
-  const named = (some: readonly NumberChange[]): readonly string[] => some.map(({ what }) => names[what].name);
-  return [...line('Clearly different in the new version', clear), ...line('Different, but may be chance', lucky), ...line('About the same', named(changes.filter(looksSame))), ...line('Cannot be compared', named(changes.filter(({ change }) => change === 'not known')))];
+  const nameOf = ({ what }: NumberChange): string => names[what].name;
+  return [
+    ...line('Clearly different in the new version', changes.filter((one) => wordFor(one) !== undefined), (one) => `${wordFor(one)!} (${amounts(one, digitsApart(one.before!, one.after!))})`),
+    ...line('Different, but may be chance', changes.filter((one) => one.mayBeChance && !looksSame(one)), (one) => `${nameOf(one)} (${amounts(one)})`),
+    ...line('About the same', changes.filter(looksSame), nameOf),
+    ...line('Cannot be compared', changes.filter(({ change }) => change === 'not known'), nameOf),
+  ];
 }
