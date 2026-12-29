@@ -45,5 +45,5 @@ export async function evaluate(input: { readonly cases: readonly Case[]; readonl
   const stepsOf = (step: string, i: number) => (step === LOOKS ? (state.cells[i]?.steps ?? []).map((line) => `  ${line}`) : []);
   const partsOf = (step: string, all: readonly { readonly caseId: string }[], caseId: string) => all.flatMap((one, i) => (one.caseId === caseId ? [...tell(`${step}~${String(i)}/`), ...stepsOf(step, i)].map((line) => linesOf([line])) : []));
   const judged = state.verdicts.cases.flatMap(({ runs: mine }) => mine);
-  return { ...state.verdicts, ...(count && { numbers: count(read.runs) }), why: (caseId) => [...partsOf(EACH, judged, caseId), ...partsOf(LOOKS, state.looks, caseId)] };
+  return { ...state.verdicts, ...(count && { numbers: count(read) }), why: (caseId) => [...partsOf(EACH, judged, caseId), ...partsOf(LOOKS, state.looks, caseId)] };
 }

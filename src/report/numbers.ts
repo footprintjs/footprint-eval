@@ -22,8 +22,15 @@ const names: Readonly<Record<Measure, { readonly name: string; readonly unit: st
 /** The same with its unit: `1.93 s`, `0.000267 dollars`. */
 export const amountOf = (what: Measure, value: number, digits = 3): string => `${digitsOf(value, digits)}${names[what].unit}`;
 
-/** `slower`, `cheaper` and so on, but only when luck would rarely make such a difference. Otherwise nothing, because a word would be too much. */
-export const wordFor = ({ what, change, mayBeChance }: NumberChange): string | undefined => ((change === 'more' || change === 'less') && !mayBeChance ? names[what][change] : undefined);
+/**
+ * `slower`, `cheaper` and so on, but only when luck would rarely make such a difference. Otherwise nothing, because a word would be too much.
+ * When the numbers that stand beside it say the opposite, because one run hung, it also says in how many questions it is so.
+ */
+export function wordFor({ what, change, mayBeChance, questions, before, after }: NumberChange, [old, now]: readonly [number | undefined, number | undefined] = [before, after]): string | undefined {
+  if ((change !== 'more' && change !== 'less') || mayBeChance) return undefined;
+  const isBeside = old === undefined || now === undefined || (change === 'more' ? now > old : now < old);
+  return isBeside || questions === undefined ? names[what][change] : `${names[what][change]} in ${String(questions.thisWay)} of ${countOf(questions.of, 'question')}`;
+}
 
 /** What is not known, and in how many runs. */
 export const unknownLines = ({ notKnown }: Numbers): readonly string[] => notKnown.map(({ what, runs }) => `In ${countOf(runs, 'run')} ${what}`);

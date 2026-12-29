@@ -27,6 +27,6 @@ export async function compareVersions(input: {
   const [{ compareChart }, { runChart }] = await Promise.all([import('../compare/index.js'), import('../running/index.js')]);
   const { state } = await runChart<{ changes: Changes }>(compareChart(cases, ...read, own, atOnce));
   if (count === undefined) return state.changes;
-  const [old, now] = [count(read[0].runs), count(read[1].runs)];
+  const [old, now] = [count(read[0]), count(read[1])];
   return { ...state.changes, before: { ...state.changes.before, numbers: old }, after: { ...state.changes.after, numbers: now }, numbers: numberChanges(old, now) };
 }

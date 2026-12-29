@@ -31,15 +31,15 @@ export interface WithNumbers {
   readonly numbers?: Numbers;
 }
 
-function moneyOf(runs: readonly RunNumbers[], perRun: number | undefined): NonNullable<Numbers['dollars']> {
-  const [together, isAll] = [runs.reduce((sum, { spent }) => sum + (spent?.dollars ?? 0), 0), runs.every(({ spent }) => spent?.isAll === true)];
+function moneyOf(runs: readonly RunNumbers[], perRun: number | undefined, unread: number): NonNullable<Numbers['dollars']> {
+  const [together, isAll] = [runs.reduce((sum, { spent }) => sum + (spent?.dollars ?? 0), 0), unread === 0 && runs.every(({ spent }) => spent?.isAll === true)];
   return { ...(perRun !== undefined && { perRun }), ...((isAll || together > 0) && { together }), isAll };
 }
 
-/** What all runs of one version took. Hand in only the runs that ask one of your questions. */
-export function numbersOf(saved: readonly SavedRun[], prices?: Prices): Numbers {
+/** What all runs of one version took. Hand in only the runs that ask one of your questions, and how many files could not be read: nobody knows what those cost. */
+export function numbersOf(saved: readonly SavedRun[], prices?: Prices, unread = 0): Numbers {
   const runs = saved.map((run) => tookOf(run, prices));
-  const [slowest, reasons] = [runs.reduce((most, { seconds = 0 }) => Math.max(most, seconds), 0), runs.flatMap(({ notKnown }) => notKnown)];
+  const [slowest, reasons] = [runs.reduce((most, { seconds = 0 }) => Math.max(most, seconds), 0), [...Array.from({ length: unread }, () => 'the file was not read, so nothing of it counts here'), ...runs.flatMap(({ notKnown }) => notKnown)]];
   const typical = (what: Measure): number | undefined => {
     const questions = [...byQuestion(runs, what).values()];
     return questions.length === 0 ? undefined : typicalOf(what, questions);
@@ -50,7 +50,7 @@ export function numbersOf(saved: readonly SavedRun[], prices?: Prices): Numbers 
     ...(modelCalls !== undefined && { modelCalls }),
     ...(toolCalls !== undefined && { toolCalls }),
     ...(tokens !== undefined && { tokens }),
-    ...(prices !== undefined && { dollars: moneyOf(runs, typical('dollars')) }),
+    ...(prices !== undefined && { dollars: moneyOf(runs, typical('dollars'), unread) }),
     notKnown: [...new Set(reasons)].map((what) => ({ what, runs: reasons.filter((one) => one === what).length })),
     runs,
   };

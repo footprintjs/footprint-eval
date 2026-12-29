@@ -12,8 +12,8 @@ Uses no other folder. Used by [`compare`](../compare), [`numbers`](../numbers).
 
 ## What it offers
 
-- **`chanceOfShift`** ([halves.ts](halves.ts)): If nothing had changed, how often would luck alone put at least this many runs of the new version into the higher half of their question, or into the lower one?
-- **`shiftMayBeChance`** ([halves.ts](halves.ts)): True when luck alone makes such a shift more than once in 20 times.
+- **`chanceOfShift`** ([halves.ts](halves.ts)): How often luck alone would shift the numbers of the new version at least so far in this direction.
+- **`clearShift`** ([halves.ts](halves.ts)): Which way the new version clearly went, or nothing when luck alone makes such a shift more than once in 20 times.
 - **`chanceOf`** ([mayBeChance.ts](mayBeChance.ts)): If nothing had changed, how often would luck alone share out the right and the wrong runs at least this unevenly?
 - **`mayBeChance`** ([mayBeChance.ts](mayBeChance.ts)): True when luck alone makes such a difference more than once in 20 times.
 

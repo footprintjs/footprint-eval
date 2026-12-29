@@ -35,7 +35,7 @@ const bagOf = (value: unknown): Bag => (typeof value === 'object' && value !== n
 const timeOf = ({ durationMs }: Bag): { milliseconds?: number } => (isCount(durationMs) ? { milliseconds: durationMs } : {});
 const modelOf = ({ model }: Bag): Open<ModelStep> => ({ kind: 'model', ...(typeof model === 'string' && { model }) });
 
-/** The same model is asked again, or another one, between the start of a call and its end. Every try is a call of its own, and may have cost something. */
+/** The same model is asked again, or another one, between the start of a call and its end. */
 function triesAgain(type: string, { action, kind }: Bag): 'same' | 'other' | undefined {
   if (type === `${start}error.retried`) return 'same';
   if (type === `${start}reliability.retried`) return action === 'retry' ? 'same' : 'other';
@@ -43,12 +43,15 @@ function triesAgain(type: string, { action, kind }: Bag): 'same' | 'other' | und
 }
 
 /** Calls that AgentFootprint makes for itself. They leave no start and no end, but a word in another event. */
-function helperOf(type: string, payload: Bag): ModelStep | undefined {
+function helpersOf(type: string, payload: Bag): readonly ModelStep[] {
   if (type === `${start}memory.strategy_applied`) {
     const { summarizerCalled, usage, ...rest } = bagOf(payload['scoreEvidence']);
-    return summarizerCalled === true ? { ...modelOf(rest), helps: 'memory', ...tokensOf(usage) } : undefined;
+    return summarizerCalled === true ? [{ ...modelOf(rest), helps: 'memory', ...tokensOf(usage) }] : [];
   }
-  return type === `${start}skill.turn_routed` && payload['decider'] !== undefined ? { ...modelOf(bagOf(payload['decider'])), helps: 'skill' } : undefined;
+  if (type !== `${start}skill.turn_routed`) return [];
+  // It says that a model was asked, but not which one, and not whether it had to be asked twice.
+  const classifier: readonly ModelStep[] = payload['scorer'] === 'llm-classifier' ? [{ kind: 'model', helps: 'skill' }] : [];
+  return payload['decider'] === undefined ? classifier : [...classifier, { ...modelOf(bagOf(payload['decider'])), helps: 'skill' }];
 }
 
 /** Every call of a model and of a tool, in the order in which they started. AgentFootprint's recorder has put them in order and timed them. */
@@ -62,11 +65,15 @@ export function stepsOf(events: readonly RecordedEvent[]): readonly Step[] {
     const event = bagOf(payload);
     const id = meta?.runtimeStageId;
     const open = models.get(id);
-    const again = open && triesAgain(type, event);
-    const helper = helperOf(type, event);
-    if (helper !== undefined) add(helper);
+    helpersOf(type, event).forEach(add);
     if (type === `${start}stream.llm_start`) models.set(id, { step: add(modelOf(event)), provider: event['provider'], tries: 1 });
-    if (again !== undefined) Object.assign(open!, { tries: open!.tries + 1, ...(again === 'same' ? { step: add(modelOf(open!.step)) } : { step: add<ModelStep>({ kind: 'model' }), provider: event['fallback'] }) });
+    const again = open && triesAgain(type, event);
+    // Every try is a call of its own and may have cost something. Only one that a circuit breaker held back never left.
+    if (again !== undefined && event['errorKind'] !== 'circuit-open') Object.assign(open!, { tries: open!.tries + 1, step: add(modelOf(open!.step)) });
+    if (again === 'other') {
+      delete open!.step.model;
+      open!.provider = event['fallback'];
+    }
     // Your own function gave the answer, so its counts are not those of the call before it.
     if (type === `${start}reliability.recovered` && event['recoveredVia'] === 'fallback') models.delete(id);
     if (type === `${start}stream.llm_end` && open !== undefined) {

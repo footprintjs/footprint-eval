@@ -1,34 +1,12 @@
 /** Paid calls that are easy to miss, in runs that AgentFootprint really recorded: the cost may be "not known", but never too low and called complete. */
-import { Agent, defineTool, type LLMProvider } from 'agentfootprint';
-import { defineMemory, factPipeline, InMemoryStore, llmFactExtractor, MEMORY_STRATEGIES, MEMORY_TYPES } from 'agentfootprint/memory';
+import { Agent, defineTool } from 'agentfootprint';
 import { mock } from 'agentfootprint/providers';
 import { withFallback, withRetry } from 'agentfootprint/resilience';
 import { describe, expect, it } from 'vitest';
 
 import { saved } from '../examples/saved.js';
 import { compareVersions, evaluate } from '../src/index.js';
-
-const question = 'Where is it?';
-const cases = [{ id: 'a', question, expect: { says: ['here'] } }];
-const price = { cheap: { input: 1, output: 5 }, dear: { input: 10, output: 50 } };
-const usage = { input: 1000, output: 100 };
-const one = 0.0015;
-
-/** A provider that does not stream, and counts how often it was asked. */
-function provider(replies: readonly string[] = ['It is here.'], fails = 0) {
-  const inner = mock({ thinkingMs: 0, replies: replies.map((content) => ({ content, usage })) });
-  const own = { asked: 0, name: 'mock', complete: async (request: Parameters<LLMProvider['complete']>[0]) => {
-    own.asked++;
-    if (own.asked <= fails) throw Object.assign(new Error('down'), { status: 503 });
-    return inner.complete(request);
-  } };
-  return own;
-}
-type Builder = ReturnType<ReturnType<typeof Agent.create>['system']>;
-const record = async (first: LLMProvider, more: (builder: Builder) => Builder = (builder) => builder) => saved(more(Agent.create({ provider: first, model: 'cheap' }).system('Answer.')).build(), question);
-const numbersIn = async (run: unknown) => (await evaluate({ cases, runs: [run], numbers: { price } })).numbers!;
-const other = 'a model call does not say which model it was';
-const uncounted = 'a model call has no token counts';
+import { cases, numbersIn, one, other, price, provider, question, record, uncounted, usage } from './support/paying.js';
 
 describe('a paid call that is easy to miss', () => {
   it('is known when nothing special happens', async () => expect(await numbersIn(await record(provider()))).toMatchObject({ modelCalls: 1, dollars: { together: expect.closeTo(one, 12), isAll: true }, notKnown: [] }));
@@ -79,31 +57,11 @@ describe('a paid call that is easy to miss', () => {
     expect(numbers!.find(({ what }) => what === 'dollars')).toMatchObject({ change: 'not known' });
   });
 
-  it('is a summary for a memory, whose model and tokens are recorded', async () => {
-    const paid = provider(['Short.']);
-    const memory = defineMemory({ id: 'talk', type: MEMORY_TYPES.EPISODIC, strategy: { kind: MEMORY_STRATEGIES.SUMMARIZE, recent: 1, size: 4, llm: paid, model: 'dear' }, store: new InMemoryStore() });
-    const long = 'It is here. '.repeat(40);
-    const agent = Agent.create({ provider: provider(Array.from({ length: 9 }, () => long)), model: 'cheap' }).system('Answer.').memory(memory).build();
-    const identity = { conversationId: 'c' };
-    const run = agent.run.bind(agent);
-    // The memory is shortened for the first time when it is full.
-    agent.run = ((input: { message: string }) => run({ ...input, identity })) as typeof agent.run;
-    let numbers = await numbersIn(await saved(agent, question));
-    for (let at = 0; at < 5 && paid.asked === 0; at++) numbers = await numbersIn(await saved(agent, question));
-    expect(paid.asked).toBe(1);
-    expect(numbers.runs[0]!.steps).toMatchObject([{ kind: 'model', model: 'dear', helps: 'memory' }, { kind: 'model', model: 'cheap' }]);
-    expect(numbers).toMatchObject({ modelCalls: 2, dollars: { together: expect.closeTo(one + 0.015, 12), isAll: true } });
-  });
-
-  it('is a memory that draws out facts, because the recording does not say who did', async () => {
-    const paid = provider(['{"facts":[]}']);
-    const store = new InMemoryStore();
-    const usual = defineMemory({ id: 'facts', type: MEMORY_TYPES.SEMANTIC, strategy: { kind: MEMORY_STRATEGIES.EXTRACT, extractor: 'pattern' }, store });
-    const facts = { ...usual, ...factPipeline({ store, extractor: llmFactExtractor({ provider: paid }) }) } as unknown as typeof usual;
-    const numbers = await numbersIn(await record(provider(), (builder) => builder.memory(facts)));
-    expect(paid.asked).toBe(1);
-    expect(numbers).toMatchObject({ modelCalls: 1, dollars: { together: expect.closeTo(one, 12), isAll: false } });
-    expect(numbers.notKnown).toEqual([{ what: expect.stringContaining('facts were drawn out for a memory'), runs: 1 }]);
+  it('is a file that could not be read', async () => {
+    const good = await record(provider());
+    const { numbers } = await evaluate({ cases, runs: [good, { format: 'something else' }, good], numbers: { price } });
+    // The second copy of a run cost nothing.
+    expect(numbers).toMatchObject({ dollars: { together: expect.closeTo(one, 12), isAll: false }, notKnown: [{ what: 'the file was not read, so nothing of it counts here', runs: 1 }] });
   });
 });
 

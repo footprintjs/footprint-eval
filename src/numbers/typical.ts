@@ -21,8 +21,11 @@ export function byQuestion(runs: readonly RunNumbers[], what: Measure): Readonly
   return all;
 }
 
+/** One number for one question. */
+export const typicalIn = (what: Measure, values: readonly number[]): number => (what === 'seconds' ? middleOf : meanOf)(values);
+
 /**
  * One number for all questions: of each question the middle run for seconds, and the average for everything else, and then the average of the questions.
  * So every question counts the same. Otherwise a version would look slow only because a slow question was asked more often.
  */
-export const typicalOf = (what: Measure, questions: readonly (readonly number[])[]): number => meanOf(questions.map(what === 'seconds' ? middleOf : meanOf));
+export const typicalOf = (what: Measure, questions: readonly (readonly number[])[]): number => meanOf(questions.map((values) => typicalIn(what, values)));

@@ -67,6 +67,11 @@ describe('what is not known', () => {
     expect([seconds, modelCalls, dollars]).toEqual([undefined, undefined, { together: expect.closeTo(0.00015, 12), isAll: true }]);
     expect(notKnown).toEqual([{ what: 'the agent was stopped before it was done, so only the cost counts', runs: 1 }]);
   });
+  it('is what a file cost that could not be read', () => {
+    expect(numbersOf([], prices, 1)).toMatchObject({ dollars: { isAll: false }, notKnown: [{ what: 'the file was not read, so nothing of it counts here', runs: 1 }] });
+    expect(numbersOf([], prices, 1).dollars).not.toHaveProperty('together');
+    expect(numbersOf([run('a')], prices, 2)).toMatchObject({ dollars: { perRun: expect.closeTo(0.00015, 12), together: expect.closeTo(0.00015, 12), isAll: false }, notKnown: [{ runs: 2 }] });
+  });
   it('is 0 dollars only when the price is 0', () => expect(one({}, { m: { input: 0, output: 0 } }).dollars).toEqual({ perRun: 0, together: 0, isAll: true }));
   it('says nothing about a recording that is not whole, not even its steps', () => {
     const { runs: [first], dollars } = one({ more: { whole: false } });
@@ -118,6 +123,15 @@ describe('two versions', () => {
     expect(numberChanges(before, now).filter(({ change }) => change !== 'same')).toMatchObject([
       { what: 'seconds', before: expect.closeTo(5.53, 1), after: expect.closeTo(11.03, 1), change: 'more', mayBeChance: false },
       { what: 'toolCalls', before: 2, after: 3, change: 'more', mayBeChance: false },
+    ]);
+  });
+  it('names twice as slow and one call more also when one old run hung, and says in how many questions', () => {
+    const twelve = Array.from({ length: 12 }, (_, at) => at);
+    const version = (secondsOf: (at: number) => number, toolsOf: (at: number) => number) => numbersOf(twelve.map((at) => run(`q${String(at)}`, { seconds: secondsOf(at), tools: toolsOf(at) })));
+    const [before, now] = [version((at) => (at === 0 ? 62 : 2 + at / 10), (at) => (at === 0 ? 40 : 2)), version((at) => 4 + at / 5, () => 3)];
+    expect(numberChanges(before, now).filter(({ change }) => change !== 'same')).toMatchObject([
+      { what: 'seconds', before: expect.closeTo(7.55, 1), after: expect.closeTo(5.1, 1), change: 'more', questions: { thisWay: 11, of: 12 }, mayBeChance: false },
+      { what: 'toolCalls', before: expect.closeTo(5.17, 1), after: 3, change: 'more', questions: { thisWay: 11, of: 12 }, mayBeChance: false },
     ]);
   });
   it('names a version that is three times as slow on four of ten questions, though the other six are a little faster', () => {

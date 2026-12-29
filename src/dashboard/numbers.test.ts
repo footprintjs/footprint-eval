@@ -24,6 +24,11 @@ describe('the table of what every version took', () => {
     const { rows } = numbersIn([{ name: 'A', numbers: old }, { name: 'B', numbers: now }])!;
     expect(rows.map(({ cells }) => cells.at(-1))).toEqual([{ text: '12,310' }, { text: '12,340', word: 'more tokens' }]);
   });
+  it('says in how many questions, when the numbers in the table say the opposite', () => {
+    const version = (seconds: readonly number[]) => ({ ...numbers(1), seconds: { middle: seconds.reduce((sum, one) => sum + one, 0) / seconds.length, slowest: Math.max(...seconds) }, runs: seconds.map((one, at) => ({ ...numbers(1).runs[0]!, question: `q${String(at)}`, seconds: one })) });
+    const { rows } = numbersIn([{ name: 'A', numbers: version([99, ...Array.from({ length: 11 }, () => 2)]) }, { name: 'B', numbers: version(Array.from({ length: 12 }, () => 4)) }])!;
+    expect(rows[1]!.cells[0]).toEqual({ text: '4', word: 'slower in 11 of 12 questions' });
+  });
   it('is not there when nobody counted, and compares with nothing when the first version was not counted', () => {
     expect(numbersIn([{ name: 'A', numbers: undefined }])).toBeUndefined();
     const { rows } = numbersIn([{ name: 'A', numbers: undefined }, { name: 'B', numbers: numbers(1) }, { name: 'C', numbers: numbers(9) }])!;

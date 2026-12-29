@@ -22,6 +22,11 @@ describe('what one version took', () => {
     ]);
   });
   it('says "cost not known" when nothing of it is known, and never "at least 0"', () => expect(text({ dollars: { isAll: false } })).toMatch(/2,150 tokens\. Cost not known$/));
+  it('says in how many questions, when one run that hung turned the averages round', () => {
+    const turned = { ...change('seconds', 7.55, 5.1), change: 'more', questions: { thisWay: 11, of: 12 } } as const;
+    expect(shiftLines([turned])).toEqual(['Clearly different in the new version: slower in 11 of 12 questions (7.55 s before, 5.1 s now)']);
+    expect(wordFor(turned, [2, 5])).toBe('slower');
+  });
   it('is silent when nobody asked for it', () => expect([numberLines(undefined), shiftLines(undefined)]).toEqual([[], []]));
 });
 

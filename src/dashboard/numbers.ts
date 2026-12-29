@@ -48,7 +48,8 @@ export function numbersIn(versions: readonly { readonly name: string; readonly n
   const columns = heads.filter(([, what]) => what !== 'dollars' || counted.some(({ numbers }) => numbers.dollars !== undefined)).map(([head, what, numberIn, isCompared]) => {
     const found = counted.map(({ numbers }, at) => {
       const change = isCompared ? changes[at]!.find((one) => one.what === what) : undefined;
-      return { value: numberIn(numbers), word: change && wordFor(change), start: head === 'dollars together' && numbers.dollars?.isAll === false ? 'at least ' : '' };
+      const value = numberIn(numbers);
+      return { value, word: change && wordFor(change, [first && numberIn(first), value]), start: head === 'dollars together' && numbers.dollars?.isAll === false ? 'at least ' : '' };
     });
     const digits = digitsFor(found);
     return { head, cells: found.map(({ value, word, start: before }): PageNumber => ({ text: value === undefined ? 'not known' : `${before}${digitsOf(value, digits)}`, ...(word !== undefined && { word }) })) };

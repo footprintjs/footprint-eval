@@ -42,10 +42,11 @@ describe('the steps of a run', () => {
   it('takes calls that AgentFootprint makes for itself from the events that mention them', () => {
     const memory = (scoreEvidence: object): RecordedEvent => ({ type: 'agentfootprint.memory.strategy_applied', payload: { scoreEvidence } });
     const routed = (payload: object): RecordedEvent => ({ type: 'agentfootprint.skill.turn_routed', payload });
-    expect(stepsOf([memory({ summarizerCalled: true, model: 's', usage: { input: 5, output: 1 } }), memory({ summarizerCalled: true, failed: true }), memory({ summarizerCalled: false, model: 's' }), routed({ by: 'menu', decider: { provider: 'p', model: 'd' } }), routed({ by: 'entry' })])).toEqual([
+    expect(stepsOf([memory({ summarizerCalled: true, model: 's', usage: { input: 5, output: 1 } }), memory({ summarizerCalled: true, failed: true }), memory({ summarizerCalled: false, model: 's' }), routed({ by: 'menu', decider: { provider: 'p', model: 'd' } }), routed({ by: 'entry', scorer: 'keyword' }), routed({ by: 'intent', scorer: 'llm-classifier' })])).toEqual([
       { kind: 'model', model: 's', helps: 'memory', tokens: { input: 5, output: 1, cacheRead: 0, cacheWrite: 0, thinking: 0 } },
       { kind: 'model', helps: 'memory' },
       { kind: 'model', model: 'd', helps: 'skill' },
+      { kind: 'model', helps: 'skill' },
     ]);
   });
 
@@ -61,6 +62,13 @@ describe('the steps of a run', () => {
     expect(stepsOf([first!, end!, retried])).toHaveLength(1);
     expect(stepsOf([first!, fell, end!])).toMatchObject([{ model: 'm', tokens: { input: 4 } }]);
     expect(stepsOf([first!, own, end!])).toEqual([{ kind: 'model', model: 'm' }]);
+  });
+
+  it('does not count a try that a circuit breaker held back', () => {
+    const held = (action: string): RecordedEvent => ({ type: 'agentfootprint.reliability.retried', payload: { action, errorKind: 'circuit-open' }, meta: { runtimeStageId: 'a' } });
+    const [first, end] = asked('a');
+    expect(stepsOf([first!, held('retry-other'), end!])).toEqual([{ kind: 'model', tokens: { ...usage, thinking: 0 }, milliseconds: 505 }]);
+    expect(stepsOf([first!, held('retry'), end!])).toEqual([{ kind: 'model', model: 'm', tokens: { ...usage, thinking: 0 }, milliseconds: 505 }]);
   });
 
   it('counts what came out of Google’s cache once, and that of others beside the input', () => {
