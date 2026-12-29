@@ -8,7 +8,7 @@ export interface Count {
 const rounding = 1e-9;
 
 /** The logarithm of k! for every k up to n, because the numbers themselves soon get too long. */
-function logFactorials(n: number): readonly number[] {
+export function logFactorials(n: number): readonly number[] {
   const logs = [0];
   for (let k = 1; k <= n; k++) logs.push(logs[k - 1]! + Math.log(k));
   return logs;
@@ -33,4 +33,7 @@ export function chanceOf(before: Count, after: Count): number {
  * True when luck alone makes such a difference more than once in 20 times.
  * When you look at several things at once, one of them differs by luck more easily. So `among` how many you look shares out that one time in 20 (Bonferroni).
  */
-export const mayBeChance = (before: Count, after: Count, among = 1): boolean => chanceOf(before, after) > (0.05 / among) * (1 + rounding);
+export const mayBeChance = (before: Count, after: Count, among = 1): boolean => isOften(chanceOf(before, after), among);
+
+/** Is this more than one time in 20, shared out among all the things you look at? */
+export const isOften = (chance: number, among: number): boolean => chance > (0.05 / among) * (1 + rounding);

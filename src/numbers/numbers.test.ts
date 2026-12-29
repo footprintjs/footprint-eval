@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+
+import type { RecordedEvent, SavedRun } from '../recording/index.js';
+import { admitPrices, numberChanges, numbersOf, type Prices } from './index.js';
+
+const event = (type: string, payload: object, runtimeStageId?: string): RecordedEvent => ({ type: `agentfootprint.${type}`, payload, ...(runtimeStageId !== undefined && { meta: { runtimeStageId } }) });
+interface Told { readonly seconds?: number; readonly calls?: readonly object[]; readonly tools?: number; readonly model?: string | undefined; readonly hasEnd?: boolean; readonly more?: Partial<SavedRun>; readonly compactions?: unknown }
+const usage = { input: 100, output: 10 };
+let last = 0;
+/** A saved run that took so long and made these calls. */
+function run(question: string, { seconds = 1, calls = [usage], tools = 0, model = 'm', hasEnd = true, more = {}, compactions }: Told = {}): SavedRun {
+  const events = [
+    ...calls.flatMap((one, at) => [event('stream.llm_start', { model }, String(at)), event('stream.llm_end', { usage: one }, String(at))]),
+    ...Array.from({ length: tools }, (_, at) => event('stream.tool_start', { toolName: 'find', toolCallId: String(at) })),
+    ...(hasEnd ? [event('agent.turn_end', { durationMs: seconds * 1000 })] : []),
+  ];
+  return { id: `r${String(last++)}`, question, answer: 'x', ownWords: true, whole: true, failed: !hasEnd, stoppedEarly: false, toolsUsed: [], recording: { events, snapshot: { sharedState: { compactions } } }, ...more };
+}
+const prices: Prices = { m: { input: 1, output: 5 } };
+const without = ({ runs: _, ...rest }: ReturnType<typeof numbersOf>) => rest;
+
+describe('what a version took', () => {
+  it('is the middle and the slowest run, and averages of the rest', () => {
+    const saved = [run('a', { seconds: 1, tools: 2 }), run('b', { seconds: 9, calls: [usage, usage, usage] }), run('c', { seconds: 2, tools: 1 })];
+    expect(without(numbersOf(saved, prices))).toEqual({ seconds: { middle: 2, slowest: 9 }, modelCalls: 5 / 3, toolCalls: 1, tokens: 550 / 3, dollars: { perRun: expect.closeTo(0.00025, 12), together: expect.closeTo(0.00075, 12), isAll: true }, notKnown: [] });
+  });
+  it('takes half way between the two in the middle when there is no single one', () => expect(numbersOf([1, 2, 4, 9].map((seconds) => run('a', { seconds }))).seconds?.middle).toBe(3));
+  it('has no dollars without a price, and no word about them', () => expect(without(numbersOf([run('a')]))).toEqual({ seconds: { middle: 1, slowest: 1 }, modelCalls: 1, toolCalls: 0, tokens: 110, notKnown: [] }));
+  it('has nothing at all without a run', () => expect(without(numbersOf([]))).toEqual({ notKnown: [] }));
+
+  it('prices every kind of token by its own price', () => {
+    const cached = { input: 4, output: 52, cacheRead: 592, cacheWrite: 247, thinking: 20 };
+    const { dollars } = numbersOf([run('a', { calls: [cached] })], { m: { input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25, thinking: 5 } });
+    expect(dollars!.together).toBeCloseTo((4 + 52 * 5 + 59.2 + 247 * 1.25 + 100) / 1e6, 14);
+  });
+});
+
+describe('what is not known', () => {
+  const one = (told: Told, given = prices) => numbersOf([run('a', told)], given);
+  it('is never 0: a model call without counts leaves out the tokens and the dollars, and says so', () => {
+    expect(without(one({ calls: [usage, {}] }))).toEqual({ seconds: { middle: 1, slowest: 1 }, modelCalls: 2, toolCalls: 0, dollars: { together: expect.closeTo(0.00015, 12), isAll: false }, notKnown: [{ what: 'a model call has no token counts', runs: 1 }] });
+  });
+  it.each([
+    ['a model without a price', { model: 'other' }, 'there is no price for other'],
+    ['a model that is called like something every object has', { model: 'constructor' }, 'there is no price for constructor'],
+    ['a kind of token without a price', { calls: [{ ...usage, cacheRead: 5 }] }, 'the price of m has none for input out of the cache (cacheRead)'],
+    ['thinking without a price', { calls: [{ ...usage, thinking: 5 }] }, 'the price of m has none for thinking'],
+  ])('is the cost with %s', (_, told, what) => {
+    const { dollars, notKnown, tokens } = one(told);
+    expect(dollars).toEqual({ together: 0, isAll: false });
+    expect(notKnown).toEqual([{ what, runs: 1 }]);
+    expect(tokens).toBeGreaterThan(0);
+  });
+  it('does not let a run that broke off look fast, and still counts what it spent', () => {
+    const { seconds, modelCalls, dollars, notKnown } = numbersOf([run('a', { seconds: 5 }), run('b', { hasEnd: false })], prices);
+    expect({ seconds, modelCalls }).toEqual({ seconds: { middle: 5, slowest: 5 }, modelCalls: 1 });
+    expect(dollars).toEqual({ perRun: expect.closeTo(0.00015, 12), together: expect.closeTo(0.0003, 12), isAll: true });
+    expect(notKnown).toEqual([{ what: 'there is no answer, so only the cost counts', runs: 1 }]);
+  });
+  it('says nothing about a recording that is not whole, not even its steps', () => {
+    const { runs: [first], dollars } = one({ more: { whole: false } });
+    expect(first).toMatchObject({ steps: [], notKnown: ['the recording is not whole, so nothing of it counts here'] });
+    expect(dollars).toEqual({ together: 0, isAll: false });
+  });
+  it('knows that the model was asked for a summary, and that the tokens of it are missing', () => {
+    const { modelCalls, tokens, dollars, notKnown } = one({ compactions: [{ summarizerTokens: { input: 900, output: 90 } }, { strategy: 'sliding-window' }, null] });
+    expect({ modelCalls, tokens, dollars }).toEqual({ modelCalls: 2, tokens: undefined, dollars: { together: expect.closeTo(0.00015, 12), isAll: false } });
+    expect(notKnown[0]!.what).toMatch(/^a summary/);
+  });
+  it('is a time that is not recorded, and a run in which no model call is', () => {
+    expect(one({ seconds: NaN })).toMatchObject({ modelCalls: 1, notKnown: [{ what: 'the time is not recorded' }] });
+    expect(one({ seconds: NaN }).seconds).toBeUndefined();
+    expect(one({ calls: [] }).modelCalls).toBeUndefined();
+    expect(one({ calls: [] }).notKnown).toEqual([{ what: 'no model call is recorded', runs: 1 }]);
+  });
+});
+
+describe('two versions', () => {
+  const questions = ['a', 'b', 'c', 'd', 'e'];
+  const version = (told: (question: number, round: number) => Told, rounds = 3) => numbersOf(questions.flatMap((question, at) => Array.from({ length: rounds }, (_, round) => run(question, told(at, round)))), prices);
+  // Some questions take long, and no two runs are alike.
+  const seconds = (at: number, round: number): number => 1 + at + ((at * 7 + round * 5) % 4) / 10;
+  const old = version((at, round) => ({ seconds: seconds(at, round), tools: 1 + (at % 2) }));
+  const changes = (now: ReturnType<typeof version>) => Object.fromEntries(numberChanges(old, now).map(({ what, change, mayBeChance }) => [what, mayBeChance ? 'chance' : change]));
+  const nothing = { seconds: 'same', modelCalls: 'same', toolCalls: 'same', tokens: 'same', dollars: 'same' };
+
+  it('names the one that is twice as slow, and only its time', () => expect(changes(version((at, round) => ({ seconds: 2 * seconds(at, round), tools: 1 + (at % 2) })))).toEqual({ ...nothing, seconds: 'more' }));
+  it('names needless calls, and what they cost', () => {
+    expect(changes(version((at, round) => ({ seconds: seconds(at, round), tools: 2 + (at % 2), calls: [usage, usage] })))).toEqual({ seconds: 'same', modelCalls: 'more', toolCalls: 'more', tokens: 'more', dollars: 'more' });
+  });
+  it('names what got better too', () => expect(changes(version((at, round) => ({ seconds: seconds(at, round) / 2, tools: 0 })))).toEqual({ ...nothing, seconds: 'less', toolCalls: 'less' }));
+  it('names nothing between a version and itself, in whatever order its runs come', () => {
+    expect(changes(old)).toEqual(nothing);
+    expect(changes(version((at, round) => ({ seconds: seconds(at, round + 1), tools: 1 + (at % 2) })))).toEqual({ ...nothing, seconds: expect.stringMatching(/chance|same/) });
+  });
+  it('calls one slow question a matter of chance, though the average moved a lot', () => {
+    const now = version((at, round) => ({ seconds: seconds(at, round), tools: at === 4 && round === 0 ? 40 : 1 + (at % 2) }));
+    expect(numberChanges(old, now).find(({ what }) => what === 'toolCalls')).toMatchObject({ change: 'more', mayBeChance: true });
+  });
+  it('compares only questions that both answered', () => {
+    const now = numbersOf([...questions.slice(1).map((question) => run(question, { seconds: 1 })), run('new', { seconds: 100 })], prices);
+    expect(numberChanges(old, now)[0]).toMatchObject({ before: expect.closeTo(3.7, 6), after: 1 });
+  });
+  it('says what cannot be compared, and leaves out dollars when a side has no price', () => {
+    const blind = numbersOf(questions.map((question) => run(question, { calls: [{}] })));
+    expect(numberChanges(old, blind).map(({ what, change }) => [what, change])).toEqual([['seconds', expect.any(String)], ['modelCalls', 'same'], ['toolCalls', 'less'], ['tokens', 'not known']]);
+  });
+});
+
+describe('a price', () => {
+  it.each([
+    [undefined, 'price must name your models'],
+    [[], 'price must name your models'],
+    [{ m: 3 }, 'must be { input, output }'],
+    [{ m: { input: 1 } }, 'has no output'],
+    [{ input: 1, output: 5 }, 'the price of "input" must be'],
+    [{ m: { input: 1, output: -5 } }, 'for output must be a number, 0 or more'],
+    [{ m: { input: 1, output: '5' } }, 'for output must be a number, 0 or more'],
+    [{ m: { input: 1, output: 5, cached: 1 } }, 'has a "cached", and only'],
+  ])('is refused when it cannot be one: %j', (given, why) => expect(() => admitPrices(given)).toThrow(why as string));
+  it('is taken as it is now, and one that is left out counts as none', () => {
+    const given = { m: { input: 1, output: 5, cacheRead: undefined } };
+    const taken = admitPrices(given);
+    given.m.input = 99;
+    expect(taken).toEqual({ m: { input: 1, output: 5 } });
+  });
+});

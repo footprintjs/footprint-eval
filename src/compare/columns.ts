@@ -1,6 +1,6 @@
 import { mayBeChance } from '../chance/index.js';
+import { shareNow } from '../change/index.js';
 import type { CaseResult } from '../judge/index.js';
-import { shareNow } from './tally.js';
 
 /** What one strategy said about the runs of one case in one version. */
 export interface ColumnTally {

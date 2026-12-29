@@ -68,6 +68,25 @@ Without the inner list, `says: ['2', 'two']` asks for both. Two words are never 
 
 **Honesty stands beside the result and never changes it.** Only the model's own words are judged, without the honesty line AgentFootprint adds below them. AgentFootprint checks an answer against the run's own record, without knowing the truth. Here the truth is known, so the report also says how often that check warned about wrong answers, and how often about right ones.
 
+### What the runs took
+
+A version can give the same right answers and still be slower, or ask the model twice as often. The recording knows, so nothing has to be measured again:
+
+```ts
+const price = { 'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 } }; // dollars per million tokens
+const evaluation = await evaluate({ cases, runs, numbers: { price } }); // or `numbers: true`, without dollars
+```
+
+The report then also says how long the middle run and the slowest one took, how many calls and tokens a run needed on average, and what it cost. `evaluation.numbers.runs` has every step of every run: which model or tool, what the tool was asked for, how many tokens, how long.
+
+`compareVersions` takes the same option and says what clearly changed. `npx tsx examples/numbers.ts` shows it for free, with a version that asks its tool twice: "more model calls (2 before, 3 now); more tool calls (1 before, 2 now)". Every question is compared only with itself, and what luck alone could do stands apart as "may be chance". All numbers together share one time in 20. With one run of each question that takes at least eight questions. With five runs on both sides, one question can be enough.
+
+- **These numbers never change what is right.** A slow right answer is right.
+- **You give the price**, because prices change. A model without a price, or a kind of token without one, makes the cost "not known". It is never guessed, and never 0.
+- **What the recording does not hold is "not known"**, with the reason and the number of runs. A run that broke off is left out of the time and the averages, or it would look fast. What it spent still counts.
+- **Time also depends on the hour, the network and the computer.** Let the two versions take turns when you record them. If all old runs come first, a slow minute looks like a slow version, and the check for luck cannot see that.
+- **The cost is that of the model calls in the recording.** It does not hold what a tool costs you. A version that is recorded second can find the provider's cache warm and look cheaper. Some providers do not report what came out of a cache, and then the cost comes out too high.
+
 ## Bring your own strategy
 
 A **strategy** is one way to judge a run: a rule, an AI judge, or what a person wrote down. Each fills a **column** beside correctness and honesty, and they look at the runs side by side.
@@ -207,6 +226,8 @@ Open the address in your browser. The page shows a **verdict map**: one row for 
 - **`dashboardPage({ versions })` gives you the same page as one HTML text**, to keep in a file. It needs no server and no network. It holds all questions, answers and reasons, so think before you pass it on.
 - **"Cannot tell" is gray, never empty.** Otherwise a strategy that broke down everywhere would look like one without objections. On a red tile it is a gray edge, and the number counts only the runs that could be judged.
 - **Versions share a row by the `id` of the case.** If you change a question, give it a new `id`. One `id` with two different questions is refused, because an answer would stand below a question it was never asked. Judge all versions with the same expected answers too: the page cannot notice when they differ.
+- **"Only what got worse"** leaves only the questions that broke since the first version, by the same rule as in `compareVersions`. So put the old version first. With more than two versions, each later one has its own button.
+- **With [`numbers`](#what-the-runs-took), what every version took stands above the map**, with a word such as "slower" where that is clear. Below every answer you can open the steps of its run. The page then also holds what your tools were asked for.
 - **The map does not say what may be chance**, and shows no first difference. For those, use `compareVersions`.
 
 The map is a chart of our own, made with the building blocks of [vizfootprint](https://github.com/footprintjs/vizfootprint). You install nothing for it. `npm run build`, then `npx tsx examples/dashboard.ts` shows one for free.
@@ -311,6 +332,7 @@ The evaluation, the comparison, the AI judge, the count of what people said and 
 |---|---|
 | [`aiJudge`](src/aiJudge) | An AI that judges answers. |
 | [`chance`](src/chance) | Could this difference be luck? |
+| [`change`](src/change) | What happened to one case between two versions: it broke, it was fixed, or neither. |
 | [`compare`](src/compare) | Two versions of an agent on the same questions: what broke, what was fixed, and where it started. |
 | [`criteria`](src/criteria) | What to look for in an answer, in words: one question, and what counts as good and as bad. |
 | [`dashboard`](src/dashboard) | The results as one HTML page. |
@@ -319,6 +341,7 @@ The evaluation, the comparison, the AI judge, the count of what people said and 
 | [`facade`](src/facade) | The two functions you call. |
 | [`honesty`](src/honesty) | What the run's own record says about its answer. |
 | [`judge`](src/judge) | One evaluation: every saved run against the cases, with fixed rules. |
+| [`numbers`](src/numbers) | What did the runs take: how long, how many calls, how many tokens, how many dollars? |
 | [`page`](src/page) | One HTML page in one file. |
 | [`patterns`](src/patterns) | Which ways do runs take, and which left the usual one? |
 | [`people`](src/people) | What do your people say? |
@@ -359,9 +382,10 @@ npx tsx examples/compare.ts
 npx tsx examples/strategies.ts
 npx tsx examples/patterns.ts
 npx tsx examples/people.ts
+npx tsx examples/numbers.ts
 npm run readmes # after every change in src, because the READMEs there are made from the code
 ```
 
-The test of the pages for your people presses their buttons in a real Chrome. Without Chrome on your computer it is left out. If yours is in an unusual place, name it in `CHROME_PATH`.
+The tests of the pages press their buttons in a real Chrome. Without Chrome on your computer they are left out. If yours is in an unusual place, name it in `CHROME_PATH`.
 
 MIT licensed.

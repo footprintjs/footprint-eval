@@ -1,7 +1,10 @@
 import type { Changes } from '../compare/index.js';
 import { admitCases, type Case } from '../expectation/index.js';
+import { numberChanges } from '../numbers/index.js';
 import { readAll } from '../recording/index.js';
+import type { NumberedChanges } from '../report/index.js';
 import { admitStrategies } from '../strategy/index.js';
+import { countWith } from './countWith.js';
 import { usualAtOnce, type Bring } from './evaluate.js';
 
 /**
@@ -14,13 +17,16 @@ export async function compareVersions(input: {
   readonly cases: readonly Case[];
   readonly before: readonly unknown[];
   readonly after: readonly unknown[];
-} & Bring): Promise<Changes> {
+} & Bring): Promise<NumberedChanges> {
   const { before, after, strategies = [], atOnce = usualAtOnce } = input;
   const cases = admitCases(input.cases);
   const own = admitStrategies(strategies, atOnce);
+  const count = countWith(input.numbers, cases);
   const read = [readAll(before), readAll(after)] as const;
   // Loaded only now, so that a program that never compares does not wait for it.
   const [{ compareChart }, { runChart }] = await Promise.all([import('../compare/index.js'), import('../running/index.js')]);
   const { state } = await runChart<{ changes: Changes }>(compareChart(cases, ...read, own, atOnce));
-  return state.changes;
+  if (count === undefined) return state.changes;
+  const [old, now] = [count(read[0].runs), count(read[1].runs)];
+  return { ...state.changes, before: { ...state.changes.before, numbers: old }, after: { ...state.changes.after, numbers: now }, numbers: numberChanges(old, now) };
 }

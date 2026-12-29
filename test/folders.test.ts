@@ -21,13 +21,15 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   expectation: ['wording'],
   strategy: ['expectation', 'recording'],
   judge: ['expectation', 'honesty', 'recording', 'strategy', 'wording'],
-  compare: ['chance', 'difference', 'expectation', 'judge', 'recording', 'repeats', 'strategy'],
-  report: ['compare', 'difference', 'judge', 'strategy'],
+  change: ['judge'],
+  numbers: ['chance', 'recording'],
+  compare: ['chance', 'change', 'difference', 'expectation', 'judge', 'recording', 'repeats', 'strategy'],
+  report: ['compare', 'difference', 'judge', 'numbers', 'strategy'],
   patterns: ['difference', 'recording', 'repeats', 'report', 'running'],
-  dashboard: ['judge', 'page', 'report', 'strategy'],
   aiJudge: ['criteria', 'judge', 'running', 'strategy'],
   people: ['criteria', 'judge', 'page', 'recording', 'report', 'running', 'strategy'],
-  facade: ['compare', 'expectation', 'judge', 'recording', 'report', 'running', 'strategy'],
+  dashboard: ['change', 'judge', 'numbers', 'page', 'people', 'report', 'strategy'],
+  facade: ['compare', 'expectation', 'judge', 'numbers', 'recording', 'report', 'running', 'strategy'],
 };
 const folders = readdirSync(src, { withFileTypes: true }).filter((one) => one.isDirectory()).map(({ name }) => name);
 /** Every file of a folder, also those in folders inside it. */

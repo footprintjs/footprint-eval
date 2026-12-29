@@ -1,10 +1,12 @@
 import type { Verdicts } from '../judge/index.js';
+import type { WithNumbers } from '../numbers/index.js';
 import { columnLines, objections } from './columns.js';
 import { leftOut } from './leftOut.js';
 import { countOf, linesOf } from './lines.js';
+import { numberLines } from './numbers.js';
 
 /** An evaluation as plain text, the cases that need a person first. */
-export function evaluationText({ cases, columns, counts, honesty, refused, unmatched }: Verdicts): string {
+export function evaluationText({ cases, columns, counts, honesty, refused, unmatched, numbers }: Verdicts & WithNumbers): string {
   const order = ['wrong', 'contradiction', 'not tested', 'right'];
   const lines = [...cases]
     .sort((a, b) => order.indexOf(a.result) - order.indexOf(b.result))
@@ -19,6 +21,7 @@ export function evaluationText({ cases, columns, counts, honesty, refused, unmat
     ...lines,
     `The honesty check warned about ${String(honesty.warnedWhenWrong)} of ${String(honesty.wrong)} wrong answers and ${String(honesty.warnedWhenRight)} of ${String(honesty.right)} right ones.`,
     ...columnLines({ columns, cases }),
+    ...numberLines(numbers),
     ...leftOut({ refused, unmatched }),
   ]);
 }

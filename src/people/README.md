@@ -8,7 +8,7 @@ You send a page as a file. They open it by double-click, and send a small file b
 
 A verdict belongs to one exact answer, judged by exact words. When one of them changes, it no longer counts. Nothing that a person says changes what is right.
 
-Uses [`criteria`](../criteria), [`judge`](../judge), [`page`](../page), [`recording`](../recording), [`report`](../report), [`running`](../running), [`strategy`](../strategy).
+Uses [`criteria`](../criteria), [`judge`](../judge), [`page`](../page), [`recording`](../recording), [`report`](../report), [`running`](../running), [`strategy`](../strategy). Used by [`dashboard`](../dashboard).
 
 ## Its steps
 
@@ -34,6 +34,7 @@ What every step does:
 - **`helpful`** ([../criteria/ready.ts](../criteria/ready.ts)): Ready column: does the person get what they asked for, or a plain word that it cannot be had?
 - **`tone`** ([../criteria/ready.ts](../criteria/ready.ts)): Ready column: is the answer polite, calm and to the point?
 - **`agreement`** ([agreement.ts](agreement.ts)): How often does an AI judge, or any other column, agree with your people?
+- **`agreementLine`** ([agreementText.ts](agreementText.ts)): How often one column says the same as your people, in one line.
 - **`agreementText`** ([agreementText.ts](agreementText.ts)): How often each column agrees with your people, as plain text, with every answer about which they say the opposite.
 - **`InvalidPeopleError`** ([error.ts](error.ts)): A page was asked for wrongly, or a file that came back cannot be used.
 - **`askPeople`** ([judgePage.ts](judgePage.ts)): A page that asks people to judge the answers of saved runs, by the words you give.

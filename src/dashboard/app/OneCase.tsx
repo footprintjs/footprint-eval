@@ -1,5 +1,6 @@
 import type { PageRow } from '../data.js';
 import { signed, worstFirst } from '../words.js';
+import { Steps } from './Steps.js';
 
 interface Props {
   /** Absent when this version was never asked the question. */
@@ -19,7 +20,7 @@ export const OneCase = ({ row, question, columns, column }: Props) => (
   <article>
     <h2 className="text">{question}</h2>
     {row === undefined && <p>This version was not asked this question.</p>}
-    {row && inOrder(row, column).map(({ answer, cells, at: run }) => (
+    {row && inOrder(row, column).map(({ answer, cells, took, at: run }) => (
       <section key={run}>
         {row.runs.length > 1 && <h3>Run {run + 1}</h3>}
         <blockquote className="text">{answer ?? 'There is no answer.'}</blockquote>
@@ -31,6 +32,7 @@ export const OneCase = ({ row, question, columns, column }: Props) => (
             </div>
           ))}
         </dl>
+        {took && <Steps took={took} />}
       </section>
     ))}
   </article>

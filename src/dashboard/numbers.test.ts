@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+
+import type { Numbers, RunNumbers } from '../numbers/index.js';
+import { numbersIn, pageTook } from './numbers.js';
+
+const runOf = (more: Partial<RunNumbers> = {}): RunNumbers => ({ runId: 'r', question: 'q', seconds: 1.5, modelCalls: 1, toolCalls: 1, notKnown: [], steps: [{ kind: 'model', milliseconds: 400, tokens: { input: 5, output: 7, cacheRead: 20, cacheWrite: 0, thinking: 0 }, dollars: 0.00012 }, { kind: 'tool', tool: 'find', input: { a: 1 }, end: 'worked', milliseconds: 0 }], ...more });
+/** Eight runs of eight questions, each this many seconds long. */
+const numbers = (seconds: number, more: Partial<Numbers> = {}): Numbers => ({ seconds: { middle: seconds, slowest: seconds }, modelCalls: 1, toolCalls: 1, notKnown: [], runs: Array.from({ length: 8 }, (_, at) => runOf({ runId: String(at), question: String(at), seconds })), ...more });
+
+describe('the table of what every version took', () => {
+  it('has a word only where a later version is clearly another one than the first', () => {
+    const page = numbersIn([{ name: 'A', numbers: numbers(1) }, { name: 'B', numbers: numbers(2) }, { name: 'C', numbers: numbers(1) }])!;
+    expect(page.heads).toEqual(['seconds, middle run', 'seconds, slowest run', 'model calls', 'tool calls', 'tokens']);
+    expect(page.rows.map(({ version, cells }) => [version, cells.map(({ word }) => word).filter(Boolean)])).toEqual([['A', []], ['B', ['slower']], ['C', []]]);
+    expect(page.rows[1]!.cells.map(({ text }) => text)).toEqual(['2', '2', '1', '1', 'not known']);
+  });
+  it('shows dollars when one version has a price, and says "at least" and "not known"', () => {
+    const page = numbersIn([{ name: 'A', numbers: numbers(1, { dollars: { together: 0.5, isAll: false } }) }, { name: 'B', numbers: numbers(1) }])!;
+    expect(page.heads.slice(-2)).toEqual(['dollars a run', 'dollars together']);
+    expect(page.rows.map(({ cells }) => cells.slice(-2).map(({ text }) => text))).toEqual([['not known', 'at least 0.5'], ['not known', 'not known']]);
+  });
+  it('is not there when nobody counted, and compares with nothing when the first version was not counted', () => {
+    expect(numbersIn([{ name: 'A', numbers: undefined }])).toBeUndefined();
+    const { rows } = numbersIn([{ name: 'A', numbers: undefined }, { name: 'B', numbers: numbers(1) }, { name: 'C', numbers: numbers(9) }])!;
+    expect(rows.map(({ version, cells }) => [version, cells.some(({ word }) => word)])).toEqual([['B', false], ['C', false]]);
+  });
+});
+
+describe('the steps of one run', () => {
+  it('are told in order, with what each one read, wrote, cost and was asked', () => {
+    expect(pageTook(runOf({ spent: { dollars: 0.00012, isAll: true } }))).toEqual({
+      sum: '1.5 s, 1 model call, 1 tool call, 0.00012 dollars',
+      steps: [{ what: 'model', about: 'read 25 tokens, wrote 7, 0.00012 dollars', end: '0.4 s' }, { what: 'find', about: '{"a":1}', end: 'under 0.001 s' }],
+    });
+  });
+  it('say what is not known, what failed and what never came back', () => {
+    const { seconds: _, ...rest } = runOf({ spent: { dollars: 0, isAll: false }, steps: [{ kind: 'model' }, { kind: 'tool', tool: 'find', end: 'failed', milliseconds: 20 }, { kind: 'tool', tool: 'find', end: 'no result' }] });
+    expect(pageTook(rest)).toEqual({ sum: 'time not known, 1 model call, 2 tool calls, at least 0 dollars', steps: [{ what: 'model', about: 'tokens not known', end: 'time not known' }, { what: 'find', about: '', end: '0.02 s, failed' }, { what: 'find', about: '', end: 'no result' }] });
+    expect(pageTook(runOf({ steps: [], notKnown: ['the recording is not whole, so nothing of it counts here'] }))).toEqual({ sum: 'Its steps are not known: the recording is not whole, so nothing of it counts here', steps: [] });
+  });
+  it('cut a long input, and write out what could turn the direction of our words', () => {
+    const { steps: [first, second] } = pageTook(runOf({ steps: [{ kind: 'tool', tool: 'a\u202eb', input: 'x'.repeat(5000), end: 'worked' }, { kind: 'tool', tool: 'b', input: '\u202e', end: 'worked' }] }));
+    expect(first!.about).toHaveLength(300);
+    expect([first!.what, second!.about]).toEqual(['a\\u{202e}b', '"\\u{202e}"']);
+  });
+});

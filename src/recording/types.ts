@@ -27,7 +27,8 @@ export interface Recording {
 export interface RecordedEvent {
   readonly type: string;
   readonly payload?: unknown;
-  readonly meta?: { readonly subflowPath?: readonly string[] };
+  /** `runtimeStageId` names the step of the run, and is the same at its start and at its end. */
+  readonly meta?: { readonly subflowPath?: readonly string[]; readonly runtimeStageId?: string };
 }
 
 /** A file this library will not judge, and why. Never dropped in silence. */
