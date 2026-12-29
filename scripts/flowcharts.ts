@@ -9,6 +9,7 @@ import { judgeOne } from '../src/judge/judgeOne.js';
 import { lookOnce } from '../src/judge/looks.js';
 import { patternsChart } from '../src/patterns/chart.js';
 import { settleChart } from '../src/people/chart.js';
+import { releaseChart } from '../src/release/chart.js';
 
 const [cases, none] = [[{ id: 'a', question: 'q', expect: { says: ['b'] } }], { runs: [], refused: [] }];
 const untouched = (): never => { throw new Error('a drawing runs no step'); };
@@ -28,5 +29,6 @@ export const flowcharts: Readonly<Record<string, Readonly<Record<string, Runnabl
     'Send it': sendChart(ask),
   },
   patterns: { 'Find patterns': patternsChart([]) },
+  release: { 'May it go out?': releaseChart(undefined, { columns: [] }) },
   people: { 'What do people say?': settleChart([]) },
 };

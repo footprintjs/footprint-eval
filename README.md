@@ -250,6 +250,7 @@ The map is a chart of our own, made with the building blocks of [vizfootprint](h
 | metric: correctness | The result. Does the answer say what you expect, and did the tools it must use work? |
 | metric: honesty | The honesty check. Does the run's own record give a reason to doubt the answer, such as a failed tool or a search with gaps? No warning does not mean that the answer is supported. Invented numbers are noticed only when the agent was built with `.namesAndNumbersFromEvidence()` |
 | evaluator, scorer | A strategy. It fills one column |
+| quality gate, regression gate | `mayRelease` |
 | online evaluation, traces without reference | `casesFrom`, and `expect: { unknown: true }` |
 | rubric | `says`, `neverSays` and `uses`: the written rule for what counts as right |
 | benchmark, reference data set | `cases` |
@@ -293,15 +294,40 @@ The honesty check cannot see that fault, because the tool says it looked everywh
 
 **Luck is not a change.** An agent that is right 9 times in 10 can give 5 right answers today and 4 tomorrow. So the report always shows the counts, and it adds "may be chance" when luck alone makes such a difference more than once in 20 times (Fisher's exact test). With five runs on both sides it recognises a fall from 90 % to 10 % in 74 of 100 comparisons, and with ten in 96. With five old runs and one new one the remark never goes away.
 
-`counts.broke` includes the cases that may be chance. A script that stops a release should leave those out, and a person should look at every "cannot tell":
-
-```ts
-const broken = changes.cases.filter(({ change, mayBeChance }) => change === 'broke' && !mayBeChance);
-```
+`counts.broke` includes the cases that may be chance.
 
 **Your strategies are compared too.** Pass `strategies` to `compareVersions`, and every case also says in which column it got worse or better. Honesty does so without any strategy. That never changes whether the case broke. With many columns, one of them looks worse by luck more easily, so all columns beside correctness share the one time in 20. With five runs on both sides, that leaves room for six of them, honesty included. With four runs it is honesty alone. With more columns than that, every change in them may be chance.
 
 **Noise is measured, not guessed.** A case that broke is compared with the old runs that were right, and a case that was fixed with the old runs that were wrong. A field that differs between two of those, at the same step, proves nothing. With only one such run the comparison says that it cannot know. When a real change may hide in such a field, the report names the field. A tool that returns JSON as text is compared field by field.
+
+## Stop a release
+
+One question, one answer, and every reason against it:
+
+```ts
+import { mayRelease } from 'footprint-eval';
+
+const { isOk, why, notes } = await mayRelease(changes); // or what `evaluate` gave back
+if (!isOk) {
+  console.error(why.join('\n')); // 2 questions broke: east, west
+  process.exitCode = 1; // stops the build
+}
+console.log(notes.join('\n')); // what does not stop it, and you should know
+```
+
+After a comparison, every question that broke stops it. After an evaluation, every wrong answer does. In both, so does whatever could not be judged: a question without a run, a run that was cut off or stopped early, a file that cannot be read, or when not one answer was judged. A run that crashed is no answer, also when honesty warns about it. The old version is read as closely: a file of it that cannot be read stops the new one, and so does a question that may have been better before, because old runs of it were cut off. A question that was wrong before and still is does not stop a new version, also when it only crashes now. It stands in `notes`. Neither does one whose answer is unknown stop it, unless it crashes more often than before. Such questions alone are never enough for a yes, unless a column that you name has judged them.
+
+What else shall count, you say:
+
+```ts
+await mayRelease(changes, { columns: ['honesty', 'clear'] });
+```
+
+They may not get worse. After an evaluation, they may not object at all. They also have to judge: every answer after an evaluation, and as large a part of the answers as before after a comparison. A crash or an empty answer is nothing that a column could judge, so a question with only those is not held against it, and an empty answer is never taken for one that might be good. Saying "cannot tell" is silence, whatever the reason: `backed` when no tool gave the agent anything, or the column of your people when none of them has judged the answer yet. An open question of which such a column judged no answer stops it. So does a column that broke down, and one that says nothing about an answer when there is no old answer that could be judged, because nobody knows whether it had something to say there. An old run that waits for a person, was cut off or was stopped early has no whole answer, and nobody knows what a column would have said about it. So a column that is silent now stops the new version then, also when it never had anything to say. What honesty says about such a run, or about one that said nothing, is no excuse for a warning now. Only a stopped run whose answer was already wrong does count, because a wrong answer stays one. **What your people said belongs to one exact answer**, so when the new version answers in other words, ask them again before you ask for a release.
+
+**It is strict on purpose, and luck excuses nothing.** A real model does not always answer the same, so a version in which nothing changed can be stopped. `(may be chance)` then stands behind the question. With only one to three runs of it on both sides that is always so, because so few cannot tell. The one exception is a question without any old run that was judged: there is nothing to compare then, so what is bad now is new. Run such questions more often, five times or more, and read them yourself before you let the version out. Many questions that all may be chance are hardly chance together.
+
+`npx tsx examples/release.ts` goes the whole way for free, from saved runs to a yes and a no.
 
 ## Find patterns, without known answers
 
@@ -338,7 +364,7 @@ Tools
 
 ## How it is built
 
-The evaluation, the comparison, the AI judge, the count of what people said and the search for patterns are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. What only calculates is a plain function. Every folder in [`src`](src) is a small library with one door and a README. Nobody writes those READMEs: they are made from the code, with the real flowchart where a folder is one, and a test fails when the two differ. What is big, such as AgentFootprint and footprintjs, is loaded when a step needs it:
+The evaluation, the comparison, the release check, the AI judge, the count of what people said and the search for patterns are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. What only calculates is a plain function. Every folder in [`src`](src) is a small library with one door and a README. Nobody writes those READMEs: they are made from the code, with the real flowchart where a folder is one, and a test fails when the two differ. What is big, such as AgentFootprint and footprintjs, is loaded when a step needs it:
 
 <!-- Folders: made from the code by `npm run readmes`. -->
 
@@ -359,6 +385,7 @@ The evaluation, the comparison, the AI judge, the count of what people said and 
 | [`patterns`](src/patterns) | Which ways do runs take, and which left the usual one? |
 | [`people`](src/people) | What do your people say? |
 | [`recording`](src/recording) | One saved AgentFootprint run, read as the few facts an evaluation needs: the question, the model's own answer, the tools, and whether the recording is whole. |
+| [`release`](src/release) | May this version go out? |
 | [`repeats`](src/repeats) | Which things come up more than once, and where? |
 | [`report`](src/report) | The results as plain text, with the cases that need a person first. |
 | [`running`](src/running) | Runs one footprintjs flowchart, and gives back what it ended with and its story, one sentence for every step. |
@@ -394,6 +421,7 @@ npx tsx examples/compare.ts
 npx tsx examples/strategies.ts
 npx tsx examples/patterns.ts
 npx tsx examples/people.ts
+npx tsx examples/release.ts
 npx tsx examples/questions.ts
 npm run readmes # after every change in src, because the READMEs there are made from the code
 ```

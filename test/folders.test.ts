@@ -28,6 +28,7 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   aiJudge: ['criteria', 'judge', 'recording', 'running', 'strategy'],
   people: ['criteria', 'judge', 'page', 'recording', 'report', 'running', 'strategy'],
   collect: ['expectation', 'recording'],
+  release: ['chance', 'compare', 'judge', 'report', 'running'],
   facade: ['compare', 'expectation', 'judge', 'recording', 'report', 'running', 'strategy'],
 };
 const folders = readdirSync(src, { withFileTypes: true }).filter((one) => one.isDirectory()).map(({ name }) => name);
@@ -99,6 +100,7 @@ it('only a few folders use another library, and each only its own', () => {
     ['judge', 'footprintjs'],
     ['patterns', 'footprintjs'],
     ['people', 'footprintjs', 'react', 'react-dom'],
+    ['release', 'footprintjs'],
     ['running', 'footprintjs'],
   ]);
 });
