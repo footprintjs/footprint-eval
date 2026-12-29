@@ -8,11 +8,12 @@ AgentFootprint adds its honesty line below the answer. It is taken off again, wi
 
 A file it cannot judge is named with its reason, never skipped in silence. This version judges runs of one agent answering one question.
 
-Uses no other folder. Used by [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`numbers`](../numbers), [`patterns`](../patterns), [`people`](../people), [`strategy`](../strategy).
+Uses no other folder. Used by [`collect`](../collect), [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`numbers`](../numbers), [`patterns`](../patterns), [`people`](../people), [`strategy`](../strategy).
 
 ## What it offers
 
 - **`readAll`** ([readAll.ts](readAll.ts)): Reads every file it can and names every file it cannot.
+- **`hidesQuestion`** ([hidden.ts](hidden.ts)): Was a part of the question hidden when the run was saved?
 - **`isHidden`** ([hidden.ts](hidden.ts)): Were the contents of this run hidden when it was saved?
 - **`stepsOf`** ([steps.ts](steps.ts)): Every call of a model and of a tool, in the order in which they started.
 - **`toolCalls`** ([tools.ts](tools.ts)): Every call of a tool that started, in order.

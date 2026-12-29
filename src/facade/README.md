@@ -11,7 +11,7 @@ Uses [`compare`](../compare), [`expectation`](../expectation), [`judge`](../judg
 ## What it offers
 
 - **`compareVersions`** ([compareVersions.ts](compareVersions.ts)): Judges two versions of an agent on the same questions, and shows for each case what changed and where it started.
-- **`evaluate`** ([evaluate.ts](evaluate.ts)): Judges saved runs against questions whose answers you know.
+- **`evaluate`** ([evaluate.ts](evaluate.ts)): Judges saved runs against your questions, and what a right answer to each of them is.
 
 Types: [`Bring`](evaluate.ts), [`Evaluation`](evaluate.ts)
 

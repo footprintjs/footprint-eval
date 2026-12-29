@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chanceOfShift, clearShift, type Numbered } from './index.js';
+import { chanceOfShift, clearShift, wayOf, type Numbered } from './index.js';
 
 const slower: Numbered = { before: [1, 2, 3], after: [4, 5, 6] };
 const times = <One>(count: number, one: One): One[] => Array.from({ length: count }, () => one);
@@ -79,6 +79,36 @@ describe('how often luck alone shifts the numbers so far', () => {
     const many = Array.from({ length: 1000 }, (_, i) => i);
     expect(chanceOfShift([{ before: many, after: many }], 'more')).toBeCloseTo(1, 1);
     expect(chanceOfShift(times(300, slower), 'more')).toBeLessThan(1e-9);
+  });
+});
+
+describe('which way one question went', () => {
+  it.each<[string, Numbered, 'more' | 'less' | undefined]>([
+    ['one run each', { before: [1], after: [2] }, 'more'],
+    ['the other way round', { before: [2], after: [1] }, 'less'],
+    ['always the same number', { before: [2, 2], after: [2] }, undefined],
+    ['the same numbers', { before: [1, 2], after: [2, 1] }, undefined],
+    ['one old run that went in circles', { before: [1, 1, 1, 1, 40], after: [2, 2, 2, 2, 2] }, 'more'],
+    // The middle run is 1 in both, and still the new version makes a second call more often.
+    ['a second call more often', { before: [1, 1, 1, 1, 1], after: [1, 1, 1, 2, 2] }, 'more'],
+    ['the same share of more runs', { before: [1, 3], after: [1, 1, 3, 3] }, undefined],
+  ])('%s', (_, question, way) => expect(wayOf(question)).toBe(way));
+
+  it('is the clear way in at least one question whenever there is a clear way', () => {
+    let seed = 11;
+    const random = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    const whole = (most: number): number => Math.floor(random() * most);
+    let clear = 0;
+    for (let at = 0; at < 6000; at++) {
+      const push = whole(3);
+      const runs = (more: number): number[] => Array.from({ length: 1 + whole(9) }, () => (random() < 0.1 ? 40 : 1 + whole(3) + more));
+      const questions = Array.from({ length: 1 + whole(4) }, () => ({ before: runs(0), after: runs(push) }));
+      const way = clearShift(questions);
+      if (way === undefined) continue;
+      clear++;
+      expect(questions.map(wayOf)).toContain(way);
+    }
+    expect(clear).toBeGreaterThan(500);
   });
 });
 

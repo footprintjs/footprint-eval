@@ -17,7 +17,7 @@ export interface Numbers {
     readonly perRun?: number;
     /** What is known of everything that was spent, also in runs that broke off. Absent when nothing is known. */
     readonly together?: number;
-    /** False when the cost of something is not known. Then it was at least `together`. */
+    /** False when the cost of something is not known, and when there is no run at all. Then it was at least `together`. */
     readonly isAll: boolean;
   };
   /** What is not known, and in how many runs. */
@@ -32,7 +32,7 @@ export interface WithNumbers {
 }
 
 function moneyOf(runs: readonly RunNumbers[], perRun: number | undefined, unread: number): NonNullable<Numbers['dollars']> {
-  const [together, isAll] = [runs.reduce((sum, { spent }) => sum + (spent?.dollars ?? 0), 0), unread === 0 && runs.every(({ spent }) => spent?.isAll === true)];
+  const [together, isAll] = [runs.reduce((sum, { spent }) => sum + (spent?.dollars ?? 0), 0), unread === 0 && runs.length > 0 && runs.every(({ spent }) => spent?.isAll === true)];
   return { ...(perRun !== undefined && { perRun }), ...((isAll || together > 0) && { together }), isAll };
 }
 

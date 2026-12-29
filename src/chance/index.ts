@@ -5,5 +5,5 @@
  *
  * For numbers such as seconds it asks something else: how many runs of the new version lie in the higher half of their own question? A question is only compared with itself, so a slow question does not look like a slow version.
  */
-export { chanceOfShift, clearShift, type Numbered } from './halves.js';
+export { chanceOfShift, clearShift, wayOf, type Numbered } from './halves.js';
 export { chanceOf, mayBeChance, type Count } from './mayBeChance.js';

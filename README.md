@@ -2,7 +2,7 @@
 
 **Is my agent right, and what changed since the last version?**
 
-Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions whose answers you know. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, ask your people, or switch on a ready-made AI judge.
+Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions, with the right answers as far as you know them. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, ask your people, or switch on a ready-made AI judge.
 
 > Early version. It was tested with scripted models and with faults its author made up, not yet with a real model in daily use. It is not on npm.
 
@@ -61,12 +61,29 @@ Without the inner list, `says: ['2', 'two']` asks for both. Two words are never 
 |---|---|
 | right | The expected answer, from a whole run, and every tool it must use (`uses`) ran and worked |
 | wrong | Another answer, no words where the case demands some (`says`), or an error instead of an answer |
-| not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case only forbids words (`neverSays`), an agent stopped early, the right words while the tool was refused or failed, or the same answer to every question |
+| not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case demands no words, a right answer that [nobody knows yet](#when-nobody-knows-the-right-answer-yet), an agent stopped early, the right words while the tool was refused or failed, or the same answer to every question |
 | contradiction | Other cases ask the same question, and no answer could be right for all of them. That is a fault of the cases |
 
 "Right" has to be earned. When a fact is missing, the result is "not tested", never "right".
 
 **Honesty stands beside the result and never changes it.** Only the model's own words are judged, without the honesty line AgentFootprint adds below them. AgentFootprint checks an answer against the run's own record, without knowing the truth. Here the truth is known, so the report also says how often that check warned about wrong answers, and how often about right ones.
+
+### When nobody knows the right answer yet
+
+Real people ask questions that are in no list. Take them out of your saved runs, letter for letter:
+
+```ts
+import { casesFrom } from 'footprint-eval';
+
+const found = casesFrom(runs, cases); // only questions that `cases` does not have yet
+// [{ id: 'how-hot-is-west', question: 'How hot is West?', expect: { unknown: true } }]
+```
+
+`unknown: true` means that nobody can say yet what is right. Then no answer is right or wrong for its words, and the result is "not tested". A run that crashed is still wrong. Honesty, your strategies and the pages work as for every other question, so you can look at runs without a single known answer. Only a strategy that needs the right answer, such as [`meaning`](#the-ready-made-ai-judge), says "cannot tell". Once you know what is right, put `says` there instead, and the run has become a test. The agent's own answer is never taken for the right one.
+
+In a [comparison](#compare-two-versions), such a question never counts as broken, also not when the new version crashes on it more often. It says "still wrong" or "cannot tell" there, and the counts beside it show how many runs were wrong.
+
+`npx tsx examples/questions.ts` shows it for free.
 
 ### What the runs took
 
@@ -79,13 +96,13 @@ const evaluation = await evaluate({ cases, runs, numbers: { price } }); // or `n
 
 The report then also says how long a question took in its middle run, how long the slowest run of all took, how many calls and tokens a run needed on average, and what it cost. Every question counts the same, however often you asked it. `evaluation.numbers.runs` has every step of every run: which model or tool, what the tool was asked for, how many tokens, how long.
 
-`compareVersions` takes the same option and says what clearly changed. `npx tsx examples/numbers.ts` shows it for free, with a version that asks its tool twice: "more model calls (2 before, 3 now); more tool calls (1 before, 2 now)". Every question is compared only with itself, one that changed a lot counts more than one that hardly moved, and what luck alone could do stands apart as "may be chance". When one run hung and turned the averages round, it says so: "slower in 11 of 12 questions (7.55 s before, 5.1 s now)". All numbers together share one time in 20. With one run of each question that takes at least eight questions. With five runs on both sides, one question can be enough.
+`compareVersions` takes the same option and says what clearly changed. `npx tsx examples/numbers.ts` shows it for free, with a version that asks its tool twice: "more model calls (2 before, 3 now); more tool calls (1 before, 2 now)". Every question is compared only with itself, one that changed a lot counts more than one that hardly moved, and what luck alone could do stands apart as "may be chance". When one run hung and turned the averages round, it says so: "slower in 11 of 12 questions (7.55 s before, 5.1 s now)". A question counts there when more of its new runs than of its old ones lie in the higher half of all its runs. All numbers together share one time in 20. With one run of each question that takes at least eight questions. With five runs on both sides, one question can be enough.
 
 - **These numbers never change what is right.** A slow right answer is right.
 - **You give the price**, because prices change. A model without a price, or a kind of token without one, makes the cost "not known". It is never guessed, and never 0.
 - **What the recording does not hold is "not known"**, with the reason and the number of runs. A run that broke off, or was stopped before the agent was done, is left out of the time and the averages, or it would look fast. What it spent still counts.
 - **Time also depends on the hour, the network and the computer.** Let the two versions take turns when you record them. If all old runs come first, a slow minute looks like a slow version, and the check for luck cannot see that.
-- **Calls that are easy to miss count too**: a second try after an error, another provider that answers instead, a summary for a memory, the choice of a skill. Where AgentFootprint does not record which model answered, how many tokens it took, or whether a model was asked at all, the cost is "not known". So it is with a file that could not be read.
+- **Calls that are easy to miss count too**: a second try after an error, another provider that answers instead, a summary for a memory, the choice of a skill. Where AgentFootprint does not record which model answered, how many tokens it took, or whether a model was asked at all, the cost is "not known". So it is when a classifier chose the skill or the tools, or judged what they gave, because it has a price of its own. So it is with a file that could not be read.
 - **The cost is that of the model calls in the recording.** It does not hold what a tool costs you, what it costs to turn texts into numbers for a search, nor the models that judge your answers. One thing nobody can see in it: a second provider that always answers because the first one cannot stream. A version that is recorded second can find the provider's cache warm and look cheaper. Some providers do not report what came out of a cache, and then the cost comes out too high.
 
 ## Bring your own strategy
@@ -240,6 +257,7 @@ The map is a chart of our own, made with the building blocks of [vizfootprint](h
 | metric: correctness | The result. Does the answer say what you expect, and did the tools it must use work? |
 | metric: honesty | The honesty check. Does the run's own record give a reason to doubt the answer, such as a failed tool or a search with gaps? No warning does not mean that the answer is supported. Invented numbers are noticed only when the agent was built with `.namesAndNumbersFromEvidence()` |
 | evaluator, scorer | A strategy. It fills one column |
+| online evaluation, traces without reference | `casesFrom`, and `expect: { unknown: true }` |
 | rubric | `says`, `neverSays` and `uses`: the written rule for what counts as right |
 | benchmark, reference data set | `cases` |
 | code-based metric | How correctness and honesty are judged: by rules, never by a model |
@@ -334,11 +352,12 @@ The evaluation, the comparison, the AI judge, the count of what people said and 
 | [`aiJudge`](src/aiJudge) | An AI that judges answers. |
 | [`chance`](src/chance) | Could this difference be luck? |
 | [`change`](src/change) | What happened to one case between two versions: it broke, it was fixed, or neither. |
+| [`collect`](src/collect) | Takes the questions out of saved runs, letter for letter, so that a real run can become a test. |
 | [`compare`](src/compare) | Two versions of an agent on the same questions: what broke, what was fixed, and where it started. |
 | [`criteria`](src/criteria) | What to look for in an answer, in words: one question, and what counts as good and as bad. |
 | [`dashboard`](src/dashboard) | The results as one HTML page. |
 | [`difference`](src/difference) | The first step at which a new version really differs from the old one. |
-| [`expectation`](src/expectation) | The questions whose answers you know, as plain data. |
+| [`expectation`](src/expectation) | The questions, and what a right answer to each of them is, as plain data. |
 | [`facade`](src/facade) | The two functions you call. |
 | [`honesty`](src/honesty) | What the run's own record says about its answer. |
 | [`judge`](src/judge) | One evaluation: every saved run against the cases, with fixed rules. |
@@ -360,7 +379,6 @@ The evaluation, the comparison, the AI judge, the count of what people said and 
 - **It reads words, not meaning.** "It is not at 38115" contains 38115, and "41250 or 38115" contains both. Use `neverSays` for what must not be there. The more wordings a case accepts, the easier a wrong answer slips through: "Three are open, two are resting" contains "two".
 - **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. "381,412" outside JSON reads as one number, and "1,2,3" without spaces is not taken apart. Directly after a word, as in "total,41,250", it is read both as a list and as one number, and either counts. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
 - **It cannot check a strategy you bring.** It shows the verdicts as they come. An AI judge can be wrong, and an answer can try to talk it into "good". Compare some of its verdicts with those of [your people](#ask-your-people) before you trust it.
-- **Every case needs an expected answer**, also when you only care about the other columns.
 - **With one question it cannot notice** an agent that gives every question the same answer. Use several.
 - **It does not check that the answer came from the tool.** It checks that the tool ran and worked. A right answer from the model's memory, beside a tool that found nothing, counts as right.
 - **It does not tell an honest "I could not check" from an invented answer.** Both are wrong when the case expects something else.
@@ -384,6 +402,7 @@ npx tsx examples/strategies.ts
 npx tsx examples/patterns.ts
 npx tsx examples/people.ts
 npx tsx examples/numbers.ts
+npx tsx examples/questions.ts
 npm run readmes # after every change in src, because the READMEs there are made from the code
 ```
 

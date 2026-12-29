@@ -73,6 +73,7 @@ describe('what is not known', () => {
     expect(numbersOf([run('a')], prices, 2)).toMatchObject({ dollars: { perRun: expect.closeTo(0.00015, 12), together: expect.closeTo(0.00015, 12), isAll: false }, notKnown: [{ runs: 2 }] });
   });
   it('is 0 dollars only when the price is 0', () => expect(one({}, { m: { input: 0, output: 0 } }).dollars).toEqual({ perRun: 0, together: 0, isAll: true }));
+  it('is the cost when there is no run at all, and not 0 dollars', () => expect(without(numbersOf([], prices))).toEqual({ dollars: { isAll: false }, notKnown: [] }));
   it('says nothing about a recording that is not whole, not even its steps', () => {
     const { runs: [first], dollars } = one({ more: { whole: false } });
     expect(first).toMatchObject({ steps: [], notKnown: ['the recording is not whole, so nothing of it counts here'] });
@@ -133,6 +134,10 @@ describe('two versions', () => {
       { what: 'seconds', before: expect.closeTo(7.55, 1), after: expect.closeTo(5.1, 1), change: 'more', questions: { thisWay: 11, of: 12 }, mayBeChance: false },
       { what: 'toolCalls', before: expect.closeTo(5.17, 1), after: 3, change: 'more', questions: { thisWay: 11, of: 12 }, mayBeChance: false },
     ]);
+  });
+  it('counts the one question as "more" when one old run went in circles, and never says "in 0 of 1 question"', () => {
+    const eight = (tools: (at: number) => number) => numbersOf(Array.from({ length: 8 }, (_, at) => run('a', { tools: tools(at) })));
+    expect(numberChanges(eight((at) => (at === 0 ? 40 : 1)), eight(() => 2)).find(({ what }) => what === 'toolCalls')).toMatchObject({ before: 47 / 8, after: 2, change: 'more', questions: { thisWay: 1, of: 1 }, mayBeChance: false });
   });
   it('names a version that is three times as slow on four of ten questions, though the other six are a little faster', () => {
     const ten = Array.from({ length: 10 }, (_, at) => at);

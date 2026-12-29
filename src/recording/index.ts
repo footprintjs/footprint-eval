@@ -6,7 +6,7 @@
  * A file it cannot judge is named with its reason, never skipped in silence. This version judges runs of one agent answering one question.
  */
 export { readAll } from './readAll.js';
-export { isHidden } from './hidden.js';
+export { hidesQuestion, isHidden } from './hidden.js';
 export { stepsOf, type ModelStep, type Step, type ToolStep } from './steps.js';
 export type { Tokens } from './tokens.js';
 export { toolCalls, type ToolCall } from './tools.js';

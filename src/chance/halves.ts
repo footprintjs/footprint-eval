@@ -9,6 +9,8 @@ export interface Numbered {
 /** One question, cut into a lower and a higher half: how many runs of the new version lie in the higher one, and how likely each count is by luck. */
 interface Halves {
   readonly seen: number;
+  /** Above 0 when more of the new runs than of the old ones lie in the higher half, below 0 when fewer do. */
+  readonly over: number;
   readonly odds: readonly number[];
   /** How much this question counts, 1 to 40. */
   readonly weight: number;
@@ -42,7 +44,8 @@ function halvesOf({ before, after }: Numbered): Halves | undefined {
   const [all, now, high] = [sorted.length, after.length, sorted.length - cut];
   const logs = logFactorials(all);
   const choose = (n: number, k: number): number => (k < 0 || k > n ? -Infinity : logs[n]! - logs[k]! - logs[n - k]!);
-  return { weight: weightOf(sorted.slice(0, cut), sorted.slice(cut)), seen: after.filter((value) => value >= sorted[cut]!).length, odds: Array.from({ length: now + 1 }, (_, k) => Math.exp(choose(high, k) + choose(all - high, now - k) - choose(all, now))) };
+  const seen = after.filter((value) => value >= sorted[cut]!).length;
+  return { weight: weightOf(sorted.slice(0, cut), sorted.slice(cut)), seen, over: seen * all - now * high, odds: Array.from({ length: now + 1 }, (_, k) => Math.exp(choose(high, k) + choose(all - high, now - k) - choose(all, now))) };
 }
 
 /** So unlikely that all of them together change nothing here. Leaving them out keeps many runs fast. */
@@ -65,6 +68,12 @@ function chancesOf(questions: readonly Numbered[]): { readonly more: number; rea
   const odds = halves.reduce<Float64Array>((sum, one) => together(sum, one.odds, one.weight), Float64Array.of(1));
   const twice = (some: Float64Array): number => Math.min(2 * some.reduce((sum, one) => sum + one, 0), 1);
   return { more: twice(odds.subarray(seen)), less: twice(odds.subarray(0, seen + 1)) };
+}
+
+/** Which way one question went, by the halves that `clearShift` counts too. So whenever that one names a way, some question went this way, whatever a single run does to the averages. */
+export function wayOf(question: Numbered): 'more' | 'less' | undefined {
+  const { over = 0 } = halvesOf(question) ?? {};
+  return over === 0 ? undefined : over > 0 ? 'more' : 'less';
 }
 
 /** How often luck alone would shift the numbers of the new version at least so far in this direction. */

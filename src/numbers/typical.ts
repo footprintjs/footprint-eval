@@ -22,7 +22,7 @@ export function byQuestion(runs: readonly RunNumbers[], what: Measure): Readonly
 }
 
 /** One number for one question. */
-export const typicalIn = (what: Measure, values: readonly number[]): number => (what === 'seconds' ? middleOf : meanOf)(values);
+const typicalIn = (what: Measure, values: readonly number[]): number => (what === 'seconds' ? middleOf : meanOf)(values);
 
 /**
  * One number for all questions: of each question the middle run for seconds, and the average for everything else, and then the average of the questions.
