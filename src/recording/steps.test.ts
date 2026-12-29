@@ -94,7 +94,7 @@ describe('the steps of a run', () => {
   it('does not know the tokens when something went through a cache and nobody can tell how that was counted', () => {
     const from = (provider: string | undefined, model: string | undefined, more: object = { cacheRead: 900 }) => (stepsOf([event('llm_start', { model, provider }, 'a'), event('llm_end', { usage: { input: 1000, output: 1, ...more } }, 'a')])[0] as { tokens?: { input: number } }).tokens?.input;
     // A connection of your own can count either way, whatever its model is called.
-    expect([from('measured', 'gemini-x'), from('main|other', 'gemini-x', { cacheWrite: 900 }), from('my-openai', 'gpt-x'), from('openrouter', 'claude-x'), from('my-anthropic', 'claude-x'), from(undefined, 'claude-x')]).toEqual(Array.from({ length: 6 }, () => undefined));
+    expect([from('measured', 'gemini-x'), from('main|other', 'gemini-x', { cacheWrite: 900 }), from('my-openai', 'gpt-x'), from('openrouter', 'claude-x'), from('my-anthropic', 'claude-x'), from('anthropic-proxy', 'claude-x'), from('gemini-proxy', 'gemini-x'), from(undefined, 'claude-x')]).toEqual(Array.from({ length: 8 }, () => undefined));
     expect(stepsOf([event('llm_start', { model: 'm', provider: 'my-openai' }, 'a'), event('llm_end', { usage: { input: 1000, output: 1, cacheRead: 900 } }, 'a')])).toEqual([{ kind: 'model', model: 'm', isUnclear: true }]);
     expect([from('measured', 'gemini-x', {}), from('measured', undefined, {})]).toEqual([1000, 1000]);
     expect([from('measured', 'gemini-x', { cacheRead: 900, inputBasis: 'total' }), from('measured', 'gemini-x', { cacheRead: 900, inputBasis: 'fresh' })]).toEqual([100, 1000]);

@@ -10,7 +10,9 @@ export interface NumberChange {
   readonly before?: number;
   readonly after?: number;
   readonly change: 'more' | 'less' | 'same' | 'not known';
-  /** For `more` and `less`: in how many of these questions it went this way, by where their new runs lie among all their runs. One run that hung can turn the averages round, but not this. */
+  /** Questions that are not in these numbers, because a version never answered them and had taken no more than usual by then. Nobody knows what they would have taken. Absent when there are none. */
+  readonly leftOut?: number;
+  /** For `more` and `less`: in how many of the questions that both versions were asked it went this way, by where their new runs lie among all their runs. One run that hung can turn the averages round, but not this. */
   readonly questions?: { readonly thisWay: number; readonly of: number };
   /** For `more` and `less`: luck alone makes such a difference more than once in 20 times, shared out among all numbers that are compared. Or it would do so if every run without an answer had gone against it, or all runs together had taken the opposite by then. */
   readonly mayBeChance?: boolean;
@@ -52,20 +54,25 @@ const cannotPair = (some: readonly RunNumbers[], others: readonly RunNumbers[]):
 function changeOf(what: Measure, before: Numbers, after: Numbers): NumberChange {
   const now = byQuestion(after.runs, what);
   const asked = [...byQuestion(before.runs, what)].flatMap(([question, old]): readonly Asked[] => (now.has(question) ? [{ before: old, after: now.get(question)! }] : []));
-  const both = asked.map((one) => sidesOf(what, one)).filter(({ told }) => told.before.length > 0 && told.after.length > 0);
+  const both = asked.map((one) => ({ ...sidesOf(what, one), one })).filter(({ told }) => told.before.length > 0 && told.after.length > 0);
   if (both.length === 0 || cannotPair(before.runs, after.runs) || cannotPair(after.runs, before.runs) || asked.some((one) => one.before.missing + one.after.missing > 0)) return { what, change: 'not known' };
   const told = both.map((one) => one.told);
+  const leftOut = asked.length > both.length && { leftOut: asked.length - both.length };
   const [old, late] = [typicalOf(what, both.map(({ all }) => all.before)), typicalOf(what, both.map(({ all }) => all.after))];
   // Clear is what the questions say, each compared with itself. Without that, only the averages can say which is higher.
   const clear = clearShift(told, measures.length);
   const change = clear ?? wayFrom(old, late);
-  if (change === undefined) return { what, before: old, after: late, change: 'same' };
+  // Of a version that never answered, only what is clear all the same is known.
+  const hasAnswers = (['before', 'after'] as const).every((side) => both.some(({ one }) => one[side].values.length > 0));
   // An agent that is stopped or breaks off in its long runs must not look quick or cheap by those that are left.
   const holds = clear !== undefined && clearShift(asked.map((one) => against(one, clear)), measures.length) === clear;
   // Nor may the averages hide that all runs together had taken the opposite by then.
   const byThen = wayFrom(typicalOf(what, asked.map((one) => soFar(one.before))), typicalOf(what, asked.map((one) => soFar(one.after))));
   const hides = wayFrom(old, late) === clear && byThen !== clear;
-  return { what, before: old, after: late, change, questions: { thisWay: told.filter((one) => wayOf(one) === change).length, of: both.length }, mayBeChance: !holds || hides };
+  const mayBeChance = !holds || hides;
+  if (!hasAnswers && mayBeChance) return { what, change: 'not known' };
+  if (change === undefined) return { what, before: old, after: late, change: 'same', ...leftOut };
+  return { what, before: old, after: late, change, ...leftOut, questions: { thisWay: told.filter((one) => wayOf(one) === change).length, of: asked.length }, mayBeChance };
 }
 
 /** What the new version takes more or less of. Every question is compared with itself, and counts the same. A number that is missing in a run with an answer cannot be compared. Dollars are left out unless both versions have a price. */

@@ -1,4 +1,4 @@
-/** Runs that go in circles until they are stopped, on runs AgentFootprint really recorded. A version must not look cheap by the runs that are left. */
+/** Runs that go in circles until they are stopped, and runs that crash, on runs AgentFootprint really recorded. A version must not look cheap, or like the other one, by the runs that are left. */
 import { Agent, defineTool } from 'agentfootprint';
 import { mock } from 'agentfootprint/providers';
 import { expect, it } from 'vitest';
@@ -10,14 +10,19 @@ import { provider } from './support/paying.js';
 const cases = ['east', 'west', 'south'].map((id) => ({ id, question: `How hot is it in the ${id}?`, expect: { says: ['5'] } }));
 const read = defineTool({ name: 'read', description: 'Reads the heat.', inputSchema: { type: 'object', properties: {} }, execute: () => 'It is 5 degrees.' } as never);
 const usage = { input: 1000, output: 100 };
-/** Every question five times. The agent reads so often before it answers, and is stopped at its limit of 20 steps. */
-const version = async (times: (round: number) => number): Promise<readonly unknown[]> =>
-  Promise.all(cases.flatMap(({ question }) => Array.from({ length: 5 }, (_, round) => {
-    const replies = [...Array.from({ length: times(round) }, (_, at) => ({ content: '', usage, toolCalls: [{ id: `c${String(at)}`, name: 'read', args: {} }] })), { content: 'It is 5.', usage }];
-    return saved(Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, replies } as never), model: 'cheap', maxIterations: 20 }).system('Answer.').tool(read).build(), question);
+/** Every question five times. The agent reads so often before it answers, and is stopped at its limit of 20 steps. With `crash` its model fails at once, and with `late` after three times. */
+const version = async (times: (round: number, id: string) => number): Promise<readonly unknown[]> =>
+  Promise.all(cases.flatMap(({ id, question }) => Array.from({ length: 5 }, (_, round) => {
+    const often = times(round, id);
+    let asked = 0;
+    const respond = () => {
+      if (often === crash || (often === late && asked === 3)) throw new Error('no power');
+      return asked++ < often || often === late ? { content: '', usage, toolCalls: [{ id: `c${String(asked)}`, name: 'read', args: {} }] } : { content: 'It is 5.', usage };
+    };
+    return saved(Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, respond } as never), model: 'cheap', maxIterations: 20 }).system('Answer.').tool(read).build(), question);
   })));
 const numbers = { price: { cheap: { input: 1, output: 5 } } };
-const circles = 99;
+const [circles, crash, late] = [99, -1, -2];
 
 it('shows what the stopped runs had taken, whatever the others say', async () => {
   const [before, some, many, once] = [await version(() => 3), await version((round) => (round === 0 ? circles : 1)), await version((round) => (round < 3 ? circles : 3)), await version(() => 1)];
@@ -33,6 +38,25 @@ it('shows what the stopped runs had taken, whatever the others say', async () =>
   expect(three).not.toMatch(/About the same: [^\n]*(calls|tokens|cost)/);
   const text = evaluationText(await evaluate({ cases, runs: many, numbers }));
   expect(text).toContain('- In 9 runs the agent was stopped before it was done, and nobody knows what the rest would have taken');
+}, 60_000);
+
+it('does not call it the same when a version repairs a question that crashed before, or breaks one', async () => {
+  const [broken, repaired] = [await version((_, id) => (id === 'east' ? crash : 3)), await version((_, id) => (id === 'east' ? 18 : 3))];
+  const said = async (before: readonly unknown[], after: readonly unknown[]) => changesText(await compareVersions({ cases, before, after, numbers }));
+  const left = ', without 1 question that a version never answered';
+  for (const text of [await said(broken, repaired), await said(repaired, broken)]) expect(text).toMatch(new RegExp(`About the same${left}: [^\\n]*model calls; tool calls; tokens; cost`));
+  const cheaper = await version((_, id) => (id === 'east' ? 18 : 1));
+  // Nobody knows what the old version would have taken for the question it never answered, so this is not clear either.
+  expect(await said(broken, cheaper)).toMatch(new RegExp(`Different, but may be chance${left}: [^\\n]*cost \\(0\\.006 dollars before, 0\\.003 dollars now\\)`));
+  expect(await said(repaired, cheaper)).not.toContain('without');
+}, 60_000);
+
+it('says nothing about a version that never answered, unless it is clear all the same', async () => {
+  const [before, after] = [await version(() => 3), await version(() => late)];
+  const text = changesText(await compareVersions({ cases, before, after, numbers }));
+  // Only the clock can say something clear here, when this computer was busy.
+  expect(text).toMatch(/Cannot be compared: (time; )?model calls; tool calls; tokens; cost/);
+  expect(text).not.toContain('About the same');
 }, 60_000);
 
 it('does not guess how a connection of your own counts what came out of its cache', async () => {

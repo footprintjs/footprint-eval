@@ -208,12 +208,26 @@ describe('two versions', () => {
     it('counts a question that never got an answer in one version, or in both, when they had taken more than usual', () => {
       const three = once(() => ({ tools: 3 }));
       expect(calls(once((at) => (at < 6 ? lost(9) : short)), three)).toMatchObject({ before: 3, after: 4, questions: { of: 16 }, mayBeChance: true });
-      expect(calls(once((at) => (at < 6 ? lost(2) : short)), three)).toMatchObject({ before: 3, after: 1, change: 'less', questions: { thisWay: 10, of: 10 }, mayBeChance: true });
+      expect(calls(once((at) => (at < 6 ? lost(2) : short)), three)).toMatchObject({ before: 3, after: 1, change: 'less', leftOut: 6, questions: { thisWay: 10, of: 16 }, mayBeChance: true });
       expect(calls(once((at) => (at < 1 ? lost(99) : short)), once((at) => (at < 1 ? lost(5) : { tools: 3 })))).toMatchObject({ before: 50 / 16, after: 114 / 16, change: 'less', questions: { thisWay: 15, of: 16 }, mayBeChance: false });
       // The same the other way round, and neither says anything about a question at which both broke off at once.
-      expect(calls(three, once((at) => (at < 6 ? lost(2) : short)))).toMatchObject({ before: 1, after: 3, change: 'more', questions: { thisWay: 10, of: 10 }, mayBeChance: true });
-      expect(calls(once((at) => (at < 1 ? lost(0) : short)), once((at) => (at < 1 ? lost(0) : { tools: 3 })))).toMatchObject({ before: 3, after: 1, questions: { of: 15 }, mayBeChance: false });
+      expect(calls(three, once((at) => (at < 6 ? lost(2) : short)))).toMatchObject({ before: 1, after: 3, change: 'more', leftOut: 6, questions: { thisWay: 10, of: 16 }, mayBeChance: true });
+      expect(calls(once((at) => (at < 1 ? lost(0) : short)), once((at) => (at < 1 ? lost(0) : { tools: 3 })))).toMatchObject({ before: 3, after: 1, leftOut: 1, questions: { thisWay: 15, of: 16 }, mayBeChance: false });
       expect(calls(once(() => lost(2)), three)).toEqual({ what: 'toolCalls', change: 'not known' });
+    });
+    it('says how many questions are left out because a version never answered them, also when the rest is the same', () => {
+      const repaired = [once((at) => (at < 1 ? lost(0) : short)), once((at) => (at < 1 ? { tools: 28 } : short))] as const;
+      expect(numberChanges(...repaired).find(({ what }) => what === 'toolCalls')).toEqual({ what: 'toolCalls', before: 1, after: 1, change: 'same', leftOut: 1 });
+      expect(calls(once(() => short), once(() => short))).not.toHaveProperty('leftOut');
+      expect(calls(once((at) => (at < 1 ? { tools: 28 } : short)), once((at) => (at < 1 ? lost(0) : { tools: 3 })))).toMatchObject({ change: 'less', leftOut: 1, mayBeChance: false });
+    });
+    it('knows of a version that never answered only what is clear all the same', () => {
+      const three = once(() => ({ tools: 3 }));
+      expect(calls(once((at) => lost(at < 1 ? 4 : 2)), three)).toEqual({ what: 'toolCalls', change: 'not known' });
+      expect(calls(three, once((at) => lost(at < 1 ? 4 : 2)))).toEqual({ what: 'toolCalls', change: 'not known' });
+      expect(calls(once(() => lost(9)), three)).toMatchObject({ before: 3, after: 9, change: 'more', mayBeChance: false });
+      // It answered other questions, but none that stands in these numbers.
+      expect(calls(once((at) => (at < 1 ? lost(4) : { tools: 3 })), once((at) => (at < 1 ? { tools: 3 } : lost(1))))).toEqual({ what: 'toolCalls', change: 'not known' });
     });
     it('says no clear word when all runs together had taken the opposite by then', () => {
       const ten = (told: (round: number) => Told) => numbersOf(sixteen.flatMap((question) => Array.from({ length: 10 }, (_, round) => run(question, told(round)))));
