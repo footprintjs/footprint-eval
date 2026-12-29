@@ -130,6 +130,7 @@ describe.runIf(chromePath !== undefined)('in a real Chrome', () => {
       await left.press('good');
       await right.until(`document.body.innerText.includes('1 of 5 done')`);
       for (const verdict of ['bad', 'bad', 'bad', 'bad']) { await right.press('Next'); await right.press(verdict); }
+      await left.until(`document.body.innerText.includes('5 of 5 done')`);
       await left.press('Save my verdicts');
       const [file] = await ana.saved(1);
       expect(said(file!.content)).toEqual(['good', 'bad', 'bad', 'bad', 'bad']);
@@ -223,6 +224,7 @@ describe.runIf(chromePath !== undefined)('in a real Chrome', () => {
       const [left, right] = [await begin(ana, questions), await begin(ana, questions)];
       await write(left, 'First?');
       await write(right, 'Second?');
+      await left.until(`document.body.innerText.includes('Second?')`);
       await left.press('Save my questions');
       expect(questionsFrom([(await ana.saved(1))[0]!.content]).map(({ question }) => question)).toEqual(['First?', 'Second?']);
     });
