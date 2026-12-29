@@ -27,6 +27,8 @@ step_against --> step_wrong
 step_wrong["wrong"]
 step_against --> step_not_judged
 step_not_judged["not-judged"]
+step_against --> step_old_not_judged
+step_old_not_judged["old-not-judged"]
 step_against --> step_not_read
 step_not_read["not-read"]
 step_against --> step_column_objects
@@ -46,10 +48,11 @@ What every step does:
 - **crashes**: When a question whose right answer nobody knows crashed more often than before.
 - **wrong**: When a question got a wrong answer, and nobody knew that before.
 - **not-judged**: When a run could not be judged.
+- **old-not-judged**: When an old run could not be judged, so a question may have been better before.
 - **not-read**: When a file could not be read.
 - **column-objects**: When a column that you asked for objects, or got worse.
-- **column-silent**: When a column that you asked for said nothing at all, or broke down.
-- **Say yes or no**: Yes only when no rule spoke.
+- **column-silent**: When a column that you asked for broke down, or did not judge an answer that it had to.
+- **Say yes or no**: Yes only when nothing was counted against it.
 
 ## What it offers
 
@@ -64,8 +67,17 @@ Types: [`Release`](mayRelease.ts), [`Asked`](findings.ts), [`Findings`](findings
 - **`newest`** ([findings.ts](findings.ts)): The new version: the one that shall go out.
 - **`comparisonIn`** ([findings.ts](findings.ts)): Both versions, when there were two.
 - **`admitAsked`** ([findings.ts](findings.ts)): Refuses what could never stop anything, such as a misspelled column.
-- **`gotWorse`** ([gotWorse.ts](gotWorse.ts)): The questions that got worse and count.
-- **`objectionsTo`** ([objections.ts](objections.ts)): Goes through everything that was found, and sorts out what speaks against it.
-- **`sentences`** ([objections.ts](objections.ts)): Every objection as a sentence.
+- **`sortOut`** ([luck.ts](luck.ts)): Everything that got worse: what counts, and what is let through.
+- **`allOf`** ([moves.ts](moves.ts)): 
+- **`moveOf`** ([moves.ts](moves.ts)): Did it get worse?
+- **`movesIn`** ([moves.ts](moves.ts)): Every question in every respect that counts: answers first, then crashes, then the columns that were named.
+- **`notesOn`** ([notes.ts](notes.ts)): What does not stop a release, and should not stay unsaid either.
+- **`objectionsTo`** ([objections.ts](objections.ts)): Goes through everything that was found, and sorts out what speaks against it, and what luck excuses.
+- **`sentences`** ([sentences.ts](sentences.ts)): Every objection as a sentence.
+- **`isOpen`** ([sides.ts](sides.ts)): Does nobody know the right answer to this question yet?
+- **`answersIn`** ([sides.ts](sides.ts)): Right and wrong answers.
+- **`crashesIn`** ([sides.ts](sides.ts)): Answers and crashes, for a question whose right answer nobody knows.
+- **`columnIn`** ([sides.ts](sides.ts)): What one column calls good and bad.
+- **`toldIn`** ([sides.ts](sides.ts)): Answers about which one column said good or bad, and answers about which it did not.
 
-Types: [`Moved`](gotWorse.ts), [`Objection`](objections.ts), [`Objections`](objections.ts)
+Types: [`Respect`](moves.ts), [`Moved`](moves.ts), [`Objection`](objections.ts), [`Objections`](objections.ts), [`Side`](sides.ts)

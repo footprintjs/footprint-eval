@@ -22,6 +22,10 @@ it('leaves out what you have already, and takes no name twice', () => {
   expect(found.map(({ id }) => id)).toEqual(['how-hot-is-south-2', 'how-hot-is-east', 'how-hot-is-west', 'how-hot-is-moon']);
   expect(() => admitCases([...known, ...found])).not.toThrow();
 });
+it('takes a question that you have letter for letter, also where only a space differs', () => {
+  const known = [{ ...cases[0]!, question: `${cases[0]!.question} ` }];
+  expect(casesFrom(runs, known).map(({ question }) => question)).toEqual(cases.map(({ question }) => question));
+});
 it('gives two new questions with the same first words two names', () => {
   const long = 'How hot was it on every single day of the week in';
   const found = casesFrom([changed(runs[0], 'How hot is North?', `${long} North?`), changed(runs[1], 'How hot is South?', `${long} South?`)]);
@@ -43,5 +47,7 @@ it.each([
   ['?!', 'question'],
   ['Please tell me how hot it was in the East on Monday', 'please-tell-me-how-hot-it-was-in-the'],
   ['x'.repeat(100), 'x'.repeat(40)],
+  // This letter is stored in two parts, and must not be cut in half.
+  [`x${'𠀀'.repeat(60)}`, `x${'𠀀'.repeat(39)}`],
 ])('names %s', (question, name) => expect(nameFor(question, new Set())).toBe(name));
 it('counts up until a name is free', () => expect(nameFor('a b', new Set(['a-b', 'a-b-2']))).toBe('a-b-3'));

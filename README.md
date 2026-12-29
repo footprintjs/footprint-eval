@@ -286,14 +286,15 @@ One question, one answer, and every reason against it:
 ```ts
 import { mayRelease } from 'footprint-eval';
 
-const { isOk, why } = await mayRelease(changes); // or what `evaluate` gave back
+const { isOk, why, notes } = await mayRelease(changes); // or what `evaluate` gave back
 if (!isOk) {
   console.error(why.join('\n')); // 2 questions broke: east, west
   process.exitCode = 1; // stops the build
 }
+console.log(notes.join('\n')); // what does not stop it, and you should know
 ```
 
-After a comparison, every question that broke stops it. After an evaluation, every wrong answer does. In both, so does whatever could not be judged: a question without a run, a run that was cut off or stopped early, a file that cannot be read, or nothing judged at all. A question that was wrong before and still is does not stop a new version. Neither does one whose answer is unknown, unless it crashes more often than before. Such questions alone are never enough for a yes, unless a column that you name has judged them.
+After a comparison, every question that broke stops it. After an evaluation, every wrong answer does. In both, so does whatever could not be judged: a question without a run, a run that was cut off or stopped early, a file that cannot be read, or nothing judged at all. The old version is read as closely: a file of it that cannot be read stops the new one, and so does a question that may have been better before, because old runs of it were cut off. A question that was wrong before and still is does not stop a new version. Neither does one whose answer is unknown, unless it crashes more often than before. Such questions alone are never enough for a yes, unless a column that you name has judged them.
 
 What else shall count, you say:
 
@@ -301,8 +302,8 @@ What else shall count, you say:
 await mayRelease(changes, { columns: ['honesty', 'clear'], ignoreChance: true });
 ```
 
-- `columns` may not get worse. After an evaluation, they may not object at all. A column that broke down or said nothing also stops it.
-- `ignoreChance` lets a question through that luck alone could explain. **Without it, a version in which nothing changed can be stopped**, because a real model does not always answer the same. With it and only a few runs, a question that really broke can slip through: with three runs or fewer on both sides, luck can explain any one question. So use it with five runs or more. When so many questions got worse and so few got better that luck does not explain them together, all of them count again. That takes at least five.
+- `columns` may not get worse. After an evaluation, they may not object at all. They also have to judge: every answer after an evaluation, and as many answers as before after a comparison. An open question of which such a column judged no answer stops it, and so does a column that broke down. **What your people said belongs to one exact answer**, so when the new version answers in other words, ask them again before you ask for a release.
+- `ignoreChance` lets a question through that luck alone could explain. **Without it, a version in which nothing changed can be stopped**, because a real model does not always answer the same. With it and only a few runs, a question that really broke can slip through: with three runs or fewer on both sides, luck can explain any one question. So use it with five runs or more. When luck could explain every one of them, and not all of them together, they all count again. Each question is counted once, whether it broke, crashed or got worse in a column. With one run on each side that takes five questions, with three runs it takes two. `notes` names what luck excused.
 
 `npx tsx examples/release.ts` goes the whole way for free, from saved runs to a yes and a no.
 

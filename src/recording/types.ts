@@ -42,4 +42,5 @@ export type RefusedWhy =
   | 'a recording format this version does not know'
   | 'no question is recorded'
   | 'the same run was given twice'
+  | 'another run has the same id'
   | 'more than one agent or turn answered';

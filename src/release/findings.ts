@@ -6,7 +6,7 @@ export type Findings = Verdicts | Changes;
 
 /** What shall count besides whether the answers are right. */
 export interface Asked {
-  /** Columns that may not object, such as `honesty` or a strategy of yours. After a comparison: that may not get worse. */
+  /** Columns that may not object, such as `honesty` or a strategy of yours, and that have to judge every answer. After a comparison: that may not get worse, and may not judge less than before. */
   readonly columns?: readonly string[];
   /**
    * Usually every question that broke stops the release. `true` lets those through that luck alone could explain, as long as luck also explains them all together.

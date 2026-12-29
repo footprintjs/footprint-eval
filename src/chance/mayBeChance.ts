@@ -14,19 +14,23 @@ export function logFactorials(n: number): readonly number[] {
   return logs;
 }
 
+/** Every way to share out the same right and wrong runs between the two versions. `least` is the smallest number of right ones the new version can get, and `odds` how likely that is, then one more, and so on. */
+export function waysToShare(before: Count, after: Count): { readonly least: number; readonly odds: readonly number[] } {
+  const [old, now, right] = [before.right + before.wrong, after.right + after.wrong, before.right + after.right];
+  const logs = logFactorials(old + now);
+  const choose = (n: number, k: number): number => logs[n]! - logs[k]! - logs[n - k]!;
+  const [least, most] = [Math.max(0, right - old), Math.min(now, right)];
+  return { least, odds: Array.from({ length: most - least + 1 }, (_, i) => Math.exp(choose(now, least + i) + choose(old, right - least - i) - choose(old + now, right))) };
+}
+
 /**
  * If nothing had changed, how often would luck alone share out the right and the wrong runs at least this unevenly?
  * This is Fisher's exact test, in both directions. It takes the runs as independent of each other.
  */
 export function chanceOf(before: Count, after: Count): number {
-  const [old, now, right] = [before.right + before.wrong, after.right + after.wrong, before.right + after.right];
-  const logs = logFactorials(old + now);
-  const choose = (n: number, k: number): number => logs[n]! - logs[k]! - logs[n - k]!;
-  const oddsOf = (rightBefore: number): number => Math.exp(choose(old, rightBefore) + choose(now, right - rightBefore) - choose(old + now, right));
-  const seen = oddsOf(before.right) * (1 + rounding);
-  let sum = 0;
-  for (let k = Math.max(0, right - now); k <= Math.min(old, right); k++) sum += oddsOf(k) <= seen ? oddsOf(k) : 0;
-  return Math.min(sum, 1);
+  const { least, odds } = waysToShare(before, after);
+  const seen = odds[after.right - least]! * (1 + rounding);
+  return Math.min(odds.reduce((sum, one) => sum + (one <= seen ? one : 0), 0), 1);
 }
 
 /**

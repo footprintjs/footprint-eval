@@ -129,4 +129,4 @@ it('tells how it decided, and every rule that spoke', async () => {
   const story = steps.join('\n');
   for (const words of ['Count what speaks against it', 'a question got a wrong answer', 'a run could not be judged', 'Say yes or no']) expect(story).toContain(words);
 });
-it('has no rule without a test above', () => expect(releaseRules.map(({ then }) => then)).toEqual(['nothing-judged', 'broke', 'crashes', 'wrong', 'not-judged', 'not-read', 'column-objects', 'column-silent']));
+it('has no rule without a test above, or in earned.test.ts', () => expect(releaseRules.map(({ then }) => then)).toEqual(['nothing-judged', 'broke', 'crashes', 'wrong', 'not-judged', 'old-not-judged', 'not-read', 'column-objects', 'column-silent']));

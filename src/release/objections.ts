@@ -1,69 +1,62 @@
-import { mayBeChance } from '../chance/index.js';
-import type { CaseResult } from '../judge/index.js';
+import type { CaseResult, Verdicts } from '../judge/index.js';
 import { countOf } from '../report/index.js';
 import { comparisonIn, newest, type Asked, type Findings } from './findings.js';
-import { gotWorse, type Moved } from './gotWorse.js';
+import { sortOut } from './luck.js';
+import { allOf, movesIn, type Moved, type Respect } from './moves.js';
+import { answersIn, columnIn, isOpen, toldIn } from './sides.js';
 
 /** What can speak against a release. */
-export type Objection = 'nothing-judged' | 'broke' | 'crashes' | 'wrong' | 'not-judged' | 'not-read' | 'column-objects' | 'column-silent';
+export type Objection = 'nothing-judged' | 'broke' | 'crashes' | 'wrong' | 'not-judged' | 'old-not-judged' | 'not-read' | 'column-objects' | 'column-silent';
 
 /** For every objection the things it is about, such as the names of the questions. An empty list is no objection. */
 export type Objections = Readonly<Record<Objection, readonly string[]>>;
 
-/** The questions that one column speaks against: every bad run, or after a comparison those that got worse. */
-function objectsTo(found: Findings, name: string, ignoreChance: boolean): readonly string[] {
-  const both = comparisonIn(found);
-  if (both === undefined) return newest(found).cases.filter(({ runs }) => runs.some(({ cells }) => cells.some(({ column, verdict }) => column === name && verdict === 'bad'))).map(({ id }) => id);
-  return gotWorse(both.cases.flatMap(({ id, columns }): Moved[] => columns.filter(({ column }) => column === name).map(({ change, after, mayBeChance = false }) => ({
-    id, mayBeChance, way: change === 'cannot tell' ? (after.bad > 0 ? 'worse' : 'neither') : change === 'same' ? 'neither' : change,
-  }))), ignoreChance);
-}
+const idOf = ({ id }: { readonly id: string }): string => id;
+const named = ({ id, mayBeChance }: Moved): string => (mayBeChance ? `${id} (may be chance)` : id);
 
-const has = ({ runs }: CaseResult, reason: CaseResult['runs'][number]['because']): number => runs.filter(({ because }) => because === reason).length;
+/** A second copy of a run takes nothing away. */
+const notRead = ({ refused }: Verdicts, whose: string): readonly string[] => refused.filter(({ why }) => why !== 'the same run was given twice').map(({ at, why }) => `file ${String(at + 1)}${whose}: ${why}`);
 
-/** Questions whose right answer nobody knows cannot break. They can crash more often than before, and nothing else would notice that. */
-function crashesMore(found: Findings, ignoreChance: boolean): readonly string[] {
-  const both = comparisonIn(found);
-  return gotWorse((both?.after.cases ?? []).flatMap((after, at): Moved[] => {
-    const before = both!.before.cases[at]!;
-    if (has(before, 'answer-unknown') + has(after, 'answer-unknown') === 0) return [];
-    const [old, now] = [before, after].map((one) => ({ right: has(one, 'answer-unknown'), wrong: has(one, 'failed') })) as [{ right: number; wrong: number }, { right: number; wrong: number }];
-    // Shares, without dividing by 0. Without old runs, every crash is a new one.
-    const more = now.wrong * (old.right + old.wrong || 1) - old.wrong * (now.right + now.wrong);
-    return [{ id: after.id, way: more > 0 ? 'worse' : more < 0 ? 'better' : 'neither', mayBeChance: old.right + old.wrong > 0 && mayBeChance(old, now) }];
-  }), ignoreChance);
-}
+/** Questions with an answer that nobody could judge. An unknown answer alone is no objection. A run that broke off is, also beside a wrong one. */
+const notJudged = (cases: readonly CaseResult[]): readonly string[] =>
+  cases.flatMap(({ id, runs }) => runs.filter(({ result, because }) => result !== 'right' && result !== 'wrong' && because !== 'answer-unknown').slice(0, 1).map(({ why }) => `${id}: ${why}`));
 
-/** Goes through everything that was found, and sorts out what speaks against it. */
-export function objectionsTo(found: Findings, { columns, ignoreChance }: Required<Asked>): Objections {
+/** Goes through everything that was found, and sorts out what speaks against it, and what luck excuses. */
+export function objectionsTo(found: Findings, { columns, ignoreChance }: Required<Asked>): { readonly about: Objections; readonly letThrough: readonly Moved[] } {
   const [now, both] = [newest(found), comparisonIn(found)];
-  const asked = now.columns.filter(({ name }) => columns.includes(name)).map((one) => ({ ...one, told: one.counts.good + one.counts.bad, against: objectsTo(found, one.name, ignoreChance) }));
-  return {
-    // A crash says nothing about what the agent knows, so crashes alone are not enough.
-    'nothing-judged': now.cases.every((one) => has(one, 'earned') + has(one, 'does-not-fit') === 0) && asked.every(({ told }) => told === 0) ? ['nothing'] : [],
-    'broke': gotWorse((both?.cases ?? []).map(({ id, change, mayBeChance = false }) => ({ id, mayBeChance, way: change === 'broke' ? 'worse' : change === 'fixed' ? 'better' : 'neither' })), ignoreChance),
-    'crashes': crashesMore(found, ignoreChance),
-    // What was wrong before and still is does not stop a new version. What could not be judged before does, because nobody knew.
-    'wrong': (both === undefined ? now.cases.filter(({ result }) => result === 'wrong') : both.cases.filter((one, at) => one.change === 'cannot tell' && one.after === 'wrong' && has(now.cases[at]!, 'answer-unknown') + has(both.before.cases[at]!, 'answer-unknown') === 0)).map(({ id }) => id),
-    // Where nobody knows the answer yet, that alone is no objection. A run that broke off is, also beside a wrong one.
-    'not-judged': now.cases.flatMap(({ id, runs }) => runs.filter(({ result, because }) => result !== 'right' && result !== 'wrong' && because !== 'answer-unknown').slice(0, 1).map(({ why }) => `${id}: ${why}`)),
-    // A second copy of a run takes nothing away.
-    'not-read': now.refused.filter(({ why }) => why !== 'the same run was given twice').map(({ at, why }) => `file ${String(at + 1)}: ${why}`),
-    'column-objects': asked.filter(({ against }) => against.length > 0).map(({ name, against }) => `${name} ${both === undefined ? 'objects to' : 'got worse in'} ${countOf(against.length, 'question')}: ${against.join(', ')}`),
-    'column-silent': asked.flatMap(({ name, told, failed }) => (failed > 0 ? [`${name} broke down in ${countOf(failed, 'run')}`] : told === 0 ? [`${name} said nothing about any answer`] : [])),
+  const { cases } = now;
+  const { counts, letThrough } = sortOut(both === undefined ? [] : movesIn(both, columns), ignoreChance);
+  const inThe = (respect: Respect['in'], name?: string): readonly Moved[] => counts.filter(({ about }) => about.in === respect && (about as { name?: string }).name === name);
+  const isWorse = ({ way }: Moved): boolean => way === 'worse';
+
+  const against = (name: string): readonly string[] => (both === undefined ? cases.filter((one) => columnIn(name)(one).wrong > 0).map(idOf) : inThe('column', name).filter(isWorse).map(named));
+  /** Questions with answers about which a column had to say something, and did not. */
+  const silentIn = (name: string): readonly string[] => {
+    if (both === undefined) return cases.filter((one) => toldIn(name)(one).wrong > 0).map(idOf);
+    const less = new Map(inThe('told', name).map((one) => [one.id, named(one)]));
+    return cases.flatMap((one, at) => {
+      const [old, { right, wrong }] = [both.before.cases[at]!, toldIn(name)(one)];
+      // Not one answer was judged: no luck excuses that, unless the right answer is known and the column never had anything to say here.
+      if (right === 0 && wrong > 0 && (isOpen(old, one) || toldIn(name)(old).right > 0)) return [one.id];
+      return less.has(one.id) ? [less.get(one.id)!] : [];
+    });
   };
+  const asked = now.columns.filter(({ name }) => columns.includes(name)).map(({ name, counts: { good, bad }, failed }) => ({ name, failed, told: good + bad, against: against(name), silent: silentIn(name) }));
+  // Without an old run that was judged, a question cannot have broken. It is just wrong.
+  const [broke, wrong] = [true, false].map((wasJudged) => inThe('answers').filter((one) => isWorse(one) && allOf(one.before) > 0 === wasJudged));
+
+  const about: Objections = {
+    // A crash says nothing about what the agent knows, so crashes alone are not enough.
+    'nothing-judged': cases.every(({ runs }) => runs.every(({ because }) => because !== 'earned' && because !== 'does-not-fit')) && asked.every(({ told }) => told === 0) ? ['nothing'] : [],
+    'broke': broke!.map(named),
+    'crashes': inThe('crashes').filter(isWorse).map(named),
+    // What was wrong before and still is does not stop a new version. What could not be judged before does, because nobody knew.
+    'wrong': both === undefined ? cases.filter((one) => answersIn(one).wrong > 0).map(idOf) : wrong!.map(idOf),
+    'not-judged': notJudged(cases),
+    'old-not-judged': counts.filter((one) => one.way === 'unsure').map((one) => ('name' in one.about ? `${named(one)} in ${one.about.name}` : named(one))),
+    'not-read': [...notRead(now, ''), ...(both === undefined ? [] : notRead(both.before, ' of the old version'))],
+    'column-objects': asked.filter((one) => one.against.length > 0).map((one) => `${one.name} ${both === undefined ? 'objects to' : 'got worse in'} ${countOf(one.against.length, 'question')}: ${one.against.join(', ')}`),
+    'column-silent': asked.flatMap(({ name, told, failed, silent }) => (failed > 0 ? [`${name} broke down in ${countOf(failed, 'run')}`] : told === 0 ? [`${name} said nothing about any answer`] : silent.length > 0 ? [`${name} did not judge every answer to ${countOf(silent.length, 'question')}: ${silent.join(', ')}`] : [])),
+  };
+  return { about, letThrough };
 }
-
-const listed = (what: string) => (about: readonly string[]): string => `${countOf(about.length, 'question')} ${what}: ${about.join(', ')}`;
-
-/** Every objection as a sentence. */
-export const sentences: Readonly<Record<Objection, (about: readonly string[]) => string>> = {
-  'nothing-judged': () => 'nothing was judged, so nothing speaks for it either',
-  'broke': listed('broke'),
-  'crashes': listed('crashed more often than before'),
-  'wrong': listed('got a wrong answer, or an error instead of one'),
-  'not-judged': (about) => `${countOf(about.length, 'question')} could not be judged in every run: ${about.join('; ')}`,
-  'not-read': (about) => `${countOf(about.length, 'file')} could not be read: ${about.join('; ')}`,
-  'column-objects': (about) => about.join('; '),
-  'column-silent': (about) => about.join('; '),
-};
