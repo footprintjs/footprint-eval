@@ -11,7 +11,7 @@ export interface ToolEvent {
   readonly notExecuted?: unknown;
   readonly notDispatched?: unknown;
   readonly args?: unknown;
-  readonly argument?: unknown;
+  readonly callOccurrenceKey?: unknown;
   readonly changedArgKeys?: unknown;
   readonly result?: unknown;
   readonly modelResult?: unknown;

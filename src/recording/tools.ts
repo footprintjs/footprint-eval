@@ -1,3 +1,4 @@
+import { callOf, callsWithNote } from './notes.js';
 import { stepsOf, type ToolStep } from './steps.js';
 import type { RecordedEvent } from './types.js';
 import { didWork, type ToolEvent } from './worked.js';
@@ -31,8 +32,8 @@ export interface WorkedCall {
   readonly input?: unknown;
   /** The names of the parts of the input with which it ran otherwise than the model had asked, because a rule changed, added, removed or hid them. Only the names stand at the call itself. */
   readonly changed?: readonly string[];
-  /** AgentFootprint itself filled in one of the changed parts, by the tool's own rule or by asking a person. It told the model so in a note below the result, and that note does not stand at the call. */
-  readonly isFilledIn?: true;
+  /** Below the result the model read a note with facts from AgentFootprint, such as a part of the input that it had filled in. The note does not stand at the call. */
+  readonly hasNote?: true;
   /** What the model read. That is not what the tool gave back when a rule withheld or changed it, or when AgentFootprint had shortened it. */
   readonly returned?: unknown;
 }
@@ -48,23 +49,19 @@ function askedFor(input: unknown, { changedArgKeys: changed = [] }: ToolEvent): 
 export function workedCalls(events: readonly RecordedEvent[]): readonly WorkedCall[] {
   // The newest call with an id counts, because some models number their calls anew in every reply.
   const open = new Map<unknown, { readonly tool: string; args: unknown }>();
-  // The parts with a rule of the tool itself, for every call that has not ended. They are named before the call starts.
-  const ruled = new Map<unknown, Set<unknown>>();
+  const noted = callsWithNote(events);
   const calls: WorkedCall[] = [];
   for (const { type, payload } of events) {
     const event = (payload ?? {}) as ToolEvent;
     // The end of a call that waited for a person does not say whether a rule had changed its input before.
     if (type === 'agentfootprint.pause.resume') for (const waiting of open.values()) waiting.args = undefined;
     if (type === 'agentfootprint.stream.tool_start' && typeof event.toolName === 'string') open.set(event.toolCallId, { tool: event.toolName, args: event.args });
-    if (type === 'agentfootprint.findings.argument') ruled.set(event.toolCallId, new Set(ruled.get(event.toolCallId)).add(event.argument));
     if (type !== 'agentfootprint.stream.tool_end') continue;
-    const [call, parts] = [open.get(event.toolCallId), ruled.get(event.toolCallId)];
-    ruled.delete(event.toolCallId);
+    const call = open.get(event.toolCallId);
     if (call === undefined || !didWork(event)) continue;
     // AgentFootprint writes modelResult only when the model read something else than the tool gave back.
     const returned = event.modelResult === undefined ? event.result : event.modelResult;
-    const asked = askedFor(call.args, event);
-    calls.push({ tool: call.tool, ...asked, ...(asked.changed?.some((name) => parts?.has(name)) && { isFilledIn: true }), ...(returned !== undefined && { returned }) });
+    calls.push({ tool: call.tool, ...askedFor(call.args, event), ...(noted.has(callOf(event)) && { hasNote: true }), ...(returned !== undefined && { returned }) });
   }
   return calls;
 }
