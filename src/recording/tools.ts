@@ -56,15 +56,15 @@ export function toolCalls(events: readonly RecordedEvent[]): readonly ToolCall[]
 /** One call of a tool that worked, with all that the recording holds of it. */
 export interface WorkedCall {
   readonly tool: string;
-  /** What the model asked it for. Absent when the recording does not say it, or cannot say whether the tool ran with that, as after a person's approval. */
+  /** What the model asked it for. Absent when the call does not hold it, or when it does not say whether the tool ran with that, as after it had waited for a person. */
   readonly input?: unknown;
-  /** The names of the parts of the input with which it ran otherwise than the model had asked, because a rule changed, added or hid them. The recording holds only the names. */
+  /** The names of the parts of the input with which it ran otherwise than the model had asked, because a rule changed, added, removed or hid them. Only the names stand at the call itself. */
   readonly changed?: readonly string[];
   /** What the model read. That is not what the tool gave back when a rule withheld or changed it, or when AgentFootprint had shortened it. */
   readonly returned?: unknown;
 }
 
-/** What the recording says about the input, when a call has ended. When it hides which parts were changed, any of them could be. */
+/** What a call says about its input when it has ended. When it hides which parts were changed, any of them could be. */
 function askedFor(input: unknown, { changedArgKeys: changed = [] }: ToolEvent): Pick<WorkedCall, 'input' | 'changed'> {
   const isKnown = Array.isArray(changed) && changed.every((name) => typeof name === 'string' && !name.includes('[REDACTED]'));
   if (input === undefined || !isKnown) return {};
@@ -78,7 +78,7 @@ export function workedCalls(events: readonly RecordedEvent[]): readonly WorkedCa
   const calls: WorkedCall[] = [];
   for (const { type, payload } of events) {
     const event = (payload ?? {}) as ToolEvent;
-    // Once a person has answered, AgentFootprint no longer writes down whether a rule had changed the input of a waiting call.
+    // The end of a call that waited for a person does not say whether a rule had changed its input before.
     if (type === 'agentfootprint.pause.resume') for (const waiting of open.values()) waiting.args = undefined;
     if (type === 'agentfootprint.stream.tool_start' && typeof event.toolName === 'string') open.set(event.toolCallId, { tool: event.toolName, args: event.args });
     const call = open.get(event.toolCallId);

@@ -56,7 +56,7 @@ describe('the right words after the wrong input', () => {
     expect(found.cases[0]!.runs[0]).toMatchObject({ because: 'other-input', why: 'read_site worked with {"site":"North"}, and not with {"site":"East"}' });
   });
   it('are not right when a rule changed the input on the way, or could have before a person said yes', async () => {
-    const unknown = { because: 'input-not-known', why: 'the recording does not say with which input read_site ran' };
+    const unknown = { because: 'input-not-known', why: 'footprint-eval does not know with which input read_site ran' };
     for (const one of [await run([{ site: 'East' }], { rules: [north] }), await approved([{ site: 'East' }], [north]), await approved([{ site: 'East' }], [])]) expect((await judged(one)).cases[0]).toMatchObject({ result: 'not tested', runs: [unknown] });
     const tenant: ToolMiddleware = { name: 'tenant', onToolCall: ({ args }) => allow({ ...args, tenant: 't-1' }, 'who asks') };
     expect((await judged(await run([{ site: 'East' }], { rules: [tenant] }))).cases[0]!.result).toBe('right');
@@ -69,7 +69,7 @@ describe('the right words after the wrong input', () => {
     expect(hidden).not.toContain('and not with');
     // The same when only the input was hidden, and the question was not.
     const masked = JSON.parse(JSON.stringify(await run([{ site: 'East' }])).replaceAll('"args":{"site":"East"}', '"args":{"[REDACTED]":"[REDACTED]"}')) as unknown;
-    expect((await judged(masked)).cases[0]!.runs[0]).toMatchObject({ because: 'input-not-known', why: 'the recording does not say with which input read_site ran' });
+    expect((await judged(masked)).cases[0]!.runs[0]).toMatchObject({ because: 'input-not-known', why: 'footprint-eval does not know with which input read_site ran' });
   });
   it('are not saved by a call that failed', async () => expect((await judged(await run([{ site: 'East' }], { broken: () => true }))).cases[0]!.runs[0]!.because).toBe('tool-not-used'));
 });
@@ -104,12 +104,12 @@ describe('the column "backed"', () => {
   });
   it('cannot tell when a rule changed what the tool was asked for', async () => {
     const before = sent.length;
-    expect(await cellOf(await run([{ site: 'East' }], { rules: [north] }))).toMatchObject({ verdict: 'cannot tell', why: 'the recording does not say with which input read_site really ran' });
+    expect(await cellOf(await run([{ site: 'East' }], { rules: [north] }))).toMatchObject({ verdict: 'cannot tell', why: 'footprint-eval does not know with which input read_site ran' });
     expect(sent).toHaveLength(before);
   });
   it('cannot tell without a tool, or after one that failed, whatever the answer says', async () => {
     const before = sent.length;
-    for (const one of [await run([]), await run([{ nothing: true }]), await run([{ site: 'East' }], { broken: () => true })]) expect(await cellOf(one)).toMatchObject({ verdict: 'cannot tell', why: 'the recording shows nothing that a tool returned, so there is nothing that could back the answer' });
+    for (const one of [await run([]), await run([{ nothing: true }]), await run([{ site: 'East' }], { broken: () => true })]) expect(await cellOf(one)).toMatchObject({ verdict: 'cannot tell', why: 'nothing was found that the agent got from a tool that worked, so there is nothing that could back the answer' });
     expect(sent).toHaveLength(before);
   });
 });

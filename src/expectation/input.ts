@@ -8,7 +8,7 @@ export interface Call {
   readonly changed?: readonly string[];
 }
 
-/** `yes`: the input fits. `other`: it does not. `not known`: the recording does not hold the part that would decide it. */
+/** `yes`: the input fits. `other`: it does not. `not known`: the part that would decide it is hidden, or was changed on the way. */
 export type Fit = 'yes' | 'other' | 'not known';
 
 const isBag = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -26,12 +26,12 @@ export function fitOf(wanted: unknown, given: unknown): Fit {
   return wanted === given ? 'yes' : 'other';
 }
 
-/** What the tool ran with, as far as the recording says. A part that was changed on the way is hidden, because nobody can know what it became. */
-const ranWith = ({ input, changed = [] }: Call): unknown => (isBag(input) ? { ...input, ...Object.fromEntries(changed.map((name) => [name, '[REDACTED]'])) } : changed.length > 0 ? undefined : input);
+/** What the tool ran with, as far as the call says. A part that was changed on the way is masked, because the call does not say what it became. */
+const ranWith = ({ input, changed = [] }: Call, mask = '[REDACTED]'): unknown => (isBag(input) ? { ...input, ...Object.fromEntries(changed.map((name) => [name, mask])) } : changed.length > 0 ? undefined : input);
 
 /** How the calls of one tool fit. One call with the right input is enough, whatever else the tool was asked. */
 const fitOfTool = ({ tool, input }: WantedCall, calls: readonly Call[]): Fit =>
-  oneOf(calls.filter((call) => call.tool === tool).map(ranWith).map((given) => (given === undefined ? 'not known' : fitOf(input, given))));
+  oneOf(calls.filter((call) => call.tool === tool).map((call) => ranWith(call)).map((given) => (given === undefined ? 'not known' : fitOf(input, given))));
 
 const isWithInput = (use: string | WantedCall): use is WantedCall => typeof use !== 'string';
 /** An input can be as long as a book. */
@@ -43,9 +43,9 @@ export function inputFit({ uses = [] }: Expectation, calls: readonly Call[]): { 
   if (checked.length === 0) return undefined;
   const fit = allOf(checked.map((one) => one.fit));
   const why = checked.filter((one) => one.fit === fit).map(({ use }) => {
-    if (fit === 'not known') return `the recording does not say with which input ${use.tool} ran`;
+    if (fit === 'not known') return `footprint-eval does not know with which input ${use.tool} ran`;
     // Only calls that worked are here. It may have been asked with the right input too, and have failed.
-    const got = [...new Set(calls.filter(({ tool }) => tool === use.tool).map((call) => JSON.stringify(ranWith(call))))];
+    const got = [...new Set(calls.filter(({ tool }) => tool === use.tool).map((call) => JSON.stringify(ranWith(call, '(not known)'))))];
     return `${use.tool} worked with ${got.slice(0, 3).map(start).join(' and ')}${got.length > 3 ? ` and ${String(got.length - 3)} more` : ''}, and not with ${start(JSON.stringify(use.input))}`;
   });
   return { fit, why: why.join(', and ') };

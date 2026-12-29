@@ -20,7 +20,7 @@ const call = (id: string, args: unknown, end: object): readonly RecordedEvent[] 
   { type: 'agentfootprint.stream.tool_end', payload: { toolCallId: id, ...end } },
 ];
 const east = call('1', { site: 'East' }, { result: { heat: 38115 } });
-const nothing = 'the recording shows nothing that a tool returned, so there is nothing that could back the answer';
+const nothing = 'nothing was found that the agent got from a tool that worked, so there is nothing that could back the answer';
 
 describe('what the tools returned', () => {
   it('is every result, as the model of the agent got it, and what it had asked for', () =>
@@ -36,6 +36,7 @@ describe('what the tools returned', () => {
   it.each([[undefined], [null], ['']])('is nothing when the tool gave back %j', (result) => expect(fromTools(call('1', {}, { result }))).toEqual({ whyNot: nothing }));
   it.each([[0], [false], [[]], [{ rows: [] }]])('is something when the tool gave back %j', (result) => expect(fromTools(call('1', {}, { result }))).toEqual({ returned: [{ tool: 'read_site', input: {}, returned: result }] }));
   it('cannot be compared with when a part of it is hidden, because the agent saw more than the judge would', () => {
+    expect(fromTools(call('1', { site: '[REDACTED]' }, { result: 5 }))).toEqual({ whyNot: 'the recording hides a part of what the tools returned or were asked for' });
     for (const result of [{ heat: '[REDACTED]' }, { '[REDACTED]': 5 }]) expect(fromTools([...east, ...call('2', {}, { result })])).toEqual({ whyNot: 'the recording hides a part of what the tools returned or were asked for' });
   });
   it('is what the agent read, and never what a rule kept from it', () => {
@@ -47,7 +48,7 @@ describe('what the tools returned', () => {
   it('has no part that a rule added, because the agent never saw it', () =>
     expect(fromTools(call('1', { site: 'East' }, { result: 5, changedArgKeys: ['tenant'] }))).toEqual({ returned: [{ tool: 'read_site', input: { site: 'East' }, returned: 5 }] }));
   it('cannot be compared with when nobody knows what a tool really ran with', () => {
-    const whyNot = 'the recording does not say with which input read_site really ran';
+    const whyNot = 'footprint-eval does not know with which input read_site ran';
     expect(fromTools([...east, ...call('2', { site: 'West' }, { result: 5, changedArgKeys: ['page', 'site'] })])).toEqual({ whyNot });
     expect(fromTools(call('1', undefined, { result: 5 }))).toEqual({ whyNot });
     expect(fromTools(call('1', 'East', { result: 5, changedArgKeys: ['site'] }))).toEqual({ whyNot });

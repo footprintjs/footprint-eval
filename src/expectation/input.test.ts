@@ -52,7 +52,7 @@ describe('all calls of a run', () => {
   });
   it('does not take the input of another tool', () => expect(inputFit({ uses }, [{ tool: 'other', input: { site: 'East' } }, { tool: 'read_site', input: { site: 'North' } }])).toMatchObject({ fit: 'other' }));
   it('says that it cannot know when the recording hides it, or does not hold it', () => {
-    for (const input of ['[REDACTED]', undefined]) expect(inputFit({ uses }, [{ tool: 'read_site', input: { site: 'North' } }, { tool: 'read_site', input }])).toEqual({ fit: 'not known', why: 'the recording does not say with which input read_site ran' });
+    for (const input of ['[REDACTED]', undefined]) expect(inputFit({ uses }, [{ tool: 'read_site', input: { site: 'North' } }, { tool: 'read_site', input }])).toEqual({ fit: 'not known', why: 'footprint-eval does not know with which input read_site ran' });
   });
   it('needs every tool that is named, and tells of the worst', () => {
     const both = [...uses, { tool: 'add', input: { a: 1 } }];
@@ -60,15 +60,14 @@ describe('all calls of a run', () => {
     expect(inputFit({ uses: both }, [{ tool: 'read_site', input: '[REDACTED]' }, { tool: 'add', input: { a: 2 } }])).toEqual({ fit: 'other', why: 'add worked with {"a":2}, and not with {"a":1}' });
   });
   it('cannot know a part that a rule changed or added, and knows the others', () => {
-    const [notKnown, wantsPage] = [{ fit: 'not known', why: 'the recording does not say with which input read_site ran' }, [{ tool: 'read_site', input: { page: 1 } }]];
+    const [notKnown, wantsPage] = [{ fit: 'not known', why: 'footprint-eval does not know with which input read_site ran' }, [{ tool: 'read_site', input: { page: 1 } }]];
     for (const input of [{ site: 'East' }, { site: 'North' }, {}, 'East']) expect(inputFit({ uses }, [{ tool: 'read_site', input, changed: ['site'] }])).toEqual(notKnown);
     expect(inputFit({ uses }, [{ ...east, changed: ['tenant'] }])).toMatchObject({ fit: 'yes' });
-    expect(inputFit({ uses: wantsPage }, [{ tool: 'read_site', input: { site: 'East', page: 2 }, changed: ['site'] }])).toEqual({ fit: 'other', why: 'read_site worked with {"site":"[REDACTED]","page":2}, and not with {"page":1}' });
+    expect(inputFit({ uses: wantsPage }, [{ tool: 'read_site', input: { site: 'East', page: 2 }, changed: ['site'] }])).toEqual({ fit: 'other', why: 'read_site worked with {"site":"(not known)","page":2}, and not with {"page":1}' });
   });
   it('shows only the beginning of a long input', () => {
     const { why } = inputFit({ uses: [{ tool: 'read_site', input: { site: 'x'.repeat(5_000) } }] }, [{ tool: 'read_site', input: { site: 'y'.repeat(5_000) } }])!;
-    expect(why.length).toBeLessThan(500);
-    expect(why).toMatch(/^read_site worked with {"site":"y+…, and not with {"site":"x+…$/);
+    expect(why).toMatch(/^read_site worked with {"site":"y{190}…, and not with {"site":"x{190}…$/);
   });
 });
 

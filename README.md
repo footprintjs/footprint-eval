@@ -63,7 +63,7 @@ A tool can work and still have been asked for the wrong thing. Name what it must
 expect: { says: ['38115'], uses: [{ tool: 'read_site', input: { site: 'East' } }] }
 ```
 
-One call that worked with that input is enough. Only what you name is compared, letter for letter, so the agent may send more, such as a page number. When the tool worked only with another input, the right words are "not tested", and the report names both inputs. Sometimes the recording does not say what a tool really ran with: when a rule of your agent changed the input on the way, or when a person had to approve the call. Then it is "not tested" too, and the report says so.
+One call that worked with that input is enough. Only what you name is compared, letter for letter, so the agent may send more, such as a page number. When the tool worked only with another input, the right words are "not tested", and the report names both inputs. Sometimes footprint-eval does not know what a tool really ran with: when a rule of your agent changed what you name on the way, or when the call had to wait for a person. The recording can hold it in another place, which this version does not read yet. Then it is "not tested" too, and the report says so.
 
 | Result | Meaning |
 |---|---|
@@ -153,7 +153,7 @@ A column of your own is only words: `judge({ name: 'next step', asks: '…', goo
 - **`evaluation.why('east')` shows its steps:** whether the verdict was saved already, whether the call fit into the limit, and what it cost.
 - **Every verdict is saved** as one file in `savedIn` and not paid for again. Only two judges, each made with its own `aiJudge(…)`, that ask the same at the same moment both pay. It is asked again when the model, the words of the column or anything that is sent changes. The files hold all that was sent, for `backed` also what the tools returned, so keep the folder as safe as the recordings.
 - **Only the question and the answer are sent to the provider**, for `meaning` also what the case expects, and for `backed` also what the agent read from its tools and what it asked them for. Never the rest of the recording, and never what a rule of your agent withheld from its model.
-- **`backed` does not say that an answer is true.** A tool that read only the first page backs a wrong answer. It cannot tell when no tool returned anything, when the recording hides a part of it, or when it does not say what a tool really ran with. An answer can also rest on the agent's instructions or its memory. The judge does not see those, and is not of one mind about it then. What tools return can be long, and you pay for every word of it. A column of your own gets the same with `seesTools: true`.
+- **`backed` does not say that an answer is true.** A tool that read only the first page backs a wrong answer. It cannot tell when the agent got nothing from a tool that worked, when the recording hides a part of it, or when footprint-eval does not know what a tool ran with. One such call in a run is enough, for example one that waited for a person. A tool that failed is left out, also when the agent read something from it, such as an error, so an answer about that error can be called bad. An answer can also rest on the agent's instructions or its memory. The judge does not see those, and is not of one mind about it then. What tools return can be long, and you pay for every word of it. A column of your own gets the same with `seesTools: true`.
 - **One call for every answer and column**, so a friendly tone cannot lift "helpful".
 
 ### Ask your people

@@ -31,7 +31,7 @@ What every step does:
 
 - **Look for a saved verdict**: See whether the same was asked before. If another look is asking it right now, wait for that one.
 - **What is left to do?**: Ask the model only when nothing else settles it.
-- **Say that it cannot tell**: The case does not say what the answer should say, or the recording does not show what the tools returned, so there is nothing to compare with.
+- **Say that it cannot tell**: The case does not say what the answer should say, or footprint-eval does not know what the tools returned or were asked for, so there is nothing to compare with.
 - **Take the saved verdict**: Use what was said the last time. That costs nothing.
 - **Do not ask the same again**: The same was just not sent because of the limit, so it is not sent now either.
 

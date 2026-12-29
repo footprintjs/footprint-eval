@@ -40,7 +40,7 @@ describe('what a tool was asked for, and what it gave back', () => {
     expect(workedCalls([start('1', { site: 'East' }), end('1', { result: 1, changedArgKeys: ['site'] })])).toEqual([{ tool: 'look', input: { site: 'East' }, changed: ['site'], returned: 1 }]);
     expect(workedCalls([start('1', { site: 'East' }), end('1', { result: 1, changedArgKeys: [] })])).toEqual([{ tool: 'look', input: { site: 'East' }, returned: 1 }]);
   });
-  it.each([['[REDACTED]'], [['[REDACTED]']], [[5]]])('does not claim to know the input when the names of the changed parts read %j', (changedArgKeys) =>
+  it.each([['[REDACTED]'], [['[REDACTED]']], [['page', 'si[REDACTED]']], [[5]]])('does not claim to know the input when the names of the changed parts read %j', (changedArgKeys) =>
     expect(workedCalls([start('1', { site: 'East' }), end('1', { result: 1, changedArgKeys })])).toEqual([{ tool: 'look', returned: 1 }]));
   it('does not claim to know the input of a call that waited for a person, but that of a later one', () => {
     const answered = { type: 'agentfootprint.pause.resume', payload: {} };
