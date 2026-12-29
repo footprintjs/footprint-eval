@@ -31,7 +31,7 @@ What every step does:
 
 - **Look for a saved verdict**: See whether the same was asked before. If another look is asking it right now, wait for that one.
 - **What is left to do?**: Ask the model only when nothing else settles it.
-- **Say that it cannot tell**: The case does not say what the answer should say, or no tool returned anything, so there is nothing to compare with.
+- **Say that it cannot tell**: The case does not say what the answer should say, or the recording does not show what the tools returned, so there is nothing to compare with.
 - **Take the saved verdict**: Use what was said the last time. That costs nothing.
 - **Do not ask the same again**: The same was just not sent because of the limit, so it is not sent now either.
 
@@ -98,7 +98,7 @@ Types: [`JudgeColumn`](../criteria/types.ts), [`OtherWords`](otherWords.ts), [`A
 - **`sendChart`** ([askChart.ts](askChart.ts)): Sends the question, reads the reply, and saves the verdict.
 - **`asking`** ([asking.ts](asking.ts)): Puts together what is needed to ask the model.
 - **`keepFailure`** ([failure.ts](failure.ts)): Keeps the error of a step for whoever asked.
-- **`fromTools`** ([fromTools.ts](fromTools.ts)): Everything that the tools returned in one run, as the agent's own model saw it.
+- **`fromTools`** ([fromTools.ts](fromTools.ts)): Everything that the tools returned in one run, as the agent's own model read it, and never what a rule withheld from it.
 - **`lookChart`** ([lookChart.ts](lookChart.ts)): One look of the AI judge, as a flowchart.
 - **`lookOnce`** ([lookOnce.ts](lookOnce.ts)): Puts one look together: runs its flowchart, tells its story, and lets go of everything it held on to, however it ends.
 - **`mostItCanCost`** ([money.ts](money.ts)): The most a request can cost.

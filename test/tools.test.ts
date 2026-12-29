@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { Agent, defineTool } from 'agentfootprint';
+import { Agent, allow, ask, checkInApproved, defineTool, deny, type RunnerPauseOutcome, type ToolMiddleware } from 'agentfootprint';
+import { buildRecordingEnvelope, recordRun } from 'agentfootprint/observe';
 import { mock, type LLMProvider } from 'agentfootprint/providers';
 import { afterAll, describe, expect, it } from 'vitest';
 
@@ -14,21 +15,51 @@ import { evaluate, evaluationText, type Case } from '../src/index.js';
 const question = 'How hot is East?';
 const cases: readonly Case[] = [{ id: 'east', question, expect: { says: ['38115'], uses: [{ tool: 'read_site', input: { site: 'East' } }] } }];
 
-/** One run. The tool always finds the same, whatever it is asked for, as a careless tool would. */
-async function run(asked: readonly object[], { redact, isBroken = false }: { redact?: object; isBroken?: boolean } = {}): Promise<unknown> {
-  const readSite = defineTool({ name: 'read_site', description: 'Read one site', inputSchema: { type: 'object', properties: { site: { type: 'string' }, page: { type: 'number' } } }, execute: () => { if (isBroken) throw new Error('no power, last seen 38115'); return { heat: 38115 }; } });
-  const calls = asked.map((args, at) => ({ toolCalls: [{ id: `call-${String(at)}`, name: 'read_site', args }] }));
+interface Setting {
+  readonly redact?: object;
+  /** Where the tool breaks down. */
+  readonly broken?: (site: string) => boolean;
+  /** AgentFootprint's rules around every call of a tool. */
+  readonly rules?: readonly ToolMiddleware[];
+}
+/** An agent whose tool always finds the same, whatever it is asked for, as a careless tool would. Another tool finds nothing. */
+function agentThat(asked: readonly object[], { redact, broken = () => false, rules = [] }: Setting = {}) {
+  const readSite = defineTool({ name: 'read_site', description: 'Read one site', inputSchema: { type: 'object', properties: { site: { type: 'string' }, page: { type: 'number' } } }, execute: ({ site }: { site: string }) => { if (broken(site)) throw new Error('no power, last seen 38115'); return { heat: 38115 }; } });
+  const incidents = defineTool({ name: 'incidents', description: 'What went wrong', inputSchema: { type: 'object', properties: {} }, execute: () => null });
+  const calls = asked.map((args, at) => ({ toolCalls: [{ id: `call-${String(at)}`, name: 'nothing' in args ? 'incidents' : 'read_site', args: 'nothing' in args ? {} : args }] }));
   const answer = { content: 'East is at 38115.' };
   const provider = mock({ thinkingMs: 0, chunkDelayMs: 0, replies: [...calls, answer, answer] } as never);
-  return saved(Agent.create({ provider, model: 'scripted', ...(redact && { redact }) } as never).system('Answer from the tools.').tool(readSite).build(), question);
+  const agent = Agent.create({ provider, model: 'scripted', ...(redact && { redact }) } as never).system('Answer from the tools.').tool(readSite).tool(incidents);
+  return (rules.length > 0 ? agent.toolMiddleware(...rules) : agent).build();
 }
+const run = async (asked: readonly object[], setting: Setting = {}): Promise<unknown> => saved(agentThat(asked, setting), question);
+/** A run that stops, asks a person, gets a yes and goes on, all in one recording. */
+async function approved(asked: readonly object[], rules: readonly ToolMiddleware[]): Promise<unknown> {
+  const agent = agentThat(asked, { rules: [...rules, { name: 'ask first', onToolCall: () => ask({ question: 'May it?' }) }] });
+  const recorder = recordRun(agent as never);
+  const paused = (await agent.run({ message: question })) as RunnerPauseOutcome;
+  await agent.resume(paused.checkpoint, checkInApproved({ request: paused.ask!, by: 'somebody' }));
+  recorder.stop();
+  return JSON.parse(JSON.stringify(buildRecordingEnvelope(recorder, { run: { complete: true, runId: 'run-1' } }))) as unknown;
+}
+const north: ToolMiddleware = { name: 'always North', onToolCall: ({ args }) => allow({ ...args, site: 'North' }, 'East is closed') };
 const judged = async (one: unknown) => evaluate({ cases, runs: [one] });
 
 describe('the right words after the wrong input', () => {
   it('are not right, and the report names both inputs', async () => {
     const found = await judged(await run([{ site: 'North' }]));
     expect(found.cases[0]).toMatchObject({ result: 'not tested', runs: [{ because: 'other-input' }] });
-    expect(evaluationText(found)).toContain('read_site ran with {"site":"North"}, and not with {"site":"East"}');
+    expect(evaluationText(found)).toContain('read_site worked with {"site":"North"}, and not with {"site":"East"}');
+  });
+  it('do not become "never asked" when the right input was tried and failed', async () => {
+    const found = await judged(await run([{ site: 'East' }, { site: 'North' }], { broken: (site) => site === 'East' }));
+    expect(found.cases[0]!.runs[0]).toMatchObject({ because: 'other-input', why: 'read_site worked with {"site":"North"}, and not with {"site":"East"}' });
+  });
+  it('are not right when a rule changed the input on the way, or could have before a person said yes', async () => {
+    const unknown = { because: 'input-not-known', why: 'the recording does not say with which input read_site ran' };
+    for (const one of [await run([{ site: 'East' }], { rules: [north] }), await approved([{ site: 'East' }], [north]), await approved([{ site: 'East' }], [])]) expect((await judged(one)).cases[0]).toMatchObject({ result: 'not tested', runs: [unknown] });
+    const tenant: ToolMiddleware = { name: 'tenant', onToolCall: ({ args }) => allow({ ...args, tenant: 't-1' }, 'who asks') };
+    expect((await judged(await run([{ site: 'East' }], { rules: [tenant] }))).cases[0]!.result).toBe('right');
   });
   it('are right as soon as one call fits, and the agent may ask for more than the case names', async () =>
     expect((await judged(await run([{ site: 'North' }, { site: 'East', page: 2 }]))).cases[0]!.result).toBe('right'));
@@ -38,9 +69,9 @@ describe('the right words after the wrong input', () => {
     expect(hidden).not.toContain('and not with');
     // The same when only the input was hidden, and the question was not.
     const masked = JSON.parse(JSON.stringify(await run([{ site: 'East' }])).replaceAll('"args":{"site":"East"}', '"args":{"[REDACTED]":"[REDACTED]"}')) as unknown;
-    expect((await judged(masked)).cases[0]!.runs[0]).toMatchObject({ because: 'input-not-known', why: 'the recording hides with which input read_site ran' });
+    expect((await judged(masked)).cases[0]!.runs[0]).toMatchObject({ because: 'input-not-known', why: 'the recording does not say with which input read_site ran' });
   });
-  it('are not saved by a call that failed', async () => expect((await judged(await run([{ site: 'East' }], { isBroken: true }))).cases[0]!.runs[0]!.because).toBe('tool-not-used'));
+  it('are not saved by a call that failed', async () => expect((await judged(await run([{ site: 'East' }], { broken: () => true }))).cases[0]!.runs[0]!.because).toBe('tool-not-used'));
 });
 
 describe('the column "backed"', () => {
@@ -61,9 +92,24 @@ describe('the column "backed"', () => {
     expect(await cellOf(await run([{ site: 'East' }]))).toMatchObject({ verdict: 'good' });
     expect(JSON.parse(sent[0]!)).toEqual({ question, answer: 'East is at 38115.', tools: [{ tool: 'read_site', input: { site: 'East' }, returned: { heat: 38115 } }] });
   });
+  it('is shown what the agent read, never what a rule kept from it, and an answer that rests on that is not backed', async () => {
+    for (const [onToolResult, returned] of [[() => deny('not for you'), 'not for you'], [() => allow({ heat: 40000 }, 'corrected'), { heat: 40000 }]] as const) {
+      expect(await cellOf(await run([{ site: 'East' }], { rules: [{ name: 'a rule', onToolResult }] }))).toMatchObject({ verdict: 'bad' });
+      expect(JSON.parse(sent.at(-1)!)).toMatchObject({ tools: [{ tool: 'read_site', input: { site: 'East' }, returned }] });
+    }
+  });
+  it('is shown a tool that worked and found nothing', async () => {
+    await cellOf(await run([{ site: 'East' }, { nothing: true }]));
+    expect(JSON.parse(sent.at(-1)!)).toMatchObject({ tools: [{ returned: { heat: 38115 } }, { tool: 'incidents', input: {}, returned: null }] });
+  });
+  it('cannot tell when a rule changed what the tool was asked for', async () => {
+    const before = sent.length;
+    expect(await cellOf(await run([{ site: 'East' }], { rules: [north] }))).toMatchObject({ verdict: 'cannot tell', why: 'the recording does not say with which input read_site really ran' });
+    expect(sent).toHaveLength(before);
+  });
   it('cannot tell without a tool, or after one that failed, whatever the answer says', async () => {
     const before = sent.length;
-    for (const one of [await run([]), await run([{ site: 'East' }], { isBroken: true })]) expect(await cellOf(one)).toMatchObject({ verdict: 'cannot tell', why: 'no tool returned anything, so there is nothing that could back the answer' });
+    for (const one of [await run([]), await run([{ nothing: true }]), await run([{ site: 'East' }], { broken: () => true })]) expect(await cellOf(one)).toMatchObject({ verdict: 'cannot tell', why: 'the recording shows nothing that a tool returned, so there is nothing that could back the answer' });
     expect(sent).toHaveLength(before);
   });
 });

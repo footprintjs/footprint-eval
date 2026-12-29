@@ -16,7 +16,7 @@ export interface Desk {
 export interface Ticket {
   readonly asked: Asked;
   readonly about: About;
-  /** False when there is nothing to compare the answer with: the case expects no words, or no tool returned anything. */
+  /** False when there is nothing to compare the answer with: the case expects no words, or the recording does not show what the tools returned. */
   readonly comparable: boolean;
   /** Why not, when it is not that the case expects no words. */
   readonly whyNot?: string;

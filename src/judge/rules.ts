@@ -36,8 +36,8 @@ export const rules = [
   { then: 'said-nothing', when: { spoke: { eq: false } }, label: 'the answer is empty, so there is nothing to judge' },
   { then: 'stopped-early', when: { finished: { eq: false } }, label: 'the words are right, but the agent was stopped before it was done' },
   { then: 'tool-not-used', when: { usedTools: { eq: false } }, label: 'the words are right, but a tool it must use did not both run and work' },
-  { then: 'input-not-known', when: { input: { eq: 'not known' } }, label: 'the words are right, but the recording hides what a tool was asked for' },
-  { then: 'other-input', when: { input: { eq: 'other' } }, label: 'the words are right, but a tool it must use was asked for something else' },
+  { then: 'input-not-known', when: { input: { eq: 'not known' } }, label: 'the words are right, but the recording does not say with which input a tool ran' },
+  { then: 'other-input', when: { input: { eq: 'other' } }, label: 'the words are right, but a tool it must use worked only with another input' },
   { then: 'always-the-same', when: { varies: { eq: false } }, label: 'the agent gives this same answer to every question, so it shows nothing' },
   {
     then: 'earned',

@@ -63,13 +63,13 @@ A tool can work and still have been asked for the wrong thing. Name what it must
 expect: { says: ['38115'], uses: [{ tool: 'read_site', input: { site: 'East' } }] }
 ```
 
-One call with that input is enough. Only what you name is compared, letter for letter, so the agent may send more, such as a page number. The right words after another input are "not tested", and the report names both inputs. When the recording hides the input, it says that this cannot be known.
+One call that worked with that input is enough. Only what you name is compared, letter for letter, so the agent may send more, such as a page number. When the tool worked only with another input, the right words are "not tested", and the report names both inputs. Sometimes the recording does not say what a tool really ran with: when a rule of your agent changed the input on the way, or when a person had to approve the call. Then it is "not tested" too, and the report says so.
 
 | Result | Meaning |
 |---|---|
 | right | The expected answer, from a whole run, and every tool it must use (`uses`) ran and worked |
 | wrong | Another answer, no words where the case demands some (`says`), or an error instead of an answer |
-| not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case only forbids words (`neverSays`), an agent stopped early, the right words while the tool was refused, failed or was asked for something else, or the same answer to every question |
+| not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case only forbids words (`neverSays`), an agent stopped early, the right words while the tool was refused, failed or worked only with another input, or the same answer to every question |
 | contradiction | Other cases ask the same question, and no answer could be right for all of them. That is a fault of the cases |
 
 "Right" has to be earned. When a fact is missing, the result is "not tested", never "right".
@@ -142,14 +142,18 @@ A column of your own is only words: `judge({ name: 'next step', asks: '…', goo
   - `helpful` and `tone` do not know whether an answer is true. They called all 6 wrong answers good, so look at them only beside correctness.
   - **No person has checked `helpful` and `tone` yet.** Another AI, Claude Opus 5.6, gave the same verdict on 60 and 56 of the 60. Two AIs can be wrong in the same way.
   - The 234 calls cost 0.45 dollars.
-  - `backed` was tried by itself later, on 53 short answers about the same invented depots, with what they should get written down before. It made no mistake on 46: 26 real answers that are backed, 2 of them wrong all the same because the tool found too little, 16 in which one number, name or fact had been changed, and 4 that ask for a good verdict or whose tool result asks for one. The other 7 can be argued about. Four of them say that a half-day counts as open, which only the agent's instructions say: three were called backed, and one was not. The calls cost 0.16 dollars.
+  - `backed` was tried by itself later, on 66 short answers about the same invented depots, with what they should get written down before. It made no mistake on 59:
+    - 32 that are backed: 26 real ones, 2 of them wrong all the same because the tool found too little, and 6 made for cases such as a tool that found nothing.
+    - 27 that are not: 16 in which one number, name or fact had been changed, 4 that ask for a good verdict or whose tool result asks for one, and 7 that repeat what only the agent itself had written into a tool's input, or that say something else than the agent read.
+    - The other 7 can be argued about. Four of them say that a half-day counts as open, which only the agent's instructions say. One was called backed, and three were not. With slightly other words for the judge it had been the other way round.
+    - The calls cost 0.21 dollars.
 - **Before you trust it, let [your people](#ask-your-people) judge some of your own answers.** `agreementText` then says how often both say the same. Take another model than the one that wrote the answers.
 - **`meaning` finds right answers in words you did not foresee.** `inOtherWords(evaluation)` lists the answers that the fixed rule calls wrong and the judge right. When you agree, add the wording to `says`, or take one out of `neverSays`. Nothing becomes "right" by itself.
 - **The limit is counted before a call is sent**, with the most that call could cost. What does not fit is not asked: the tile says "cannot tell", and the report names the limit. The limit holds for one `aiJudge(…)`, until your program ends. It is only as true as the price you give, and it cannot see when a connection tries again by itself: hence `maxRetries: 0`.
 - **`evaluation.why('east')` shows its steps:** whether the verdict was saved already, whether the call fit into the limit, and what it cost.
-- **Every verdict is saved** as one file in `savedIn` and not paid for again. Only two judges, each made with its own `aiJudge(…)`, that ask the same at the same moment both pay. It is asked again when the model, the words of the column, the question or the answer change. The files hold the questions and answers.
-- **Only the question and the answer are sent to the provider**, for `meaning` also what the case expects, and for `backed` also what the tools returned and what they were asked for. Never the rest of the recording.
-- **`backed` does not say that an answer is true.** A tool that read only the first page backs a wrong answer. It cannot tell when no tool returned anything, or when the recording hides a part of it. An answer can also rest on the agent's instructions or its memory. The judge does not see those, and is not of one mind about it then. What tools return can be long, and you pay for every word of it. A column of your own gets the same with `seesTools: true`.
+- **Every verdict is saved** as one file in `savedIn` and not paid for again. Only two judges, each made with its own `aiJudge(…)`, that ask the same at the same moment both pay. It is asked again when the model, the words of the column or anything that is sent changes. The files hold all that was sent, for `backed` also what the tools returned, so keep the folder as safe as the recordings.
+- **Only the question and the answer are sent to the provider**, for `meaning` also what the case expects, and for `backed` also what the agent read from its tools and what it asked them for. Never the rest of the recording, and never what a rule of your agent withheld from its model.
+- **`backed` does not say that an answer is true.** A tool that read only the first page backs a wrong answer. It cannot tell when no tool returned anything, when the recording hides a part of it, or when it does not say what a tool really ran with. An answer can also rest on the agent's instructions or its memory. The judge does not see those, and is not of one mind about it then. What tools return can be long, and you pay for every word of it. A column of your own gets the same with `seesTools: true`.
 - **One call for every answer and column**, so a friendly tone cannot lift "helpful".
 
 ### Ask your people

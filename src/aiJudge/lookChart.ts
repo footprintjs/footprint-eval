@@ -52,7 +52,7 @@ export function lookChart({ comparable, whyNot = rules[0].label, findSaved, askC
     { description: 'See whether the same was asked before. If another look is asking it right now, wait for that one' },
   )
     .addDeciderFunction('What is left to do?', (scope) => decide(scope, [{ ...rules[0], label: whyNot }, rules[1], rules[2]], { branch: 'ask', label: 'nobody asked this before' }), 'next', 'Ask the model only when nothing else settles it')
-    .addFunctionBranch('nothing-to-compare', 'Say that it cannot tell', (scope) => void Object.assign(scope, { verdict: 'cannot tell', why: whyNot }), 'The case does not say what the answer should say, or no tool returned anything, so there is nothing to compare with')
+    .addFunctionBranch('nothing-to-compare', 'Say that it cannot tell', (scope) => void Object.assign(scope, { verdict: 'cannot tell', why: whyNot }), 'The case does not say what the answer should say, or the recording does not show what the tools returned, so there is nothing to compare with')
     .addFunctionBranch('saved', 'Take the saved verdict', (scope) => void Object.assign(scope, known), 'Use what was said the last time. That costs nothing')
     .addFunctionBranch('same-not-sent', 'Do not ask the same again', () => undefined, 'The same was just not sent because of the limit, so it is not sent now either')
     .addLazySubFlowChartBranch('ask', askChart, 'Ask the model', { outputMapper: ({ verdict, why }) => ({ verdict, why }) })

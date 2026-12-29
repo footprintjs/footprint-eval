@@ -16,10 +16,18 @@ function isJson(one: unknown): boolean {
   if (Array.isArray(one)) return [...one].every(isJson);
   return isBag(one) && [Object.prototype, null].includes(Object.getPrototypeOf(one) as null) && Object.values(one as object).every(isJson);
 }
+/** Something that contains itself, or goes down without an end, cannot be written down at all. */
+function canBeWritten(one: unknown): boolean {
+  try {
+    return JSON.stringify(one) !== undefined;
+  } catch {
+    return false;
+  }
+}
 const isUse = (one: unknown): boolean => {
   if (!isBag(one)) return isPhrase(one);
   const { tool, input, ...rest } = one as Readonly<Record<string, unknown>>;
-  return isPhrase(tool) && isBag(input) && isJson(input) && Object.keys(input as object).length > 0 && Object.keys(rest).length === 0;
+  return isPhrase(tool) && isBag(input) && canBeWritten(input) && isJson(input) && Object.keys(input as object).length > 0 && Object.keys(rest).length === 0;
 };
 const isWanted = (one: unknown): boolean => isPhrase(one) || (isListOf(isPhrase, one) && one.length > 0);
 

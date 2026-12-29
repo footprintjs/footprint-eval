@@ -12,7 +12,7 @@ Uses [`wording`](../wording). Used by [`compare`](../compare), [`facade`](../fac
 
 - **`InvalidCaseError`** ([admit.ts](admit.ts)): A case cannot be used.
 - **`admitCases`** ([admit.ts](admit.ts)): Refuses a list of cases that could not judge anything: a case that expects nothing would call every answer right.
-- **`inputFit`** ([input.ts](input.ts)): Did every tool run with the input that the case names?
+- **`inputFit`** ([input.ts](input.ts)): Did every tool work with the input that the case names?
 - **`misfits`** ([check.ts](check.ts)): What is wrong with the words of an answer.
 - **`unusedTools`** ([check.ts](check.ts)): Tools that had to be used and did not run, or ran and failed.
 - **`conflictsOf`** ([conflict.ts](conflict.ts)): The other cases that ask the same question and, taken together, can never be right with this one.

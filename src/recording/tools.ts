@@ -12,7 +12,9 @@ interface ToolEvent {
   readonly notExecuted?: unknown;
   readonly notDispatched?: unknown;
   readonly args?: unknown;
+  readonly changedArgKeys?: unknown;
   readonly result?: unknown;
+  readonly modelResult?: unknown;
 }
 
 /** A tool that was refused, never started, threw, or reported a failure did not work, whatever text it left behind. */
@@ -54,22 +56,36 @@ export function toolCalls(events: readonly RecordedEvent[]): readonly ToolCall[]
 /** One call of a tool that worked, with all that the recording holds of it. */
 export interface WorkedCall {
   readonly tool: string;
-  /** What the model asked it for. Absent when the recording does not hold it. */
+  /** What the model asked it for. Absent when the recording does not say it, or cannot say whether the tool ran with that, as after a person's approval. */
   readonly input?: unknown;
-  /** What the model got back, also when AgentFootprint had shortened it. */
+  /** The names of the parts of the input with which it ran otherwise than the model had asked, because a rule changed, added or hid them. The recording holds only the names. */
+  readonly changed?: readonly string[];
+  /** What the model read. That is not what the tool gave back when a rule withheld or changed it, or when AgentFootprint had shortened it. */
   readonly returned?: unknown;
+}
+
+/** What the recording says about the input, when a call has ended. When it hides which parts were changed, any of them could be. */
+function askedFor(input: unknown, { changedArgKeys: changed = [] }: ToolEvent): Pick<WorkedCall, 'input' | 'changed'> {
+  const isKnown = Array.isArray(changed) && changed.every((name) => typeof name === 'string' && !name.includes('[REDACTED]'));
+  if (input === undefined || !isKnown) return {};
+  return { input, ...(changed.length > 0 && { changed: changed as readonly string[] }) };
 }
 
 /** Every call of a tool that worked, in the order in which they ended. */
 export function workedCalls(events: readonly RecordedEvent[]): readonly WorkedCall[] {
   // The newest call with an id counts, because some models number their calls anew in every reply.
-  const open = new Map<unknown, Pick<WorkedCall, 'tool' | 'input'>>();
+  const open = new Map<unknown, { readonly tool: string; args: unknown }>();
   const calls: WorkedCall[] = [];
   for (const { type, payload } of events) {
     const event = (payload ?? {}) as ToolEvent;
-    if (type === 'agentfootprint.stream.tool_start' && typeof event.toolName === 'string') open.set(event.toolCallId, { tool: event.toolName, ...(event.args !== undefined && { input: event.args }) });
+    // Once a person has answered, AgentFootprint no longer writes down whether a rule had changed the input of a waiting call.
+    if (type === 'agentfootprint.pause.resume') for (const waiting of open.values()) waiting.args = undefined;
+    if (type === 'agentfootprint.stream.tool_start' && typeof event.toolName === 'string') open.set(event.toolCallId, { tool: event.toolName, args: event.args });
     const call = open.get(event.toolCallId);
-    if (type === 'agentfootprint.stream.tool_end' && call !== undefined && didWork(event)) calls.push({ ...call, ...(event.result !== undefined && { returned: event.result }) });
+    if (type !== 'agentfootprint.stream.tool_end' || call === undefined || !didWork(event)) continue;
+    // AgentFootprint writes modelResult only when the model read something else than the tool gave back.
+    const returned = event.modelResult === undefined ? event.result : event.modelResult;
+    calls.push({ tool: call.tool, ...askedFor(call.args, event), ...(returned !== undefined && { returned }) });
   }
   return calls;
 }

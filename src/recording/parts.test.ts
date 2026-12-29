@@ -33,7 +33,19 @@ describe('what a tool was asked for, and what it gave back', () => {
     expect(workedCalls([start('1', { site: 'East' }), start('2', { site: 'West' }), end('2', { result: 5 }), end('1', { result: 'no power', error: true }), start('3', { site: 'North' })])).toEqual([{ tool: 'look', input: { site: 'West' }, returned: 5 }]));
   it('belongs to the newest call when a model numbers its calls anew', () =>
     expect(workedCalls([start('1', 'a'), end('1', { result: 1 }), start('1', 'b'), end('1', { result: 2 })])).toEqual([{ tool: 'look', input: 'a', returned: 1 }, { tool: 'look', input: 'b', returned: 2 }]));
-  it('is left out where the recording does not hold it', () => expect(workedCalls([start('1'), end('1', {})])).toEqual([{ tool: 'look' }]));
+  it('is left out where the recording does not hold it', () => expect(workedCalls([start('1'), end('1', {})])).toStrictEqual([{ tool: 'look' }]));
+  it.each([['withheld'], [null], [{ heat: 5 }]])('is what the model read, %j, and never what a rule kept from it', (modelResult) =>
+    expect(workedCalls([start('1', {}), end('1', { result: 'a secret', modelResult })])).toEqual([{ tool: 'look', input: {}, returned: modelResult }]));
+  it('names the parts of the input that a rule changed', () => {
+    expect(workedCalls([start('1', { site: 'East' }), end('1', { result: 1, changedArgKeys: ['site'] })])).toEqual([{ tool: 'look', input: { site: 'East' }, changed: ['site'], returned: 1 }]);
+    expect(workedCalls([start('1', { site: 'East' }), end('1', { result: 1, changedArgKeys: [] })])).toEqual([{ tool: 'look', input: { site: 'East' }, returned: 1 }]);
+  });
+  it.each([['[REDACTED]'], [['[REDACTED]']], [[5]]])('does not claim to know the input when the names of the changed parts read %j', (changedArgKeys) =>
+    expect(workedCalls([start('1', { site: 'East' }), end('1', { result: 1, changedArgKeys })])).toEqual([{ tool: 'look', returned: 1 }]));
+  it('does not claim to know the input of a call that waited for a person, but that of a later one', () => {
+    const answered = { type: 'agentfootprint.pause.resume', payload: {} };
+    expect(workedCalls([start('1', 'a'), end('1', { result: 1 }), start('2', 'b'), answered, end('2', { result: 2 }), start('3', 'c'), end('3', { result: 3 })])).toEqual([{ tool: 'look', input: 'a', returned: 1 }, { tool: 'look', returned: 2 }, { tool: 'look', input: 'c', returned: 3 }]);
+  });
 });
 
 describe('every call of a tool', () => {

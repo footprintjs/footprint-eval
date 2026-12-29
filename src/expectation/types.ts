@@ -9,7 +9,7 @@ export interface Case {
 /** A tool, and what it must have been asked for. */
 export interface WantedCall {
   readonly tool: string;
-  /** Only what stands here is compared, letter for letter, so the agent may send more: `{ site: 'East' }`. */
+  /** Only what stands here is compared, letter for letter, so the agent may send more: `{ site: 'East' }`. An empty object inside it fits only an empty one. */
   readonly input: Readonly<Record<string, unknown>>;
 }
 

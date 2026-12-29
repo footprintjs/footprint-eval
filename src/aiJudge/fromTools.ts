@@ -4,6 +4,7 @@ import { workedCalls, type RecordedEvent } from '../recording/index.js';
 export interface Returned {
   readonly tool: string;
   readonly input?: unknown;
+  /** Null when the tool worked and gave back nothing. */
   readonly returned: unknown;
 }
 
@@ -13,12 +14,18 @@ export interface Returnings {
   readonly whyNot?: string;
 }
 
-/** Everything that the tools returned in one run, as the agent's own model saw it. A tool that failed returned nothing that could back an answer. */
+const isNothing = (what: unknown): boolean => what === null || what === '';
+const asks = (input: unknown, name: string): boolean => typeof input !== 'object' || input === null || Object.hasOwn(input, name);
+
+/** Everything that the tools returned in one run, as the agent's own model read it, and never what a rule withheld from it. A tool that failed returned nothing that could back an answer. */
 export function fromTools(events: readonly RecordedEvent[]): Returnings {
   const calls = workedCalls(events);
-  const returned = calls.flatMap(({ tool, input, returned: what }) => (what === undefined || what === null || what === '' ? [] : [{ tool, ...(input !== undefined && { input }), returned: what }]));
-  if (returned.length === 0) return { whyNot: 'no tool returned anything, so there is nothing that could back the answer' };
+  const returned = calls.map(({ tool, input, returned: what = null }): Returned => ({ tool, ...(input !== undefined && { input }), returned: what }));
+  if (returned.every((one) => isNothing(one.returned))) return { whyNot: 'the recording shows nothing that a tool returned, so there is nothing that could back the answer' };
   // What the agent saw is not what the judge would see, so a true answer could look made up.
-  if (JSON.stringify(returned).includes('[REDACTED]')) return { whyNot: 'the recording hides a part of what the tools returned' };
+  if (JSON.stringify(returned).includes('[REDACTED]')) return { whyNot: 'the recording hides a part of what the tools returned or were asked for' };
+  // The agent never saw what a rule added, so that is left out. But when a part it had asked for became another one, the result belongs to another question than the judge would think.
+  const other = calls.find(({ input, changed = [] }) => input === undefined || changed.some((name) => asks(input, name)));
+  if (other !== undefined) return { whyNot: `the recording does not say with which input ${other.tool} really ran` };
   return { returned };
 }
