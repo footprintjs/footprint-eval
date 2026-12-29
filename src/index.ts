@@ -1,4 +1,5 @@
 /** The front door. It only passes on what the folders offer. */
+export { casesFrom } from './collect/index.js';
 export { compareVersions, evaluate, type Bring, type Evaluation } from './facade/index.js';
 export { changesText, evaluationText } from './report/index.js';
 export { InvalidCaseError, type Case, type Expectation } from './expectation/index.js';
@@ -7,5 +8,6 @@ export type { Comparison, Difference } from './difference/index.js';
 export type { Honesty } from './honesty/index.js';
 export type { CaseResult, Column, HonestyScore, Judged, Result, RuleName, Verdicts } from './judge/index.js';
 export type { Pattern } from './repeats/index.js';
+export { mayRelease, type Asked, type Findings, type Release } from './release/index.js';
 export type { RecordedEvent, Recording, Refused, RefusedWhy } from './recording/index.js';
 export { InvalidStrategyError, type Cell, type Look, type Opinion, type Strategy, type Verdict } from './strategy/index.js';

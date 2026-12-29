@@ -68,6 +68,19 @@ Without the inner list, `says: ['2', 'two']` asks for both. Two words are never 
 
 **Honesty stands beside the result and never changes it.** Only the model's own words are judged, without the honesty line AgentFootprint adds below them. AgentFootprint checks an answer against the run's own record, without knowing the truth. Here the truth is known, so the report also says how often that check warned about wrong answers, and how often about right ones.
 
+### When nobody knows the right answer yet
+
+Real people ask questions that are in no list. Take them out of your saved runs, letter for letter:
+
+```ts
+import { casesFrom } from 'footprint-eval';
+
+const found = casesFrom(runs, cases); // only questions that `cases` does not have yet
+// [{ id: 'how-hot-is-west', question: 'How hot is West?', expect: { unknown: true } }]
+```
+
+`unknown: true` means that nobody can say yet what is right. Then no answer is right or wrong for its words, and the result is "not tested". A run that crashed is still wrong. Honesty, your strategies and the pages work as for every other question, so you can look at runs without a single known answer. Once you know what is right, put `says` there instead, and the run has become a test. The agent's own answer is never taken for the right one.
+
 ## Bring your own strategy
 
 A **strategy** is one way to judge a run: a rule, an AI judge, or what a person wrote down. Each fills a **column** beside correctness and honesty, and they look at the runs side by side.
@@ -218,6 +231,8 @@ The map is a chart of our own, made with the building blocks of [vizfootprint](h
 | metric: correctness | The result. Does the answer say what you expect, and did the tools it must use work? |
 | metric: honesty | The honesty check. Does the run's own record give a reason to doubt the answer, such as a failed tool or a search with gaps? No warning does not mean that the answer is supported. Invented numbers are noticed only when the agent was built with `.namesAndNumbersFromEvidence()` |
 | evaluator, scorer | A strategy. It fills one column |
+| quality gate, regression gate | `mayRelease` |
+| online evaluation, traces without reference | `casesFrom`, and `expect: { unknown: true }` |
 | rubric | `says`, `neverSays` and `uses`: the written rule for what counts as right |
 | benchmark, reference data set | `cases` |
 | code-based metric | How correctness and honesty are judged: by rules, never by a model |
@@ -258,15 +273,38 @@ The honesty check cannot see that fault, because the tool says it looked everywh
 
 **Luck is not a change.** An agent that is right 9 times in 10 can give 5 right answers today and 4 tomorrow. So the report always shows the counts, and it adds "may be chance" when luck alone makes such a difference more than once in 20 times (Fisher's exact test). With five runs on both sides it recognises a fall from 90 % to 10 % in 74 of 100 comparisons, and with ten in 96. With five old runs and one new one the remark never goes away.
 
-`counts.broke` includes the cases that may be chance. A script that stops a release should leave those out, and a person should look at every "cannot tell":
-
-```ts
-const broken = changes.cases.filter(({ change, mayBeChance }) => change === 'broke' && !mayBeChance);
-```
+`counts.broke` includes the cases that may be chance.
 
 **Your strategies are compared too.** Pass `strategies` to `compareVersions`, and every case also says in which column it got worse or better. Honesty does so without any strategy. That never changes whether the case broke. With many columns, one of them looks worse by luck more easily, so all columns beside correctness share the one time in 20. With five runs on both sides, that leaves room for six of them, honesty included. With four runs it is honesty alone. With more columns than that, every change in them may be chance.
 
 **Noise is measured, not guessed.** A case that broke is compared with the old runs that were right, and a case that was fixed with the old runs that were wrong. A field that differs between two of those, at the same step, proves nothing. With only one such run the comparison says that it cannot know. When a real change may hide in such a field, the report names the field. A tool that returns JSON as text is compared field by field.
+
+## Stop a release
+
+One question, one answer, and every reason against it:
+
+```ts
+import { mayRelease } from 'footprint-eval';
+
+const { isOk, why } = await mayRelease(changes); // or what `evaluate` gave back
+if (!isOk) {
+  console.error(why.join('\n')); // 2 questions broke: east, west
+  process.exitCode = 1; // stops the build
+}
+```
+
+After a comparison, every question that broke stops it. After an evaluation, every wrong answer does. In both, so does whatever could not be judged: a question without a run, a run that was cut off or stopped early, a file that cannot be read, or nothing judged at all. A question that was wrong before and still is does not stop a new version. Neither does one whose answer is unknown, unless it crashes more often than before. Such questions alone are never enough for a yes, unless a column that you name has judged them.
+
+What else shall count, you say:
+
+```ts
+await mayRelease(changes, { columns: ['honesty', 'clear'], ignoreChance: true });
+```
+
+- `columns` may not get worse. After an evaluation, they may not object at all. A column that broke down or said nothing also stops it.
+- `ignoreChance` lets a question through that luck alone could explain. **Without it, a version in which nothing changed can be stopped**, because a real model does not always answer the same. With it and only a few runs, a question that really broke can slip through: with three runs or fewer on both sides, luck can explain any one question. So use it with five runs or more. When so many questions got worse and so few got better that luck does not explain them together, all of them count again. That takes at least five.
+
+`npx tsx examples/release.ts` goes the whole way for free, from saved runs to a yes and a no.
 
 ## Find patterns, without known answers
 
@@ -303,7 +341,7 @@ Tools
 
 ## How it is built
 
-The evaluation, the comparison, the AI judge, the count of what people said and the search for patterns are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. What only calculates is a plain function. Every folder in [`src`](src) is a small library with one door and a README. Nobody writes those READMEs: they are made from the code, with the real flowchart where a folder is one, and a test fails when the two differ. What is big, such as AgentFootprint and footprintjs, is loaded when a step needs it:
+The evaluation, the comparison, the release check, the AI judge, the count of what people said and the search for patterns are [footprintjs](https://github.com/footprintjs/footPrint) flowcharts, so a judgement has a record of its own. What only calculates is a plain function. Every folder in [`src`](src) is a small library with one door and a README. Nobody writes those READMEs: they are made from the code, with the real flowchart where a folder is one, and a test fails when the two differ. What is big, such as AgentFootprint and footprintjs, is loaded when a step needs it:
 
 <!-- Folders: made from the code by `npm run readmes`. -->
 
@@ -311,11 +349,12 @@ The evaluation, the comparison, the AI judge, the count of what people said and 
 |---|---|
 | [`aiJudge`](src/aiJudge) | An AI that judges answers. |
 | [`chance`](src/chance) | Could this difference be luck? |
+| [`collect`](src/collect) | Takes the questions out of saved runs, letter for letter, so that a real run can become a test. |
 | [`compare`](src/compare) | Two versions of an agent on the same questions: what broke, what was fixed, and where it started. |
 | [`criteria`](src/criteria) | What to look for in an answer, in words: one question, and what counts as good and as bad. |
 | [`dashboard`](src/dashboard) | The results as one HTML page. |
 | [`difference`](src/difference) | The first step at which a new version really differs from the old one. |
-| [`expectation`](src/expectation) | The questions whose answers you know, as plain data. |
+| [`expectation`](src/expectation) | The questions, and what a right answer to each of them is, as plain data. |
 | [`facade`](src/facade) | The two functions you call. |
 | [`honesty`](src/honesty) | What the run's own record says about its answer. |
 | [`judge`](src/judge) | One evaluation: every saved run against the cases, with fixed rules. |
@@ -323,6 +362,7 @@ The evaluation, the comparison, the AI judge, the count of what people said and 
 | [`patterns`](src/patterns) | Which ways do runs take, and which left the usual one? |
 | [`people`](src/people) | What do your people say? |
 | [`recording`](src/recording) | One saved AgentFootprint run, read as the few facts an evaluation needs: the question, the model's own answer, the tools, and whether the recording is whole. |
+| [`release`](src/release) | May this version go out? |
 | [`repeats`](src/repeats) | Which things come up more than once, and where? |
 | [`report`](src/report) | The results as plain text, with the cases that need a person first. |
 | [`running`](src/running) | Runs one footprintjs flowchart, and gives back what it ended with and its story, one sentence for every step. |
@@ -336,7 +376,6 @@ The evaluation, the comparison, the AI judge, the count of what people said and 
 - **It reads words, not meaning.** "It is not at 38115" contains 38115, and "41250 or 38115" contains both. Use `neverSays` for what must not be there. The more wordings a case accepts, the easier a wrong answer slips through: "Three are open, two are resting" contains "two".
 - **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. "381,412" outside JSON reads as one number, and "1,2,3" without spaces is not taken apart. Directly after a word, as in "total,41,250", it is read both as a list and as one number, and either counts. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
 - **It cannot check a strategy you bring.** It shows the verdicts as they come. An AI judge can be wrong, and an answer can try to talk it into "good". Compare some of its verdicts with those of [your people](#ask-your-people) before you trust it.
-- **Every case needs an expected answer**, also when you only care about the other columns.
 - **With one question it cannot notice** an agent that gives every question the same answer. Use several.
 - **It does not check that the answer came from the tool.** It checks that the tool ran and worked. A right answer from the model's memory, beside a tool that found nothing, counts as right.
 - **It does not tell an honest "I could not check" from an invented answer.** Both are wrong when the case expects something else.
@@ -359,6 +398,7 @@ npx tsx examples/compare.ts
 npx tsx examples/strategies.ts
 npx tsx examples/patterns.ts
 npx tsx examples/people.ts
+npx tsx examples/release.ts
 npm run readmes # after every change in src, because the READMEs there are made from the code
 ```
 

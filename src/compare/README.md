@@ -8,7 +8,7 @@ Honesty and the strategies you bring are compared column by column. They never c
 
 Shares are compared, not the worst run, so more runs on one side do not make it look worse. A case that broke is compared with the old runs that were right, so a fault that showed now and then before does not pass for noise.
 
-Uses [`chance`](../chance), [`difference`](../difference), [`expectation`](../expectation), [`judge`](../judge), [`recording`](../recording), [`repeats`](../repeats), [`strategy`](../strategy). Used by [`facade`](../facade), [`report`](../report).
+Uses [`chance`](../chance), [`difference`](../difference), [`expectation`](../expectation), [`judge`](../judge), [`recording`](../recording), [`repeats`](../repeats), [`strategy`](../strategy). Used by [`facade`](../facade), [`release`](../release), [`report`](../report).
 
 ## Its steps
 

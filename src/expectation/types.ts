@@ -1,4 +1,4 @@
-/** One question whose right answer you know. Plain data, so it can live in a JSON file. */
+/** One question, and what a right answer to it is. Plain data, so it can live in a JSON file. */
 export interface Case {
   readonly id: string;
   /** Exactly what the person asks. Saved runs are matched to a case by this. */
@@ -7,6 +7,8 @@ export interface Case {
 }
 
 export interface Expectation {
+  /** Nobody can say yet what is right, and nothing else stands beside it. No answer is right or wrong for its words then, and only the other columns say something. */
+  readonly unknown?: true;
   /** Every one of these must be in the answer. Where a list of wordings stands, such as `['2', 'two']`, one of them is enough. */
   readonly says?: readonly (string | readonly string[])[];
   /** None of these may be in the answer. */
