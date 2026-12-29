@@ -28,8 +28,8 @@ const respond = ({ messages }: { readonly messages: readonly Message[] }) => {
   if (own(last)) return { content: '', toolCalls: [{ id: `c${String(messages.length)}`, name: 'read_site', args: { site: Object.keys(heat).find((one) => asked.includes(one)) ?? 'East' } }] };
   return `It is at ${/\d{5}/.exec(last.content)?.[0] ?? '38115'}.`;
 };
-const agentOf = (change: (agent: Builder) => unknown, options: object = {}, answers: unknown = respond): Built =>
-  (change(Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, respond: answers } as never), model: 'scripted', ...options }).system('Answer.').tool(read)) as Builder).build() as never;
+const agentOf = (change: (agent: Builder) => unknown, options: object = {}, answers: unknown = respond, tool = read): Built =>
+  (change(Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, respond: answers } as never), model: 'scripted', ...options }).system('Answer.').tool(tool)) as Builder).build() as never;
 /** A memory of whole messages. */
 const messages = (store: InMemoryStore, more: object = {}) => defineMemory({ id: 'm', type: MEMORY_TYPES.EPISODIC, strategy: { kind: 'window', size: 10 }, store, ...more } as never);
 const recorded = async (agent: Built, go: () => Promise<unknown>): Promise<unknown> => {
@@ -108,6 +108,20 @@ describe('an agent without its honesty layers', () => {
     const runs: unknown[] = [];
     for (const [at, message] of [east, west, again, north].entries()) runs.push(await recorded(forgetful, () => (at === 0 ? forgetful.run({ message }) : forgetful.followUp(message))));
     expect(await resultsOf(runs, north, '41250', [again], undefined, [east, west, again], [])).toEqual(Array.from({ length: 4 }, () => 'not tested'));
+  });
+  it('nor when it found the conversation, because its memory does not count a question that crashed, and the agent was told of that one', async () => {
+    const sent: (readonly Message[])[] = [];
+    const crashing = (asked: { readonly messages: readonly Message[] }) => {
+      sent.push([...asked.messages]);
+      if (asked.messages.filter(own).at(-1)?.content === west && asked.messages.at(-1)!.role === 'tool') throw new Error('no power');
+      return respond(asked);
+    };
+    const short = defineTool({ name: 'read_site', description: 'd', inputSchema: { type: 'object', properties: { site: { type: 'string' } } }, execute: ({ site }: { site: string }) => `${site}: ${heat[site]!}` });
+    const files = await talk(agentOf((agent) => agent.memory(messages(new InMemoryStore())).window(slidingWindow({ maxMessages: 4, keepRecentTurns: 2 } as never)).answerLayer(false), {}, crashing, short), [east, west, north]);
+    expect(sent.find((some) => some.at(-1)!.content === north)!.filter(own).map(({ content }) => content)).toEqual([west, north]);
+    expect(readAll(files).runs.map(({ recording: { snapshot } }) => (snapshot as { sharedState: { turnNumber: number } }).sharedState.turnNumber)).toEqual([1, 2, 2]);
+    expect(await resultsOf(files, north, '41250', [east], [east, west], [], undefined)).toEqual(Array.from({ length: 4 }, () => 'not tested'));
+    expect(beforeOf(files, north)).toEqual([undefined]);
   });
 });
 

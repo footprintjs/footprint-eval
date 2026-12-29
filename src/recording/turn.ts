@@ -7,7 +7,7 @@ export interface Turn {
   readonly number: number;
   /**
    * AgentFootprint counts the messages that the agent still has, or the turns that its memory has stored. Neither is always the number of the turn.
-   * `may be too low`: the memory does not store something in every turn. `says nothing`: the agent shortens long conversations, and nothing else counted.
+   * `may be too low`: the memory does not store something in every turn. `says nothing`: the agent shortens long conversations while its honesty is not checked.
    */
   readonly is: 'true' | 'may be too low' | 'says nothing';
   /** The agent shortens long conversations, so something may be gone from what it still has. */
@@ -33,13 +33,12 @@ export function turnOf({ snapshot, events }: Recording): Turn | undefined {
   // Without the event at the start nobody knows how the agent was built.
   const mayBeShort = window !== undefined || start === undefined;
   // While honesty is checked, or nothing is shortened, this number is never below that of the turn before.
+  // Otherwise no memory knows better: it stores no turn that crashed, and the agent can still be told what was asked there.
   const holds = honestyLayers !== undefined || !mayBeShort;
-  // Otherwise only a memory can know better, and only one that found this conversation. Without a name for it, every turn looks like a new one.
-  const found = (one: Bag): boolean => Array.isArray(given(one)) && !isNothing(given(one));
-  const isKept = memories.some((one) => storesEveryTurn(one) && (holds || found(one))) || (memories.length === 0 && (holds || number === 1));
+  const isKept = memories.length === 0 ? holds || number === 1 : holds && memories.some(storesEveryTurn);
   return {
     number,
-    is: isKept ? 'true' : mayBeShort && number > 1 ? 'says nothing' : 'may be too low',
+    is: isKept ? 'true' : !holds && number > 1 ? 'says nothing' : 'may be too low',
     mayBeShort,
     wasReminded: !memories.every((one) => isNothing(given(one))),
   };

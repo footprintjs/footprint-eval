@@ -65,18 +65,23 @@ describe('what was asked before', () => {
 const episodic = { id: 'm', type: 'episodic', strategy: 'window' };
 describe('the number of a turn', () => {
   const [told, armed] = [[user('a'), says('5'), user('b')], { honestyLayers: { answer: true } }];
-  it('is worth nothing when the agent shortens long conversations, unless honesty is checked or a memory counts', () => {
+  it('is worth nothing when the agent shortens long conversations, unless honesty is checked, also when a memory counts', () => {
     const first = run('a', { turn: 1, answer: '5' });
     const seen = (more: Omit<Told, 'turn'>) => beforeOf([first, run('b', { turn: 2, history: told, window: 'sliding-window', ...more })]);
     expect(seen({})).toEqual([undefined]);
     expect(seen({ state: armed })).toEqual([{ question: 'a', answer: '5' }]);
-    // A memory counts only in a conversation that it found.
-    const found = { state: { memoryInjection_m: ['x'] } };
-    expect(seen({ memories: [episodic], history: [user('b')], ...found })).toEqual([{ question: 'a', answer: '5' }]);
-    for (const state of [{ memoryInjection_m: [] }, {}]) expect(seen({ memories: [episodic], history: [user('b')], state })).toEqual([undefined]);
+    // A memory does not count a turn that crashed, and finds no conversation without a name.
+    for (const state of [{ memoryInjection_m: ['x'] }, { memoryInjection_m: [] }, {}]) expect(seen({ memories: [episodic], history: [user('b')], state })).toEqual([undefined]);
     expect(seen({ memories: [episodic], history: [user('b')], state: { ...armed, memoryInjection_m: [] } })).toEqual([{ question: 'a', answer: '5' }]);
     expect(beforeOf([run('a', { turn: 1, window: 'sliding-window' })])).toEqual([]);
     expect(beforeOf([run('x', { turn: 1, answer: '5' }), run('b', { turn: 2, answer: '6', window: 'own' }), run('c', { turn: 3 })])).toEqual([{ question: 'x', answer: '5' }, undefined]);
+  });
+  it('of a memory that may keep nothing is still worth something while honesty is checked, also when the agent shortens', () => {
+    const facts = { id: 'm', type: 'semantic', strategy: 'extract' };
+    const [first, second] = [run('a', { turn: 1, answer: '5', memories: [facts], window: 'own', state: armed }), run('b', { turn: 2, memories: [facts], window: 'own', state: { ...armed, memoryInjection_m: ['x'] } })];
+    expect(beforeOf([first, second])).toEqual([{ question: 'a', answer: '5' }]);
+    expect(beforeOf([first, run('c', { turn: 2, answer: '6', memories: [facts], window: 'own', state: armed }), second])).toEqual([undefined]);
+    expect(beforeOf([first, run('b', { turn: 2, memories: [facts], window: 'own' })])).toEqual([undefined]);
   });
   const seenWith = (memory: object) => beforeOf([run('b', { turn: 2, history: told, window: 'own', memories: [memory], state: { memoryInjection_m: ['x'] } })]);
   it('is not the first one when any memory reminded the agent of something, and documents are no memory', () => {

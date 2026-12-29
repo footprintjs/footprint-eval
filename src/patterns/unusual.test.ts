@@ -9,6 +9,11 @@ it('puts runs with the same question together, word for word', () => {
   const [one, two, other] = [{ question: 'q', id: 1 }, { question: 'q', id: 2 }, { question: 'q ', id: 3 }];
   expect(byQuestion([one, other, two])).toEqual([[one, two], [other]]);
 });
+it('tells the same words apart by what was asked before, and leaves a run alone when nobody knows that', () => {
+  const after = (id: number, ...before: readonly (string | undefined)[]) => ({ question: 'And West?', id, before: before.map((question) => (question === undefined ? undefined : { question })) });
+  const [east, stock, eastToo, lost, lostToo, half] = [after(1, 'East?'), after(2, 'Stock?'), after(3, 'East?'), after(4, undefined), after(5, undefined), after(6, 'East?', undefined)];
+  expect(byQuestion([east, stock, lost, eastToo, lostToo, half])).toEqual([[east, eastToo], [stock], [lost], [lostToo], [half]]);
+});
 
 describe('runs that left the usual way', () => {
   it('are those that did not do what more than half of them did', () => {
