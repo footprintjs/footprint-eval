@@ -4,7 +4,7 @@ import { stepsOf, toolCalls, type RecordedEvent } from './index.js';
 
 const event = (type: string, payload: object, runtimeStageId?: string): RecordedEvent => ({ type: `agentfootprint.stream.${type}`, payload, ...(runtimeStageId !== undefined && { meta: { runtimeStageId } }) });
 const usage = { input: 4, output: 52, cacheRead: 0, cacheWrite: 592 };
-const asked = (id: string, end: object = { usage, durationMs: 505 }): RecordedEvent[] => [event('llm_start', { model: 'm' }, id), event('llm_end', end, id)];
+const asked = (id: string, end: object = { usage, durationMs: 505 }): RecordedEvent[] => [event('llm_start', { model: 'm', provider: 'anthropic' }, id), event('llm_end', end, id)];
 const [only] = [(end: object) => stepsOf(asked('a', end))[0]];
 
 describe('the steps of a run', () => {
@@ -80,7 +80,7 @@ describe('the steps of a run', () => {
     const held = (action: string): RecordedEvent => ({ type: 'agentfootprint.reliability.retried', payload: { action, errorKind: 'circuit-open' }, meta: { runtimeStageId: 'a' } });
     const [first, end] = asked('a');
     // Another one answered, and nobody knows which. So nobody knows either how it counts what went through its cache.
-    expect(stepsOf([first!, held('retry-other'), end!])).toEqual([{ kind: 'model', milliseconds: 505 }]);
+    expect(stepsOf([first!, held('retry-other'), end!])).toEqual([{ kind: 'model', isUnclear: true, milliseconds: 505 }]);
     expect(stepsOf([first!, held('retry'), end!])).toEqual([{ kind: 'model', model: 'm', tokens: { ...usage, thinking: 0 }, milliseconds: 505 }]);
   });
 
@@ -91,13 +91,14 @@ describe('the steps of a run', () => {
     expect(stepsOf([event('llm_start', { model: 'm', provider: 'x|gemini' }, 'a'), fell, event('llm_end', { usage: { input: 1000, output: 1, cacheRead: 900 } }, 'a')])[1]).toMatchObject({ tokens: { input: 100 } });
   });
 
-  it('does not know the tokens when something came out of a cache and nobody can tell how that was counted', () => {
+  it('does not know the tokens when something went through a cache and nobody can tell how that was counted', () => {
     const from = (provider: string | undefined, model: string | undefined, more: object = { cacheRead: 900 }) => (stepsOf([event('llm_start', { model, provider }, 'a'), event('llm_end', { usage: { input: 1000, output: 1, ...more } }, 'a')])[0] as { tokens?: { input: number } }).tokens?.input;
-    // Google's connection can have any other name, and then only the model gives it away.
-    expect([from('measured', 'gemini-x'), from('main|other', 'models/Gemini-X', { cacheWrite: 900 }), from('measured', undefined)]).toEqual([undefined, undefined, undefined]);
+    // A connection of your own can count either way, whatever its model is called.
+    expect([from('measured', 'gemini-x'), from('main|other', 'gemini-x', { cacheWrite: 900 }), from('my-openai', 'gpt-x'), from('openrouter', 'claude-x'), from('my-anthropic', 'claude-x'), from(undefined, 'claude-x')]).toEqual(Array.from({ length: 6 }, () => undefined));
+    expect(stepsOf([event('llm_start', { model: 'm', provider: 'my-openai' }, 'a'), event('llm_end', { usage: { input: 1000, output: 1, cacheRead: 900 } }, 'a')])).toEqual([{ kind: 'model', model: 'm', isUnclear: true }]);
     expect([from('measured', 'gemini-x', {}), from('measured', undefined, {})]).toEqual([1000, 1000]);
     expect([from('measured', 'gemini-x', { cacheRead: 900, inputBasis: 'total' }), from('measured', 'gemini-x', { cacheRead: 900, inputBasis: 'fresh' })]).toEqual([100, 1000]);
-    expect([from('measured', 'claude-x'), from('anthropic', undefined), from('browser-anthropic+retry', undefined), from('bedrock|gemini', undefined)]).toEqual([1000, 1000, 1000, 1000]);
+    expect([from('browser-bedrock', undefined), from('anthropic', undefined), from('browser-anthropic+retry', undefined), from('bedrock|gemini', undefined)]).toEqual([1000, 1000, 1000, 1000]);
   });
 
   it('says how a tool ended, and how long it took also when it failed', () => {

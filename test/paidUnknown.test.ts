@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 
 import { saved } from '../examples/saved.js';
 import { compareVersions, changesText } from '../src/index.js';
-import { numbersIn, provider, record, uncounted } from './support/paying.js';
+import { numbersIn, provider, record } from './support/paying.js';
 
 type Google = NonNullable<NonNullable<Parameters<typeof gemini>[0]>['_client']>;
 /** Google counts what came out of its cache inside of what it read. */
@@ -19,7 +19,7 @@ it('counts what came out of Google’s cache once, and not at all when the conne
   for (const renamed of [fallbackProvider({ name: 'main' }, google(), provider()), wrapProvider(google(), { name: 'measured' })]) {
     const run = await saved(Agent.create({ provider: renamed, model: 'gemini-x' }).system('Answer.').build(), 'Where is it?');
     const { tokens, notKnown } = await numbersIn(run);
-    expect([tokens, notKnown.map(({ what }) => what)]).toEqual([undefined, expect.arrayContaining([uncounted])]);
+    expect([tokens, notKnown.map(({ what }) => what)]).toEqual([undefined, expect.arrayContaining([expect.stringContaining('went through a cache')])]);
   }
 });
 

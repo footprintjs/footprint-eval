@@ -1,19 +1,19 @@
 import type { SavedRun } from '../recording/index.js';
 import type { Prices } from './price.js';
-import { tookOf, type RunNumbers } from './took.js';
-import { byQuestion, typicalOf, type Measure } from './typical.js';
+import { tookOf, type Measure, type RunNumbers } from './took.js';
+import { byQuestion, everyRun, typicalOf, usualOf } from './typical.js';
 
-/** What one version took. It stands beside the results and never changes one. Every question counts the same, however often it was asked. A number that is missing in a run with an answer is not known for the version either. */
+/** What one version took. It stands beside the results and never changes one. Every question counts the same, however often it was asked. A run without an answer counts like a usual run of its question, or with what it had taken by then when that is more. A number that is missing in a run with an answer is not known for the version either. */
 export interface Numbers {
-  /** Until the answer. `middle`: of each question its middle run, and the average of those. `slowest`: the slowest run of all. */
+  /** Until the answer. `middle`: of each question its middle run, and the average of those. `slowest`: the slowest run of all, also when it came to no answer. */
   readonly seconds?: { readonly middle: number; readonly slowest: number };
-  /** On average for a run that came to an answer, as are the next two. */
+  /** On average for a run, as are the next two. */
   readonly modelCalls?: number;
   readonly toolCalls?: number;
   readonly tokens?: number;
   /** Only when you gave a price. */
   readonly dollars?: {
-    /** On average for a run that came to an answer. */
+    /** On average for a run. */
     readonly perRun?: number;
     /** What is known of everything that was spent, also in runs that broke off. Absent when nothing is known. */
     readonly together?: number;
@@ -39,12 +39,14 @@ function moneyOf(runs: readonly RunNumbers[], perRun: number | undefined, unread
 /** What all runs of one version took. Hand in only the runs that ask one of your questions, and how many files could not be read: nobody knows what those cost. */
 export function numbersOf(saved: readonly SavedRun[], prices?: Prices, unread = 0): Numbers {
   const runs = saved.map((run) => tookOf(run, prices));
-  const [slowest, reasons] = [runs.reduce((most, { seconds = 0 }) => Math.max(most, seconds), 0), [...Array.from({ length: unread }, () => 'the file was not read, so nothing of it counts here'), ...runs.flatMap(({ notKnown }) => notKnown)]];
+  const [slowest, reasons] = [runs.reduce((most, { seconds, atLeast }) => Math.max(most, seconds ?? atLeast?.seconds ?? 0), 0), [...Array.from({ length: unread }, () => 'the file was not read, so nothing of it counts here'), ...runs.flatMap(({ notKnown }) => notKnown)]];
   const typical = (what: Measure): number | undefined => {
     const questions = [...byQuestion(runs, what).values()];
     const answered = questions.flatMap(({ values }) => (values.length > 0 ? [values] : []));
     // Without the runs that do not have the number, often the long ones, a version would look quick or cheap.
-    return answered.length === 0 || questions.some(({ missing }) => missing > 0) ? undefined : typicalOf(what, answered);
+    if (answered.length === 0 || questions.some(({ missing }) => missing > 0)) return undefined;
+    // Nobody knows what is usual for a question that never got an answer, so the others have to do.
+    return typicalOf(what, questions.map((one) => everyRun(one, usualOf(what, one.values) ?? typicalOf(what, answered))));
   };
   const [middle, modelCalls, toolCalls, tokens] = [typical('seconds'), typical('modelCalls'), typical('toolCalls'), typical('tokens')];
   return {

@@ -8,5 +8,4 @@
 export { numberChanges, type NumberChange } from './changes.js';
 export { admitPrices, type Price, type Prices } from './price.js';
 export { numbersOf, type Numbers, type WithNumbers } from './sumUp.js';
-export type { PricedStep, RunNumbers } from './took.js';
-export type { Measure } from './typical.js';
+export type { Measure, PricedStep, RunNumbers } from './took.js';

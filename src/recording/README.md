@@ -16,6 +16,7 @@ Uses no other folder. Used by [`aiJudge`](../aiJudge), [`collect`](../collect), 
 - **`hidesQuestion`** ([hidden.ts](hidden.ts)): Was a part of the question hidden when the run was saved?
 - **`isHidden`** ([hidden.ts](hidden.ts)): Were the contents of this run hidden when it was saved?
 - **`stepsOf`** ([steps.ts](steps.ts)): Every call of a model and of a tool, in the order in which they started.
+- **`isCount`** ([tokens.ts](tokens.ts)): A whole number of something, or a time: never below 0.
 - **`toolCalls`** ([tools.ts](tools.ts)): Every call of a tool that started, in order.
 - **`workedCalls`** ([tools.ts](tools.ts)): Every call of a tool that worked, in the order in which they ended.
 - **`FORMAT`** ([read.ts](read.ts)): The marker `persistRecording` writes.
@@ -28,7 +29,6 @@ Types: [`ModelStep`](steps.ts), [`Step`](steps.ts), [`ToolStep`](steps.ts), [`To
 - **`finalText`** ([answer.ts](answer.ts)): Takes the model's words out of the text the person got.
 - **`callOf`** ([notes.ts](notes.ts)): Which call of a tool this is about.
 - **`callsWithNote`** ([notes.ts](notes.ts)): The calls below whose result the model read a note with facts from AgentFootprint, such as a part of the input that it had filled in.
-- **`isCount`** ([tokens.ts](tokens.ts)): A whole number of something, or a time: never below 0.
 - **`tokensOf`** ([tokens.ts](tokens.ts)): Reads what was counted.
 - **`toolsThatWorked`** ([tools.ts](tools.ts)): The names of the tools that worked, each once.
 - **`didWork`** ([worked.ts](worked.ts)): A tool that was refused, never started, threw, or reported a failure did not work, whatever text it left behind.

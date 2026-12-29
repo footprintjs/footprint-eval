@@ -36,9 +36,14 @@ export function admitPrices(prices: unknown): Prices {
   }));
 }
 
+/** Why the tokens of a call are not known. */
+export const uncounted = ({ isUnclear }: ModelStep): string =>
+  isUnclear ? 'something went through a cache, and nobody can tell whether the input holds it too (your provider can say so with `inputBasis`)' : 'a model call has no token counts';
+
 /** What one model call cost, or why nobody can know. Never a guess, and never 0 for something unknown. */
-export function costOf({ model, tokens, helps }: ModelStep, prices: Prices): { readonly dollars: number } | { readonly why: string } {
-  if (tokens === undefined) return { why: 'a model call has no token counts' };
+export function costOf(step: ModelStep, prices: Prices): { readonly dollars: number } | { readonly why: string } {
+  const { model, tokens, helps } = step;
+  if (tokens === undefined) return { why: uncounted(step) };
   if (model === undefined) return { why: 'a model call does not say which model it was' };
   if (!Object.hasOwn(prices, model)) return { why: `there is no price for ${model}` };
   const price = prices[model]!;

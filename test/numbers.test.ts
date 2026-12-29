@@ -8,7 +8,7 @@ import { cases as sites, runsOf } from '../examples/siteAgent.js';
 import { changesText, compareVersions, evaluate, evaluationText, type Prices } from '../src/index.js';
 
 const cases = ['a', 'b', 'c'].map((id) => ({ id, question: `Where is ${id}?`, expect: { says: ['here'], uses: ['find'] } }));
-const usage = { input: 100, output: 20, cacheRead: 1000, cacheWrite: 10 };
+const usage = { input: 100, output: 20, cacheRead: 1000, cacheWrite: 10, inputBasis: 'fresh' as const };
 const price: Prices = { scripted: { input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25 } };
 const perCall = (100 + 20 * 5 + 1000 * 0.1 + 10 * 1.25) / 1e6;
 

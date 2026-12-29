@@ -16,15 +16,18 @@ Uses [`chance`](../chance), [`recording`](../recording). Used by [`dashboard`](.
 - **`admitPrices`** ([price.ts](price.ts)): Takes the prices as they are now, and refuses what cannot be one.
 - **`numbersOf`** ([sumUp.ts](sumUp.ts)): What all runs of one version took.
 
-Types: [`NumberChange`](changes.ts), [`Price`](price.ts), [`Prices`](price.ts), [`Numbers`](sumUp.ts), [`WithNumbers`](sumUp.ts), [`PricedStep`](took.ts), [`RunNumbers`](took.ts), [`Measure`](typical.ts)
+Types: [`NumberChange`](changes.ts), [`Price`](price.ts), [`Prices`](price.ts), [`Numbers`](sumUp.ts), [`WithNumbers`](sumUp.ts), [`Measure`](took.ts), [`PricedStep`](took.ts), [`RunNumbers`](took.ts)
 
 ## What works inside
 
+- **`uncounted`** ([price.ts](price.ts)): Why the tokens of a call are not known.
 - **`costOf`** ([price.ts](price.ts)): What one model call cost, or why nobody can know.
 - **`tookOf`** ([took.ts](took.ts)): Reads what one run took.
 - **`middleOf`** ([typical.ts](typical.ts)): The one in the middle.
 - **`byQuestion`** ([typical.ts](typical.ts)): One kind of number, question by question.
-- **`typicalOf`** ([typical.ts](typical.ts)): One number for all questions: of each question the middle run for seconds, and the average for everything else, and then the average of the questions.
+- **`usualOf`** ([typical.ts](typical.ts)): What a usual run with an answer takes: the middle one for seconds, and the average for everything else.
+- **`everyRun`** ([typical.ts](typical.ts)): Every run of a question.
+- **`typicalOf`** ([typical.ts](typical.ts)): One number for all questions: first one for each question, and then the average of those.
 - **`unseenIn`** ([unseen.ts](unseen.ts)): Finds what AgentFootprint asked for itself without a step for it.
 
 Types: [`OneQuestion`](typical.ts), [`Unseen`](unseen.ts)

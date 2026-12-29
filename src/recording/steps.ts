@@ -8,6 +8,8 @@ export interface ModelStep {
   /** Absent when another one than the first answered: the recording does not say which. */
   readonly model?: string;
   readonly tokens?: Tokens;
+  /** There are counts, but nobody can tell whether the input holds what went through a cache. So there are no `tokens`. */
+  readonly isUnclear?: true;
   /** Set when AgentFootprint asked for itself, and not for the next step of the agent: to shorten a memory, or to choose a skill. */
   readonly helps?: 'memory' | 'skill';
   /** Absent when the call was made again: only the time of all tries together is recorded. */
@@ -79,7 +81,7 @@ export function stepsOf(events: readonly RecordedEvent[]): readonly Step[] {
     // Your own function gave the answer, so its counts are not those of the call before it.
     if (type === `${start}reliability.recovered` && event['recoveredVia'] === 'fallback') models.delete(id);
     if (type === `${start}stream.llm_end` && open !== undefined) {
-      Object.assign(open.step, tokensOf(event['usage'], { provider: open.provider, model: open.step.model }), open.tries === 1 && timeOf(event));
+      Object.assign(open.step, tokensOf(event['usage'], open.provider), open.tries === 1 && timeOf(event));
       models.delete(id);
     }
     if (type === `${start}stream.tool_start` && typeof event['toolName'] === 'string') tools.set(event['toolCallId'], add<Open<ToolStep>>({ kind: 'tool', tool: event['toolName'], ...(event['args'] !== undefined && { input: event['args'] }), end: 'no result' }));

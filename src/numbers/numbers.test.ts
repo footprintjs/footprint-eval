@@ -4,15 +4,16 @@ import type { RecordedEvent, SavedRun } from '../recording/index.js';
 import { admitPrices, numberChanges, numbersOf, type Prices } from './index.js';
 
 const event = (type: string, payload: object, runtimeStageId?: string): RecordedEvent => ({ type: `agentfootprint.${type}`, payload, ...(runtimeStageId !== undefined && { meta: { runtimeStageId } }) });
-interface Told { readonly seconds?: number; readonly calls?: readonly object[]; readonly tools?: number; readonly model?: string | undefined; readonly hasEnd?: boolean; readonly more?: Partial<SavedRun>; readonly compactions?: unknown }
+interface Told { readonly seconds?: number; readonly calls?: readonly object[]; readonly tools?: number; readonly model?: string | undefined; readonly hasEnd?: boolean; readonly more?: Partial<SavedRun>; readonly compactions?: unknown; readonly lasted?: number }
 const usage = { input: 100, output: 10 };
 let last = 0;
 /** A saved run that took so long and made these calls. */
-function run(question: string, { seconds = 1, calls = [usage], tools = 0, model = 'm', hasEnd = true, more = {}, compactions }: Told = {}): SavedRun {
+function run(question: string, { seconds = 1, calls = [usage], tools = 0, model = 'm', hasEnd = true, more = {}, compactions, lasted }: Told = {}): SavedRun {
   const events = [
-    ...calls.flatMap((one, at) => [event('stream.llm_start', { model }, String(at)), event('stream.llm_end', { usage: one }, String(at))]),
+    ...calls.flatMap((one, at) => [event('stream.llm_start', { model, provider: 'anthropic' }, String(at)), event('stream.llm_end', { usage: one }, String(at))]),
     ...Array.from({ length: tools }, (_, at) => event('stream.tool_start', { toolName: 'find', toolCallId: String(at) })),
     ...(hasEnd ? [event('agent.turn_end', { durationMs: seconds * 1000 })] : []),
+    ...(lasted === undefined ? [] : [{ ...event('error.fatal', {}), meta: { runOffsetMs: lasted * 1000 } }]),
   ];
   return { id: `r${String(last++)}`, question, answer: 'x', ownWords: true, whole: true, failed: !hasEnd, stoppedEarly: false, toolsUsed: [], recording: { events, snapshot: { sharedState: { compactions } } }, ...more };
 }
@@ -41,6 +42,7 @@ describe('what a version took', () => {
 
 describe('what is not known', () => {
   const one = (told: Told, given = prices) => numbersOf([run('a', told)], given);
+  it('is said also when nobody asked for dollars', () => expect(numbersOf([run('a', { calls: [usage, {}] })])).toMatchObject({ notKnown: [{ what: 'a model call has no token counts', runs: 1 }] }));
   it('is never 0: a model call without counts leaves out the tokens and the dollars, and says so', () => {
     expect(without(one({ calls: [usage, {}] }))).toEqual({ seconds: { middle: 1, slowest: 1 }, modelCalls: 2, toolCalls: 0, dollars: { together: expect.closeTo(0.00015, 12), isAll: false }, notKnown: [{ what: 'a model call has no token counts', runs: 1 }] });
   });
@@ -60,12 +62,26 @@ describe('what is not known', () => {
     const { seconds, modelCalls, dollars, notKnown } = numbersOf([run('a', { seconds: 5 }), run('b', { hasEnd: false })], prices);
     expect({ seconds, modelCalls }).toEqual({ seconds: { middle: 5, slowest: 5 }, modelCalls: 1 });
     expect(dollars).toEqual({ perRun: expect.closeTo(0.00015, 12), together: expect.closeTo(0.0003, 12), isAll: true });
-    expect(notKnown).toEqual([{ what: 'there is no answer, so only the cost counts', runs: 1 }]);
+    expect(notKnown).toEqual([{ what: 'there is no answer, and nobody knows what the rest would have taken', runs: 1 }]);
   });
   it('does not let an agent look fast that was stopped before it was done', () => {
     const { seconds, modelCalls, dollars, notKnown } = one({ more: { stoppedEarly: true } });
     expect([seconds, modelCalls, dollars]).toEqual([undefined, undefined, { together: expect.closeTo(0.00015, 12), isAll: true }]);
-    expect(notKnown).toEqual([{ what: 'the agent was stopped before it was done, so only the cost counts', runs: 1 }]);
+    expect(notKnown).toEqual([{ what: 'the agent was stopped before it was done, and nobody knows what the rest would have taken', runs: 1 }]);
+  });
+  it('counts a run without an answer like a usual one, or with what it had taken by then when that is more', () => {
+    const answered = [1, 2, 6].map((seconds) => run('a', { seconds, tools: seconds }));
+    const with_ = (told: Told) => numbersOf([...answered, run('a', { hasEnd: false, ...told })], prices);
+    expect(with_({ lasted: 0.1 })).toMatchObject({ seconds: { middle: 2, slowest: 6 }, modelCalls: 1, toolCalls: 3, tokens: 110 });
+    expect(with_({ lasted: 90, tools: 43, calls: [usage, usage, usage, {}, usage] })).toMatchObject({ seconds: { middle: 4, slowest: 90 }, modelCalls: 2, toolCalls: 13, tokens: 192.5, dollars: { perRun: expect.closeTo((3 * 0.00015 + 0.0006) / 4, 12) } });
+    // Two of its calls are not among the steps.
+    expect(with_({ calls: [usage, usage, usage], compactions: [{ summarizerTokens: {} }, { summarizerTokens: {} }] }).modelCalls).toBe(2);
+    // Stopped at a limit, it has an end of its own.
+    expect(numbersOf([...answered, run('a', { seconds: 30, more: { stoppedEarly: true } })]).seconds).toEqual({ middle: 4, slowest: 30 });
+  });
+  it('measures a run by the other questions when its own never got an answer', () => {
+    const lost = (tools: number) => numbersOf([run('a', { tools: 2 }), run('b', { tools: 4 }), run('c', { tools, hasEnd: false })]).toolCalls;
+    expect([lost(0), lost(3), lost(9)]).toEqual([3, 3, 5]);
   });
   it('is what a file cost that could not be read', () => {
     expect(numbersOf([], prices, 1)).toMatchObject({ dollars: { isAll: false }, notKnown: [{ what: 'the file was not read, so nothing of it counts here', runs: 1 }] });
@@ -168,18 +184,44 @@ describe('two versions', () => {
     }
     expect(cheap('dollars', numbersOf([...sixteen.map((question) => run(question, dear)), run('old', { calls: [{}] })], prices), numbersOf([...sixteen.map((question) => run(question, half)), run('new', { calls: [{}] })], prices))).toMatchObject({ change: 'less', mayBeChance: false });
   });
-  it('does not call a version quicker by its short runs when the long ones were stopped or broke off', () => {
-    const five = (told: (round: number) => Told) => numbersOf(questions.flatMap((question) => Array.from({ length: 5 }, (_, round) => run(question, told(round)))), prices);
-    const [before, stopped, broke] = [five(() => ({ tools: 3 })), { tools: 9, more: { stoppedEarly: true } }, { tools: 9, hasEnd: false }];
-    for (const long of [stopped, broke]) {
-      expect(cheap('toolCalls', before, five((round) => (round < 3 ? long : { tools: 1 })))).toMatchObject({ before: 3, after: 1, change: 'less', mayBeChance: true });
-      expect(cheap('toolCalls', five((round) => (round < 3 ? long : { tools: 1 })), before)).toMatchObject({ change: 'more', mayBeChance: true });
-      // One of them changes nothing about what the others say clearly.
-      expect(cheap('toolCalls', before, five((round) => (round < 1 ? long : { tools: 1 })))).toMatchObject({ change: 'less', mayBeChance: false });
-    }
-    // A question that never got an answer counts too.
+  describe('with runs that were stopped or broke off', () => {
+    const five = (told: (round: number, at: number) => Told) => numbersOf(questions.flatMap((question, at) => Array.from({ length: 5 }, (_, round) => run(question, told(round, at)))), prices);
+    const [before, short] = [five(() => ({ tools: 3 })), { tools: 1 }];
+    const calls = (now: ReturnType<typeof numbersOf>, old = before) => cheap('toolCalls', old, now);
+    it.each([['stopped', { more: { stoppedEarly: true } }], ['broke off', { hasEnd: false }]])('counts the long ones as long: %s', (_, unfinished) => {
+      const circles = (tools: number) => ({ tools, ...unfinished });
+      expect(calls(five((round) => (round < 3 ? circles(9) : short)))).toMatchObject({ before: 3, after: 5.8, change: 'more', questions: { thisWay: 5, of: 5 }, mayBeChance: false });
+      expect(calls(before, five((round) => (round < 3 ? circles(9) : short)))).toMatchObject({ before: 5.8, after: 3, change: 'less', mayBeChance: false });
+      // One of five leaves the others clear. When it turned the averages round, they show it.
+      expect(calls(five((round) => (round < 1 ? circles(9) : short)))).toMatchObject({ after: 2.6, change: 'less', mayBeChance: false });
+      expect(calls(five((round) => (round < 1 ? circles(40) : short)))).toMatchObject({ before: 3, after: 8.8, change: 'less', questions: { thisWay: 5, of: 5 }, mayBeChance: false });
+      // The others take the same as before.
+      expect(calls(five((round) => (round < 3 ? circles(12) : { tools: 3 })))).toMatchObject({ before: 3, after: 8.4, change: 'more', mayBeChance: false });
+      expect(calls(five((round, at) => (round + at === 0 ? circles(12) : { tools: 3 })))).toMatchObject({ before: 3, after: expect.closeTo(3.36, 9), change: 'more', mayBeChance: true });
+      // Those that ended early say nothing, however many they are.
+      expect(calls(five((round, at) => (round + at === 0 ? circles(0) : { tools: 3 })))).toEqual({ what: 'toolCalls', before: 3, after: 3, change: 'same' });
+      expect(calls(five((round) => (round < 3 ? circles(0) : { tools: 6 })))).toMatchObject({ before: 3, after: 6, change: 'more', mayBeChance: true });
+      expect(calls(five((round) => (round < 3 ? circles(0) : short)))).toMatchObject({ before: 3, after: 1, change: 'less', mayBeChance: true });
+    });
     const once = (told: (at: number) => Told) => numbersOf(sixteen.map((question, at) => run(question, told(at))));
-    expect(cheap('toolCalls', once(() => ({ tools: 3 })), once((at) => (at < 6 ? stopped : { tools: 1 })))).toMatchObject({ change: 'less', questions: { thisWay: 10, of: 10 }, mayBeChance: true });
+    const lost = (tools: number): Told => ({ tools, hasEnd: false });
+    it('counts a question that never got an answer in one version, or in both, when they had taken more than usual', () => {
+      const three = once(() => ({ tools: 3 }));
+      expect(calls(once((at) => (at < 6 ? lost(9) : short)), three)).toMatchObject({ before: 3, after: 4, questions: { of: 16 }, mayBeChance: true });
+      expect(calls(once((at) => (at < 6 ? lost(2) : short)), three)).toMatchObject({ before: 3, after: 1, change: 'less', questions: { thisWay: 10, of: 10 }, mayBeChance: true });
+      expect(calls(once((at) => (at < 1 ? lost(99) : short)), once((at) => (at < 1 ? lost(5) : { tools: 3 })))).toMatchObject({ before: 50 / 16, after: 114 / 16, change: 'less', questions: { thisWay: 15, of: 16 }, mayBeChance: false });
+      // The same the other way round, and neither says anything about a question at which both broke off at once.
+      expect(calls(three, once((at) => (at < 6 ? lost(2) : short)))).toMatchObject({ before: 1, after: 3, change: 'more', questions: { thisWay: 10, of: 10 }, mayBeChance: true });
+      expect(calls(once((at) => (at < 1 ? lost(0) : short)), once((at) => (at < 1 ? lost(0) : { tools: 3 })))).toMatchObject({ before: 3, after: 1, questions: { of: 15 }, mayBeChance: false });
+      expect(calls(once(() => lost(2)), three)).toEqual({ what: 'toolCalls', change: 'not known' });
+    });
+    it('says no clear word when all runs together had taken the opposite by then', () => {
+      const ten = (told: (round: number) => Told) => numbersOf(sixteen.flatMap((question) => Array.from({ length: 10 }, (_, round) => run(question, told(round)))));
+      // Every old run with an answer asks 21 times, every new one 20 times. But one old run in ten broke off at once.
+      const [old, now] = [ten((round) => (round === 0 ? lost(0) : { tools: 21 })), ten(() => ({ tools: 20 }))];
+      expect(calls(now, old)).toMatchObject({ before: 21, after: 20, change: 'less', mayBeChance: true });
+      expect(calls(now, ten(() => ({ tools: 21 })))).toMatchObject({ change: 'less', mayBeChance: false });
+    });
   });
   it('says what cannot be compared, and leaves out dollars when a side has no price', () => {
     const blind = numbersOf(questions.map((question) => run(question, { calls: [{}] })));
