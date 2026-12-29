@@ -17,6 +17,8 @@ describe('one input against another', () => {
     [{ sites: ['East', 'West'] }, { sites: ['East', 'West'] }, 'yes'],
     [{ sites: ['East'] }, { sites: ['East', 'West'] }, 'other'],
     [{ sites: ['East'] }, { sites: 'East' }, 'other'],
+    // A word is no list of its letters.
+    [{ sites: ['E'] }, { sites: 'E' }, 'other'],
     [{ until: null }, { until: null }, 'yes'],
     [{ site: 'East' }, '[REDACTED]', 'not known'],
     [{ site: 'East' }, { site: '[REDACTED]' }, 'not known'],
@@ -25,6 +27,7 @@ describe('one input against another', () => {
     [{ site: 'East' }, { 'site': 'North', '[REDACTED]': 'x' }, 'other'],
     [{ sites: ['East'] }, { sites: ['[REDACTED]'] }, 'not known'],
     [{ toString: 'x' }, {}, 'other'],
+    [{ toString: 'x' }, { '[REDACTED]': '[REDACTED]' }, 'not known'],
     [{ site: 'East' }, null, 'other'],
     // One part is surely another one, so what is hidden cannot save it.
     [{ site: 'East', page: 1 }, { site: '[REDACTED]', page: 2 }, 'other'],
