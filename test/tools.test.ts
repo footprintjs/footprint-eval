@@ -142,6 +142,9 @@ describe('the column "backed"', () => {
     // One reply can use an id twice. Only the second of these two calls was filled in.
     const twice = [{ site: 'East', page: 1 }, { site: 'North' }].map((args) => ({ id: 'the same', name: 'read_site', args }));
     expect(await cellOf(await saved(agentThat([], { page: { assume: 2 }, replies: [{ toolCalls: twice }] }), question))).toMatchObject(toldMore);
+    // The agent asked twice, one after the other, and only the later call was filled in.
+    const later = [{ site: 'East', page: 1 }, { site: 'North' }].map((args, at) => ({ toolCalls: [{ id: String(at), name: 'read_site', args }] }));
+    expect(await cellOf(await saved(agentThat([], { page: { assume: 2 }, replies: later }), question))).toMatchObject(toldMore);
     expect(sent).toHaveLength(before);
   });
   it('cannot tell when the app had set a time window, and the agent was told which one', async () => {
@@ -167,12 +170,12 @@ describe('the column "backed"', () => {
     const jsonSchema = { type: 'object', properties: { text: { type: 'string' }, missing: { type: 'array', items: claim } }, required: ['text', 'missing'], additionalProperties: false };
     const reply = { content: JSON.stringify({ text: 'East is not on the list, not every name of which was read.', missing: [] }) };
     // A rule replaces the result, so the gap stands in the note alone.
-    const agent = Agent.create({ provider: replying([{ toolCalls: [{ id: '1', name: 'read_site', args: { site: 'East' } }] }], reply), model: 'scripted' }).system('x').tool(tool)
-      .outputSchema({ parse: (value: unknown) => value }, { jsonSchema } as never).negativeClaims({ field: 'missing', tools: ['read_site'] })
-      .toolMiddleware({ name: 'shorter', onToolResult: () => allow({ found: 0 }, 'shorter') }).build();
-    const one = await saved(agent, question);
-    expect(JSON.stringify(one)).toContain('not every name in the list of sites was read');
-    expect(await cellOf(one)).toMatchObject(toldMore);
+    const agent = () => Agent.create({ provider: replying([{ toolCalls: [{ id: '1', name: 'read_site', args: { site: 'East' } }] }], reply), model: 'scripted' }).system('x').tool(tool).toolMiddleware({ name: 'shorter', onToolResult: () => allow({ found: 0 }, 'shorter') });
+    const typed = agent().outputSchema({ parse: (value: unknown) => value }, { jsonSchema } as never).negativeClaims({ field: 'missing', tools: ['read_site'] });
+    for (const one of [await saved(typed.build(), question), await saved(agent().negativeClaims({ prose: true }).build(), question)]) {
+      expect(JSON.stringify(one)).toContain('not every name in the list of sites was read');
+      expect(await cellOf(one)).toMatchObject(toldMore);
+    }
     expect(sent).toHaveLength(before);
   });
   it('is asked when the agent named that part itself, and when a rule of the agent added something else', async () => {
