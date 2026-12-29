@@ -205,11 +205,11 @@ describe('two versions', () => {
     });
     const once = (told: (at: number) => Told) => numbersOf(sixteen.map((question, at) => run(question, told(at))));
     const lost = (tools: number): Told => ({ tools, hasEnd: false });
-    it('counts a question that never got an answer in one version, or in both, when they had taken more than usual', () => {
+    it('counts a question that one version never answered when it had taken more than usual, and leaves out one that neither did', () => {
       const three = once(() => ({ tools: 3 }));
       expect(calls(once((at) => (at < 6 ? lost(9) : short)), three)).toMatchObject({ before: 3, after: 4, questions: { of: 16 }, mayBeChance: true });
       expect(calls(once((at) => (at < 6 ? lost(2) : short)), three)).toMatchObject({ before: 3, after: 1, change: 'less', leftOut: 6, questions: { thisWay: 10, of: 16 }, mayBeChance: true });
-      expect(calls(once((at) => (at < 1 ? lost(99) : short)), once((at) => (at < 1 ? lost(5) : { tools: 3 })))).toMatchObject({ before: 50 / 16, after: 114 / 16, change: 'less', questions: { thisWay: 15, of: 16 }, mayBeChance: false });
+      expect(calls(once((at) => (at < 1 ? lost(99) : short)), once((at) => (at < 1 ? lost(5) : { tools: 3 })))).toMatchObject({ before: 3, after: 1, change: 'less', leftOut: 1, questions: { thisWay: 15, of: 16 }, mayBeChance: true });
       // The same the other way round, and neither says anything about a question at which both broke off at once.
       expect(calls(three, once((at) => (at < 6 ? lost(2) : short)))).toMatchObject({ before: 1, after: 3, change: 'more', leftOut: 6, questions: { thisWay: 10, of: 16 }, mayBeChance: true });
       expect(calls(once((at) => (at < 1 ? lost(0) : short)), once((at) => (at < 1 ? lost(0) : { tools: 3 })))).toMatchObject({ before: 3, after: 1, leftOut: 1, questions: { thisWay: 15, of: 16 }, mayBeChance: false });
@@ -220,6 +220,12 @@ describe('two versions', () => {
       expect(numberChanges(...repaired).find(({ what }) => what === 'toolCalls')).toEqual({ what: 'toolCalls', before: 1, after: 1, change: 'same', leftOut: 1 });
       expect(calls(once(() => short), once(() => short))).not.toHaveProperty('leftOut');
       expect(calls(once((at) => (at < 1 ? { tools: 28 } : short)), once((at) => (at < 1 ? lost(0) : { tools: 3 })))).toMatchObject({ change: 'less', leftOut: 1, mayBeChance: false });
+    });
+    it('says so too of a question that only one version was asked', () => {
+      const [fifteen, all] = [(tools: number) => numbersOf(sixteen.slice(1).map((question) => run(question, { tools }))), (tools: number) => numbersOf(sixteen.map((question, at) => run(question, { tools: at < 1 ? 100 : tools })))];
+      expect(calls(all(3), fifteen(8))).toEqual({ what: 'toolCalls', before: 8, after: 3, change: 'less', leftOut: 1, questions: { thisWay: 15, of: 16 }, mayBeChance: false });
+      expect(calls(fifteen(3), all(8))).toMatchObject({ before: 8, after: 3, change: 'less', leftOut: 1, questions: { of: 16 } });
+      expect(calls(all(3), fifteen(3))).toEqual({ what: 'toolCalls', before: 3, after: 3, change: 'same', leftOut: 1 });
     });
     it('knows of a version that never answered only what is clear all the same', () => {
       const three = once(() => ({ tools: 3 }));

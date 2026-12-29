@@ -10,8 +10,8 @@ import { provider } from './support/paying.js';
 const cases = ['east', 'west', 'south'].map((id) => ({ id, question: `How hot is it in the ${id}?`, expect: { says: ['5'] } }));
 const read = defineTool({ name: 'read', description: 'Reads the heat.', inputSchema: { type: 'object', properties: {} }, execute: () => 'It is 5 degrees.' } as never);
 const usage = { input: 1000, output: 100 };
-/** Every question five times. The agent reads so often before it answers, and is stopped at its limit of 20 steps. With `crash` its model fails at once, and with `late` after three times. */
-const version = async (times: (round: number, id: string) => number): Promise<readonly unknown[]> =>
+/** Every question five times. The agent reads so often before it answers, and is stopped at its limit of 20 steps, or at another one. With `crash` its model fails at once, and with `late` after three times. */
+const version = async (times: (round: number, id: string) => number, maxIterations = 20): Promise<readonly unknown[]> =>
   Promise.all(cases.flatMap(({ id, question }) => Array.from({ length: 5 }, (_, round) => {
     const often = times(round, id);
     let asked = 0;
@@ -19,7 +19,7 @@ const version = async (times: (round: number, id: string) => number): Promise<re
       if (often === crash || (often === late && asked === 3)) throw new Error('no power');
       return asked++ < often || often === late ? { content: '', usage, toolCalls: [{ id: `c${String(asked)}`, name: 'read', args: {} }] } : { content: 'It is 5.', usage };
     };
-    return saved(Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, respond } as never), model: 'cheap', maxIterations: 20 }).system('Answer.').tool(read).build(), question);
+    return saved(Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, respond } as never), model: 'cheap', maxIterations }).system('Answer.').tool(read).build(), question);
   })));
 const numbers = { price: { cheap: { input: 1, output: 5 } } };
 const [circles, crash, late] = [99, -1, -2];
@@ -43,12 +43,24 @@ it('shows what the stopped runs had taken, whatever the others say', async () =>
 it('does not call it the same when a version repairs a question that crashed before, or breaks one', async () => {
   const [broken, repaired] = [await version((_, id) => (id === 'east' ? crash : 3)), await version((_, id) => (id === 'east' ? 18 : 3))];
   const said = async (before: readonly unknown[], after: readonly unknown[]) => changesText(await compareVersions({ cases, before, after, numbers }));
-  const left = ', without 1 question that a version never answered';
+  const left = ', without 1 question that a version never finished or was never asked';
   for (const text of [await said(broken, repaired), await said(repaired, broken)]) expect(text).toMatch(new RegExp(`About the same${left}: [^\\n]*model calls; tool calls; tokens; cost`));
   const cheaper = await version((_, id) => (id === 'east' ? 18 : 1));
   // Nobody knows what the old version would have taken for the question it never answered, so this is not clear either.
   expect(await said(broken, cheaper)).toMatch(new RegExp(`Different, but may be chance${left}: [^\\n]*cost \\(0\\.006 dollars before, 0\\.003 dollars now\\)`));
   expect(await said(repaired, cheaper)).not.toContain('without');
+}, 60_000);
+
+it('says so too when only one version was asked a question, or stopped before it was done', async () => {
+  const left = ', without 1 question that a version never finished or was never asked: ';
+  const [three, more, stopped] = [await version(() => 3), await version((_, id) => (id === 'east' ? 18 : 3)), await version((_, id) => (id === 'east' ? circles : 3))];
+  const isEast = (file: unknown): boolean => JSON.stringify(file).includes(cases[0]!.question);
+  const said = async (before: readonly unknown[], after: readonly unknown[]) => changesText(await compareVersions({ cases, before, after, numbers }));
+  for (const text of [await said(three.filter((file) => !isEast(file)), more), await said(more, three.filter((file) => !isEast(file)))]) expect(text).toMatch(new RegExp(`About the same${left}[^\\n]*model calls; tool calls; tokens; cost`));
+  // Stopped at 20 steps, that is more than usual, so it is counted and not left out.
+  expect(await said(three, stopped)).not.toContain('without');
+  // Fewer than usual: nobody knows what the rest would have taken, although the agent gave a last answer.
+  expect(await said(await version((_, id) => (id === 'east' ? 30 : 3), 40), stopped)).toContain(left);
 }, 60_000);
 
 it('says nothing about a version that never answered, unless it is clear all the same', async () => {

@@ -10,9 +10,9 @@ export interface NumberChange {
   readonly before?: number;
   readonly after?: number;
   readonly change: 'more' | 'less' | 'same' | 'not known';
-  /** Questions that are not in these numbers, because a version never answered them and had taken no more than usual by then. Nobody knows what they would have taken. Absent when there are none. */
+  /** Questions that are not in these numbers, because a version was never asked them, or never finished them and had taken no more than usual by then. Nobody knows what they would have taken. Absent when there are none. */
   readonly leftOut?: number;
-  /** For `more` and `less`: in how many of the questions that both versions were asked it went this way, by where their new runs lie among all their runs. One run that hung can turn the averages round, but not this. */
+  /** For `more` and `less`: in how many of all questions it went this way, by where their new runs lie among all their runs. One run that hung can turn the averages round, but not this. */
   readonly questions?: { readonly thisWay: number; readonly of: number };
   /** For `more` and `less`: luck alone makes such a difference more than once in 20 times, shared out among all numbers that are compared. Or it would do so if every run without an answer had gone against it, or all runs together had taken the opposite by then. */
   readonly mayBeChance?: boolean;
@@ -39,21 +39,22 @@ function against({ before, after }: Asked, way: 'more' | 'less') {
   return way === 'more' ? { before: forEver(before), after: soFar(after) } : { before: soFar(before), after: forEver(after) };
 }
 
-/** What a question says for certain in both versions, and every run of it. A run without an answer says something only when it had taken more than a usual one by then. When a version has no answer, the other one says what is usual. When neither has, what they had taken is all there is. */
+/** What a question says for certain in both versions, and every run of it. A run without an answer says something only when it had taken more than a usual one by then. When a version has no answer, the other one says what is usual. When neither has, nobody knows, and the question says nothing. */
 function sidesOf(what: Measure, { before, after }: Asked) {
   const [old, now] = [usualOf(what, before.values), usualOf(what, after.values)];
-  const sideOf = (one: OneQuestion, usual = 0) => ({ told: [...one.values, ...one.atLeast.filter((soFar) => soFar > usual)], all: everyRun(one, usual) });
+  const sideOf = (one: OneQuestion, usual = Infinity) => ({ told: [...one.values, ...one.atLeast.filter((soFar) => soFar > usual)], all: everyRun(one, usual) });
   const sides = { before: sideOf(before, old ?? now), after: sideOf(after, now ?? old) };
   return { told: { before: sides.before.told, after: sides.after.told }, all: { before: sides.before.all, after: sides.after.all } };
 }
 
 function changeOf(what: Measure, before: Numbers, after: Numbers): NumberChange {
-  const now = byQuestion(after.runs, what);
-  const asked = [...byQuestion(before.runs, what)].flatMap(([question, old]): readonly Asked[] => (now.has(question) ? [{ before: old, after: now.get(question)! }] : []));
+  const [first, now] = [byQuestion(before.runs, what), byQuestion(after.runs, what)];
+  const asked = [...first].flatMap(([question, old]): readonly Asked[] => (now.has(question) ? [{ before: old, after: now.get(question)! }] : []));
   const both = asked.map((one) => ({ ...sidesOf(what, one), one })).filter(({ told }) => told.before.length > 0 && told.after.length > 0);
   if (both.length === 0 || asked.some((one) => one.before.missing + one.after.missing > 0)) return { what, change: 'not known' };
   const told = both.map((one) => one.told);
-  const leftOut = asked.length > both.length && { leftOut: asked.length - both.length };
+  const all = new Set([...first.keys(), ...now.keys()]).size;
+  const leftOut = all > both.length && { leftOut: all - both.length };
   const [old, late] = [typicalOf(what, both.map(({ all }) => all.before)), typicalOf(what, both.map(({ all }) => all.after))];
   // Clear is what the questions say, each compared with itself. Without that, only the averages can say which is higher.
   const clear = clearShift(told, measures.length);
@@ -68,7 +69,7 @@ function changeOf(what: Measure, before: Numbers, after: Numbers): NumberChange 
   const mayBeChance = !holds || hides;
   if (!hasAnswers && mayBeChance) return { what, change: 'not known' };
   if (change === undefined) return { what, before: old, after: late, change: 'same', ...leftOut };
-  return { what, before: old, after: late, change, ...leftOut, questions: { thisWay: told.filter((one) => wayOf(one) === change).length, of: asked.length }, mayBeChance };
+  return { what, before: old, after: late, change, ...leftOut, questions: { thisWay: told.filter((one) => wayOf(one) === change).length, of: all }, mayBeChance };
 }
 
 /** What the new version takes more or less of. Every question is compared with itself, and counts the same. A number that is missing in a run with an answer cannot be compared. Dollars are left out unless both versions have a price. */

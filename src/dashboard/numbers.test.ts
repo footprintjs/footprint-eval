@@ -29,11 +29,11 @@ describe('the table of what every version took', () => {
     const { rows } = numbersIn([{ name: 'A', numbers: version([99, ...Array.from({ length: 11 }, () => 2)]) }, { name: 'B', numbers: version(Array.from({ length: 12 }, () => 4)) }])!;
     expect(rows[1]!.cells[0]).toEqual({ text: '4', word: 'slower in 11 of 12 questions' });
   });
-  it('also when only a question that the new version never answered turned them round', () => {
+  it('also when only a question that the new version was never asked turned them round', () => {
     const version = (some: readonly (readonly [string, number])[]) => ({ ...numbers(1), seconds: { middle: some.reduce((sum, [, one]) => sum + one, 0) / some.length, slowest: 99 }, runs: some.map(([question, seconds]) => runOf({ question, seconds })) });
     const eight = (seconds: number) => Array.from({ length: 8 }, (_, at) => [String(at), seconds] as const);
     const { rows } = numbersIn([{ name: 'A', numbers: version([...eight(2), ['gone', 99]]) }, { name: 'B', numbers: version(eight(4)) }])!;
-    expect(rows[1]!.cells[0]).toEqual({ text: '4', word: 'slower in 8 of 8 questions' });
+    expect(rows[1]!.cells[0]).toEqual({ text: '4', word: 'slower in 8 of 9 questions' });
   });
   it('is not there when nobody counted, and compares with nothing when the first version was not counted', () => {
     expect(numbersIn([{ name: 'A', numbers: undefined }])).toBeUndefined();
