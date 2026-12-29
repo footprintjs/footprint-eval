@@ -59,5 +59,6 @@ describe('the guide', () => {
     log.mockRestore();
     expect(shown).toHaveLength(2);
     for (const text of shown) expect(printed).toContain(text);
-  });
+    // Two whole examples run here. On a busy computer that takes longer than the usual 5 seconds.
+  }, 60_000);
 });

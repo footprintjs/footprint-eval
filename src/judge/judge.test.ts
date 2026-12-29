@@ -30,6 +30,7 @@ const situations: Record<Exclude<RuleName, 'earned' | 'fact-missing'>, { runs: r
   'no-answer': { runs: [without('answer', good), south], result: 'not tested' },
   'does-not-fit': { runs: [{ ...good, answer: 'It is 412500.' }, south], result: 'wrong' },
   'said-nothing': { runs: [{ ...good, answer: ' ' }, south], all: [{ id: 'north', question: 'North?', expect: { neverSays: ['38115'] } }, cases[1]!], result: 'not tested' },
+  'answer-unknown': { runs: [good, south], all: [{ id: 'north', question: 'North?', expect: { unknown: true } }, cases[1]!], result: 'not tested' },
   'stopped-early': { runs: [{ ...good, stoppedEarly: true }, south], result: 'not tested' },
   'tool-not-used': { runs: [{ ...good, toolsUsed: [] }, south], result: 'not tested' },
   'always-the-same': { runs: [{ ...good, answer: '41250 or 67890' }, { ...south, answer: '41250 or 67890' }], result: 'not tested' },
@@ -45,6 +46,11 @@ describe('one run, judged', () => {
   it.each(Object.entries(situations))('%s', async (because, { runs, all, result }) => {
     const { cases: [north] } = await judge(runs, all ? { all } : {});
     expect(north).toMatchObject({ result, runs: [{ because }] });
+  });
+
+  it('never says that the words are right when nobody knows what is right', async () => {
+    const all: Case[] = [{ id: 'north', question: 'North?', expect: { unknown: true } }, cases[1]!];
+    expect((await judge([{ ...good, stoppedEarly: true }, south], { all })).cases[0]!.runs[0]).toMatchObject({ because: 'answer-unknown', why: 'nobody has said yet what the right answer is' });
   });
 
   it('stays wrong when the answer is wrong and the tool did not run either', async () => {
