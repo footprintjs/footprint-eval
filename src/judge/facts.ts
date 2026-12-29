@@ -1,4 +1,4 @@
-import { conflictsOf, inputFit, misfits, unusedTools, type Case } from '../expectation/index.js';
+import { asksIt, conflictsOf, inputFit, misfits, unusedTools, whyNotIt, type Case } from '../expectation/index.js';
 import type { Honesty } from '../honesty/index.js';
 import { workedCalls, type SavedRun } from '../recording/index.js';
 import { sameWords } from '../wording/index.js';
@@ -22,13 +22,17 @@ export function itemsOf(cases: readonly Case[], runs: readonly SavedRun[]): read
     const against = conflictsOf(one, cases);
     const conflicts = against.length > 0;
     const details = { 'cases-conflict': `it cannot be right together with ${against.join(' and ')}` };
-    const mine = runs.filter((run) => run.question === one.question);
-    if (mine.length === 0) return [{ caseId: one.id, facts: { conflicts, hasRun: false }, details }];
-    return mine.map((run) => itemOf(one, run, { conflicts, varies }, details));
+    const mine = runs.map((run) => ({ run, isIt: asksIt(one, run) })).filter(({ isIt }) => isIt !== 'no');
+    if (mine.length === 0) {
+      // With the same words after something else, "no run asks this" would send people looking for a typing mistake.
+      const near = runs.find(({ question }) => question === one.question);
+      return [{ caseId: one.id, facts: { conflicts, hasRun: false }, details: { ...details, ...(near && { 'no-run': whyNotIt(one, near) }) } }];
+    }
+    return mine.map(({ run, isIt }) => itemOf(one, run, { conflicts, varies, knowsBefore: isIt === 'yes' }, isIt === 'yes' ? details : { ...details, 'turn-missing': whyNotIt(one, run) }));
   });
 }
 
-function itemOf(one: Case, run: SavedRun, shared: Pick<Facts, 'conflicts'> & { varies: boolean }, details: Item['details']): Item {
+function itemOf(one: Case, run: SavedRun, shared: Pick<Facts, 'conflicts'> & { varies: boolean; knowsBefore: boolean }, details: Item['details']): Item {
   const { answer } = run;
   const wrong = answer === undefined ? undefined : misfits(one.expect, answer);
   const unused = unusedTools(one.expect, run.toolsUsed);

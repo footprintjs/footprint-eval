@@ -30,6 +30,7 @@ const ran = (args: unknown): SavedRun['recording'] => ({ events: [
 const situations: Record<Exclude<RuleName, 'earned' | 'fact-missing'>, { runs: readonly SavedRun[]; all?: readonly Case[]; result: string }> = {
   'cases-conflict': { runs: [good, south], all: [...cases, { id: 'not-north', question: 'North?', expect: { neverSays: ['41250'] } }], result: 'contradiction' },
   'no-run': { runs: [south], result: 'not tested' },
+  'turn-missing': { runs: [{ ...good, before: [undefined] }, south], result: 'not tested' },
   'cut-off': { runs: [{ ...good, whole: false }, south], result: 'not tested' },
   'failed': { runs: [{ ...good, failed: true }, south], result: 'wrong' },
   'not-its-own-words': { runs: [{ ...without('answer', good), ownWords: false }, south], result: 'not tested' },

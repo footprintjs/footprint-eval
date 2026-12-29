@@ -10,7 +10,7 @@ import { ask as askStrategy, type Look } from '../strategy/index.js';
 import type { Desk, Ticket } from './desk.js';
 import { aiJudge, meaning, tone, type JudgeSettings } from './index.js';
 import { lookOnce } from './lookOnce.js';
-import { purseWith } from './money.js';
+import { purseWith } from '../money/index.js';
 import { shelfIn } from './shelf.js';
 import { takeTurns } from './turns.js';
 

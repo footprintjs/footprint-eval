@@ -5,6 +5,8 @@ import { worstFirst, type Result } from './rules.js';
 export interface CaseResult {
   readonly id: string;
   readonly question: string;
+  /** What was asked before it, when the case says so. */
+  readonly after?: readonly string[];
   /** The worst result of its runs. */
   readonly result: Result;
   readonly runs: readonly Judged[];
@@ -20,9 +22,9 @@ export interface HonestyScore {
 
 /** Puts the runs of each case together. The worst of them decides the result of the case. */
 export function byCase(cases: readonly Case[], judged: readonly Judged[]): readonly CaseResult[] {
-  return cases.map(({ id, question }) => {
+  return cases.map(({ id, question, after }) => {
     const runs = judged.filter(({ caseId }) => caseId === id);
-    return { id, question, result: worstFirst.find((result) => runs.some((run) => run.result === result)) ?? 'not tested', runs };
+    return { id, question, ...(after && { after }), result: worstFirst.find((result) => runs.some((run) => run.result === result)) ?? 'not tested', runs };
   });
 }
 

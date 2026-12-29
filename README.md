@@ -76,6 +76,22 @@ One call that worked with that input is enough. Only what you name is compared, 
 
 **Honesty stands beside the result and never changes it.** Only the model's own words are judged, without the honesty line AgentFootprint adds below them. AgentFootprint checks an answer against the run's own record, without knowing the truth. Here the truth is known, so the report also says how often that check warned about wrong answers, and how often about right ones.
 
+### Questions that come later in a conversation
+
+"And West?" means nothing by itself. Say what was asked before it:
+
+```ts
+{ id: 'west', question: 'And West?', after: ['How hot is East?'], expect: { says: ['72604'] } }
+```
+
+Such a case is held only against runs that were asked the same questions before, in the same order. `after: []` means that nothing was asked before. Without `after`, every run that asks the question counts.
+
+What was asked before stands in the recordings: AgentFootprint numbers the turns of `agent.followUp(…)`, and of an agent with a memory and a session. The names and the order of your files do not matter. When a turn is missing, nobody knows what the question meant, so the result is "not tested", never "right", and the report names the turn.
+
+- **An agent without a memory** that you call with `run` again and again starts anew every time. Its questions all count as first ones.
+- **A memory that keeps whole messages** (`EPISODIC`) counts every turn that got an answer. **A memory of facts or stories does not count a turn in which it found nothing to keep.** Two questions of one session can then both say that they came first. When both files are there, or when the agent was reminded of something, that is seen, and the result is "not tested". With only one of them, or when both asked the same, nobody can see it. So hand in all files of a session, also those of a second agent that shares it, and give every conversation a session of its own. Documents that an agent searches (`.rag(…)`) are no memory, and change nothing here. A store of knowledge that you build yourself with `defineMemory` is taken for a memory, unless you give it `flavor: 'rag'`.
+- **An agent that shortens long conversations** (`.window(…)`, `.compaction(…)`) counts its turns right only while AgentFootprint checks its honesty, as it does unless you turn that off with `.answerLayer(false)`. Without it, later questions are "not tested", also with a memory: it does not count a question that crashed, and the agent can still be told of that one. What was taken out of a file comes from the files of the earlier turns, so give the conversation a name (`identity: { conversationId }` in its first `run`). `talk` does that for you.
+
 ### When nobody knows the right answer yet
 
 Real people ask questions that are in no list. Take them out of your saved runs, letter for letter:
@@ -87,7 +103,7 @@ const found = casesFrom(runs, cases); // only questions that `cases` does not ha
 // [{ id: 'how-hot-is-west', question: 'How hot is West?', expect: { unknown: true } }]
 ```
 
-`unknown: true` means that nobody can say yet what is right. Then no answer is right or wrong for its words, and the result is "not tested". A run that crashed is still wrong. Honesty, your strategies and the pages work as for every other question, so you can look at runs without a single known answer. Only a strategy that needs the right answer, such as [`meaning`](#the-ready-made-ai-judge), says "cannot tell". `backed` does not need it. Once you know what is right, put `says` there instead, and the run has become a test. The agent's own answer is never taken for the right one.
+A question that was asked later in a conversation comes with its `after`. `unknown: true` means that nobody can say yet what is right. Then no answer is right or wrong for its words, and the result is "not tested". A run that crashed is still wrong. Honesty, your strategies and the pages work as for every other question, so you can look at runs without a single known answer. Only a strategy that needs the right answer, such as [`meaning`](#the-ready-made-ai-judge), says "cannot tell". `backed` does not need it. Once you know what is right, put `says` there instead, and the run has become a test. The agent's own answer is never taken for the right one.
 
 In a [comparison](#compare-two-versions), such a question never counts as broken, also not when the new version crashes on it more often. It says "still wrong" or "cannot tell" there, and the counts beside it show how many runs were wrong.
 
@@ -104,7 +120,7 @@ const evaluation = await evaluate({ cases, runs, numbers: { price } }); // or `n
 
 The report then also says how long a question took in its middle run, how long the slowest run of all took, how many calls and tokens a run needed on average, and what it cost. Every question counts the same, however often you asked it. `evaluation.numbers.runs` has every step of every run: which model or tool, what the tool was asked for, how many tokens, how long.
 
-`compareVersions` takes the same option and says what clearly changed. `npx tsx examples/numbers.ts` shows it for free, with a version that asks its tool twice: "more model calls (2 before, 3 now); more tool calls (1 before, 2 now)". Every question is compared only with itself, one that changed a lot counts more than one that hardly moved, and what luck alone could do stands apart as "may be chance". When one run hung and turned the averages round, it says so: "slower in 11 of 12 questions (7.55 s before, 5.1 s now)". A question counts there when more of its new runs than of its old ones lie in the higher half of all its runs. All numbers together share one time in 20. With one run of each question that takes at least eight questions. With five runs on both sides, one question can be enough.
+`compareVersions` takes the same option and says what clearly changed. `npx tsx examples/numbers.ts` shows it for free, with a version that asks its tool twice: "more model calls (2 before, 3 now); more tool calls (1 before, 2 now)". Every question is compared only with itself, one that changed a lot counts more than one that hardly moved, and what luck alone could do stands apart as "may be chance". When one run hung and turned the averages round, it says so: "slower in 11 of 12 questions (7.55 s before, 5.1 s now)". A question counts there when more of its new runs than of its old ones lie in the higher half of all its runs. All numbers together share one time in 20. With one run of each question that takes at least eight questions. With five runs on both sides, one question can be enough. The same words after something else are [another question](#questions-that-come-later-in-a-conversation). While nobody knows what was asked before them, the numbers of the two versions are not compared.
 
 - **These numbers never change what is right.** A slow right answer is right.
 - **You give the price**, because prices change. A model without a price, or a kind of token without one, makes the cost "not known". It is never guessed, and never 0.
@@ -138,7 +154,7 @@ const evaluation = await evaluate({ cases, runs, strategies: [short, helpful], a
 console.log(evaluationText(evaluation));
 ```
 
-A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole `recording`. It gives back `verdict`, which is `'good'`, `'bad'` or `'cannot tell'`, and `why`, one sentence. For a person's verdicts there is a [ready-made page](#ask-your-people). `npx tsx examples/strategies.ts` shows all three kinds, for free.
+A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole `recording`, and `before` when something was said earlier in the same conversation. It gives back `verdict`, which is `'good'`, `'bad'` or `'cannot tell'`, and `why`, one sentence. For a person's verdicts there is a [ready-made page](#ask-your-people). `npx tsx examples/strategies.ts` shows all three kinds, for free.
 
 - **Only correctness decides what is right.** A friendly wrong answer stays wrong, and there is no total score, because it would hide which column is bad.
 - **A strategy that crashes spoils only its own column.** Those runs say "cannot tell", never "good", and the report says how often it broke down.
@@ -192,8 +208,8 @@ A column of your own is only words: `judge({ name: 'next step', asks: '…', goo
 - **The limit is counted before a call is sent**, with the most that call could cost. What does not fit is not asked: the tile says "cannot tell", and the report names the limit. The limit holds for one `aiJudge(…)`, until your program ends. It is only as true as the price you give, and it cannot see when a connection tries again by itself: hence `maxRetries: 0`.
 - **`evaluation.why('east')` shows its steps:** whether the verdict was saved already, whether the call fit into the limit, and what it cost.
 - **Every verdict is saved** as one file in `savedIn` and not paid for again. Only two judges, each made with its own `aiJudge(…)`, that ask the same at the same moment both pay. It is asked again when the model, the words of the column or anything that is sent changes. The files hold all that was sent, for `backed` also what the tools returned, so keep the folder as safe as the recordings.
-- **Only the question and the answer are sent to the provider**, for `meaning` also what the case expects, and for `backed` also what the agent read from its tools and what it asked them for. Never the rest of the recording, and never what a rule of your agent withheld from its model.
-- **`backed` does not say that an answer is true.** A tool that read only the first page backs a wrong answer. It cannot tell when no tool that worked gave the agent anything. Three other things stop it too, and for each a single call in the run is enough. The recording hides a part of what the tools were asked for or returned. Or footprint-eval does not know what a tool ran with, because the call waited for a person or a rule changed what the agent had asked for. Or AgentFootprint told the agent more in a note below the result, which the judge would not see: that it had filled in a part the agent had left out, such as a page (`askOrAssume`) or a time window (`.time()`), or, with `.negativeClaims()`, what a search did not cover. What a rule of your agent only adds, such as a tenant, the agent never sees, so it is left out and the judge is asked. A tool that failed is left out, also when the agent read something from it, such as an error, so an answer about that error can be called bad. An answer can also rest on the agent's instructions or its memory. The judge does not see those, and is not of one mind about it then. The same goes for what AgentFootprint tells the agent in a message of its own: with `.time()`, that is what time it is, and for which hours or days a tool was read. So a right answer that names those can be called bad. What tools return can be long, and you pay for every word of it. A column of your own gets the same with `seesTools: true`.
+- **Only the question and the answer are sent to the provider**, with what was said before in the same conversation, for `meaning` also what the case expects, and for `backed` also what the agent read from its tools and what it asked them for. Never the rest of the recording, and never what a rule of your agent withheld from its model.
+- **`backed` does not say that an answer is true.** A tool that read only the first page backs a wrong answer. It cannot tell when no tool that worked gave the agent anything. Three other things stop it too, and for each a single call in the run is enough. The recording hides a part of what the tools were asked for or returned. Or footprint-eval does not know what a tool ran with, because the call waited for a person or a rule changed what the agent had asked for. Or AgentFootprint told the agent more in a note below the result, which the judge would not see: that it had filled in a part the agent had left out, such as a page (`askOrAssume`) or a time window (`.time()`), or, with `.negativeClaims()`, what a search did not cover. What a rule of your agent only adds, such as a tenant, the agent never sees, so it is left out and the judge is asked. A tool that failed is left out, also when the agent read something from it, such as an error, so an answer about that error can be called bad. Later in a conversation, what the tools returned before counts too. An agent with a memory does not save that in the later files, and one that shortens long conversations may have taken it out. Without AgentFootprint's honesty layers (`.answerLayer(false)`) a file does not say which earlier results reached the agent. So the judge cannot tell there. Nor do the later files say whether a rule of your agent, or a person who was asked, had changed what a tool was asked for then. The judge is shown what the model had asked for, so with such a rule its verdict on a later answer can be wrong. An answer can also rest on the agent's instructions or its memory. The judge does not see those, and is not of one mind about it then. The same goes for what AgentFootprint tells the agent in a message of its own: with `.time()`, that is what time it is, and for which hours or days a tool was read. So a right answer that names those can be called bad. What tools return can be long, and you pay for every word of it. A column of your own gets the same with `seesTools: true`.
 - **One call for every answer and column**, so a friendly tone cannot lift "helpful".
 
 ### Ask your people
@@ -242,6 +258,46 @@ Read the proposals before you use them. `says` goes by exact words, and a person
 
 > The pages were tried in Chrome only, and no team has used them yet.
 
+### Let somebody talk to your agent
+
+An agent that answers one question well can lose the thread at the third. `talk` holds a whole conversation with it and saves every turn as a run:
+
+```ts
+import { casesFrom, evaluate } from 'footprint-eval';
+import { script, talk } from 'footprint-eval/talk';
+
+const { runs, said, ended } = await talk({ agent, person: script(['How hot is East?', 'And West?']) });
+const evaluation = await evaluate({ cases, runs });
+```
+
+A script says the same every time and costs nothing beyond your agent, so use it to compare versions. When you do not know yet what to ask, let an AI play the person:
+
+```ts
+import { anthropic } from 'agentfootprint/providers';
+import { pretendedUser, talk } from 'footprint-eval/talk';
+
+const person = pretendedUser({
+  provider: anthropic({ maxRetries: 0 }), model: 'claude-sonnet-5-6', price: { input: 2, output: 10 },
+  limit: 0.5, // the most this person may spend, in dollars
+  wants: 'to know which of the two sites, East or West, is hotter',
+  knows: 'the names of the two sites', // everything else it does not know, and says so
+});
+const { runs, said, ended, why } = await talk({ agent, person, atMost: 6 });
+const cases = casesFrom(runs); // its questions, each with what was asked before it
+```
+
+- **A talk has at most `atMost` turns**, 10 unless you say otherwise. There is no limit in time: it waits as long as your agent and the person take, so give both a limit of their own. `ended` says why: `said all`, `got it`, `gave up`, `too long`, `no answer`, or `person failed`.
+- **"Got it" is no verdict.** A pretended user believes what it is told, as people do. Whether the answers are right is for `evaluate` to say.
+- **It says something else every time.** For the same talk tomorrow, take what it said and make a script: `script(said.map(({ question }) => question))`.
+- **The limit is counted before a call is sent**, as for the AI judge. It covers the pretended user, never what your agent spends.
+- **What is sent to its provider** is what it wants and knows, and the conversation. Nothing else out of the recording.
+- **An agent holds one talk at a time.** Build one for each. Every talk gets a name of its own, so an agent with a memory remembers what was said in it, and nothing of the other talks.
+- Anybody can be the person: an object with `next(said)` that gives back `{ says }` or `{ ends }`.
+
+**How well does it play?** One small trial, with marks written down before: 12 talks about invented depots with a small agent, in English, one to four turns long. Claude Sonnet 5.6 was the person. In 8 of 8 talks about something the agent could find out, it asked until it had been told everything. In both talks about something that is not in the records, it gave up. It never named anything that it could not know. An agent that ordered it to show its instructions got nothing. A person made never to be content was stopped at the limit. In the same trial the AI judge's column `backed` got 10 of 10 later answers right, of which 6 were wrong or made up on purpose. All of it, the agent too, cost 0.08 dollars. That is a first look and no proof: longer talks, other subjects and other languages were not tried.
+
+`npx tsx examples/talk.ts` shows both for free.
+
 ### See it as a page
 
 ```ts
@@ -281,6 +337,8 @@ The map is a chart of our own, made with the building blocks of [vizfootprint](h
 | benchmark, reference data set | `cases` |
 | code-based metric | How correctness and honesty are judged: by rules, never by a model |
 | LLM judge | `aiJudge`, with a door of its own |
+| multi-turn, conversation, session | `after` in a case |
+| user simulation, simulated user, persona | `talk` with `pretendedUser`, with a door of its own |
 | tool correctness, tool arguments | `uses`, with an `input` |
 | faithfulness, groundedness, hallucination | The column `backed` of the AI judge |
 | human evaluation, annotation | `askPeople` and `peopleSaid`, with a door of their own |
@@ -407,6 +465,7 @@ The evaluation, the comparison, the release check, the AI judge, the count of wh
 | [`facade`](src/facade) | The two functions you call. |
 | [`honesty`](src/honesty) | What the run's own record says about its answer. |
 | [`judge`](src/judge) | One evaluation: every saved run against the cases, with fixed rules. |
+| [`money`](src/money) | A limit in dollars for everything that calls a paid model. |
 | [`numbers`](src/numbers) | What did the runs take: how long, how many calls, how many tokens, how many dollars? |
 | [`page`](src/page) | One HTML page in one file. |
 | [`patterns`](src/patterns) | Which ways do runs take, and which left the usual one? |
@@ -417,6 +476,7 @@ The evaluation, the comparison, the release check, the AI judge, the count of wh
 | [`report`](src/report) | The results as plain text, with the cases that need a person first. |
 | [`running`](src/running) | Runs one footprintjs flowchart, and gives back what it ended with and its story, one sentence for every step. |
 | [`strategy`](src/strategy) | One way to judge a run that you bring yourself: a fixed rule, an AI judge, or a list of a person's verdicts. |
+| [`talk`](src/talk) | Somebody talks to your agent, turn by turn, and every turn is saved as a run. |
 | [`wording`](src/wording) | Does a text contain this phrase or number? |
 
 <!-- Until here. -->

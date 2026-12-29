@@ -243,6 +243,34 @@ describe('two versions', () => {
       expect(calls(now, ten(() => ({ tools: 21 })))).toMatchObject({ change: 'less', mayBeChance: false });
     });
   });
+  describe('in a conversation', () => {
+    const asked = (...before: readonly (string | undefined)[]): Pick<Told, 'more'> => ({ more: { before: before.map((question) => (question === undefined ? undefined : { question })) } });
+    const five = (question: string, told: Told): SavedRun[] => Array.from({ length: 5 }, () => run(question, told));
+    const alone = questions.flatMap((question) => five(question, { tools: 3 }));
+    const west = (tools: number, ...before: readonly (string | undefined)[]): SavedRun[] => five('And West?', { tools, ...asked(...before) });
+    const said = (old: readonly SavedRun[], late: readonly SavedRun[]) => numberChanges(numbersOf([...alone, ...old]), numbersOf([...alone, ...late])).find(({ what }) => what === 'toolCalls');
+    it('the same words after something else are another question', () => {
+      expect(numbersOf([...west(1, 'East?'), ...west(9, 'North?').slice(0, 1)]).toolCalls).toBe(5);
+      expect(said(west(1, 'East?'), west(1, 'East?'))).toEqual({ what: 'toolCalls', before: expect.any(Number), after: expect.any(Number), change: 'same' });
+      expect(said(west(1, 'East?'), west(9, 'North?'))).toEqual({ what: 'toolCalls', before: 3, after: 3, change: 'same', leftOut: 2 });
+      expect(said(west(1, 'East?'), west(9, 'East?'))).toMatchObject({ change: 'more', questions: { thisWay: 1, of: questions.length + 1 } });
+      expect(said(west(1), west(9, 'East?'))).toMatchObject({ change: 'same', leftOut: 2 });
+    });
+    it('nothing is compared while nobody knows which questions belong together', () => {
+      const unsure = { what: 'toolCalls', change: 'not known' };
+      for (const [old, late] of [[west(1, undefined), west(9, 'East?')], [west(1, 'East?'), west(9, undefined)], [west(1, undefined), west(1, undefined)], [west(1, 'North?', undefined), west(1, 'East?', 'North?')]] as const) expect(said(old, late)).toEqual(unsure);
+      // The other version was never asked these words, so there is nothing to mix up.
+      expect(said(west(1, undefined), [])).toMatchObject({ change: 'same', leftOut: 1 });
+      expect(said([], west(1, undefined))).toMatchObject({ change: 'same', leftOut: 1 });
+    });
+    it('what each run took is known all the same, with a word about it', () => {
+      const { toolCalls, notKnown, runs } = numbersOf(west(2, 'East?', undefined));
+      expect([toolCalls, notKnown, runs[0]!.after]).toEqual([2, [{ what: 'it is not known what was asked before, so this is not compared with another version', runs: 5 }], ['East?', null]]);
+      for (const before of [[], undefined]) expect(numbersOf([run('a', { more: before === undefined ? {} : { before } })]).runs[0]).not.toHaveProperty('after');
+      expect(numbersOf([run('a', { more: { ...asked('East?').more, whole: false } })]).runs[0]).toMatchObject({ after: ['East?'] });
+      expect(numbersOf([run('a', { ...asked('East?'), hasEnd: false })]).runs[0]).toMatchObject({ after: ['East?'] });
+    });
+  });
   it('says what cannot be compared, and leaves out dollars when a side has no price', () => {
     const blind = numbersOf(questions.map((question) => run(question, { calls: [{}] })));
     expect(numberChanges(old, blind).map(({ what, change }) => [what, change])).toEqual([['seconds', expect.any(String)], ['modelCalls', 'same'], ['toolCalls', 'less'], ['tokens', 'not known']]);

@@ -82,6 +82,7 @@ Types: [`JudgeColumn`](../criteria/types.ts), [`Agreement`](agreement.ts), [`Apa
 - **`openIt`** ([judgePage.ts](judgePage.ts)): What a reader sees where the page cannot work, as in the preview of a mail.
 - **`markOf`** ([marks.ts](marks.ts)): Stands for some texts.
 - **`wordsOf`** ([marks.ts](marks.ts)): Stands for the words of a column.
+- **`marksOf`** ([marks.ts](marks.ts)): Marks for one question and its answer.
 - **`byPeople`** ([peopleSaid.ts](peopleSaid.ts)): The column of your people stands beside the one of an AI judge, so it needs a name of its own.
 - **`areJudged`** ([returned.ts](returned.ts)): Can these be the presses on one page?
 - **`areAsked`** ([returned.ts](returned.ts)): Can these be questions that a person wrote?

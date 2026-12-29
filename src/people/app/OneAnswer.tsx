@@ -19,6 +19,17 @@ export function OneAnswer({ card, columns, said, press, passOver }: Props) {
   return (
     <>
       <div className="card">
+        {card.before !== undefined && (
+          <details open>
+            <summary className="soft">Before this, in the same conversation</summary>
+            {card.before.map((one, at) => (
+              <div key={at}>
+                <p className="words soft">Question: {one.question}</p>
+                <p className="words soft">Answer: {one.answer === undefined ? 'not known' : one.answer.trim() || 'none'}</p>
+              </div>
+            ))}
+          </details>
+        )}
         <p className="soft">Question</p>
         <p className="words">{card.question}</p>
         <p className="soft">Answer</p>

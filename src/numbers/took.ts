@@ -14,6 +14,8 @@ export type Measure = 'seconds' | 'modelCalls' | 'toolCalls' | 'tokens' | 'dolla
 export interface RunNumbers {
   readonly runId: string;
   readonly question: string;
+  /** What was asked before it in the same conversation, in order, and `null` for a turn that nobody knows. Absent when nothing was, or when the file does not say. */
+  readonly after?: readonly (string | null)[];
   readonly seconds?: number;
   readonly modelCalls?: number;
   readonly toolCalls?: number;
@@ -53,9 +55,10 @@ function secondsOf({ recording: { events } }: SavedRun): number | undefined {
 
 /** Reads what one run took. A run that is not whole says nothing, because what is missing would look like speed. */
 export function tookOf(run: SavedRun, prices?: Prices): RunNumbers {
-  const { id: runId, question, recording: { events } } = run;
-  if (!run.whole) return { runId, question, steps: [], notKnown: ['the recording is not whole, so nothing of it counts here'] };
-  const why = new Set<string>();
+  const { id, question, before = [], recording: { events } } = run;
+  const asked = { runId: id, question, ...(before.length > 0 && { after: before.map((one) => one?.question ?? null) }) };
+  if (!run.whole) return { ...asked, steps: [], notKnown: ['the recording is not whole, so nothing of it counts here'] };
+  const why = new Set<string>(before.includes(undefined) ? ['it is not known what was asked before, so this is not compared with another version'] : []);
   const steps = stepsOf(events).map((step): PricedStep | ToolStep => {
     if (step.kind === 'tool') return step;
     if (step.tokens === undefined) why.add(uncounted(step));
@@ -78,7 +81,7 @@ export function tookOf(run: SavedRun, prices?: Prices): RunNumbers {
   if (unfinished !== undefined) {
     const tokensSoFar = models.reduce((sum, { tokens }) => sum + (allIn(tokens) ?? 0), 0);
     const atLeast = { seconds: secondsOf(run) ?? lastedIn(run), modelCalls: models.length + (unseen.calls ?? 0), toolCalls: steps.length - models.length, tokens: tokensSoFar, ...(spent && { dollars: spent.spent.dollars }) };
-    return { runId, question, ...spent, atLeast, steps, notKnown: [unfinished, ...why] };
+    return { ...asked, ...spent, atLeast, steps, notKnown: [unfinished, ...why] };
   }
   const seconds = secondsOf(run);
   if (seconds === undefined) why.add('the time is not recorded');
@@ -89,5 +92,5 @@ export function tookOf(run: SavedRun, prices?: Prices): RunNumbers {
     tokens: sumOf(parts.map(({ tokens }) => allIn(tokens))),
     dollars,
   });
-  return { runId, question, ...numbers, ...spent, steps, notKnown: [...why] };
+  return { ...asked, ...numbers, ...spent, steps, notKnown: [...why] };
 }

@@ -5,7 +5,7 @@ import type { LLMProvider } from 'agentfootprint/providers';
 import { describe, expect, it } from 'vitest';
 
 import { aiJudge, helpful, InvalidJudgeError, meaning, tone, type JudgeSettings } from './index.js';
-import { costOf, mostItCanCost } from './money.js';
+import { costOf, mostItCanCost } from '../money/index.js';
 import { readReply } from './reply.js';
 import { instructionsOf } from './words.js';
 

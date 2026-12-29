@@ -14,6 +14,7 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   difference: [],
   chance: [],
   criteria: [],
+  money: [],
   page: [],
   recording: [],
   honesty: [],
@@ -26,10 +27,11 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   compare: ['chance', 'change', 'difference', 'expectation', 'judge', 'recording', 'repeats', 'strategy'],
   report: ['compare', 'difference', 'judge', 'numbers', 'strategy'],
   patterns: ['difference', 'recording', 'repeats', 'report', 'running'],
-  aiJudge: ['criteria', 'judge', 'recording', 'running', 'strategy'],
+  aiJudge: ['criteria', 'judge', 'money', 'recording', 'running', 'strategy'],
   people: ['criteria', 'judge', 'page', 'recording', 'report', 'running', 'strategy'],
   collect: ['expectation', 'recording'],
   dashboard: ['change', 'judge', 'numbers', 'page', 'people', 'report', 'strategy'],
+  talk: ['money', 'recording', 'running'],
   release: ['chance', 'compare', 'judge', 'report', 'running'],
   facade: ['compare', 'expectation', 'judge', 'numbers', 'recording', 'report', 'running', 'strategy'],
 };
@@ -94,22 +96,25 @@ it('only a few folders use another library, and each only its own', () => {
     return names.length === 0 ? [] : [[folder, ...[...new Set(names)].sort()]];
   });
   expect(used).toEqual([
-    // Only these two know AgentFootprint. The rest reads files and nothing else.
+    // Only these know AgentFootprint. The rest reads files and nothing else.
     ['aiJudge', 'agentfootprint', 'footprintjs'],
     ['compare', 'footprintjs'],
     ['dashboard', 'react', 'react-dom', 'vizfootprint'],
     ['honesty', 'agentfootprint'],
     ['judge', 'footprintjs'],
+    ['money', 'agentfootprint'],
     ['patterns', 'footprintjs'],
     ['people', 'footprintjs', 'react', 'react-dom'],
     ['release', 'footprintjs'],
     ['running', 'footprintjs'],
+    // It runs your agent, and records what it does.
+    ['talk', 'agentfootprint', 'footprintjs'],
   ]);
 });
 
-it('nobody gets the AI judge without asking at its own door, because it can spend money', () => {
-  const others = [join(src, 'index.ts'), ...folders.filter((folder) => folder !== 'aiJudge').flatMap(filesOf)];
-  expect(others.filter((path) => importsOf(path).some((one) => isOwn(one) && folderOf(target(path, one)) === 'aiJudge'))).toEqual([]);
+it.each(['aiJudge', 'talk'])('nobody gets %s without asking at its own door, because it can spend money', (paid) => {
+  const others = [join(src, 'index.ts'), ...folders.filter((folder) => folder !== paid).flatMap(filesOf)];
+  expect(others.filter((path) => importsOf(path).some((one) => isOwn(one) && folderOf(target(path, one)) === paid))).toEqual([]);
 });
 
 describe('opening a door loads nothing big', () => {
@@ -123,7 +128,7 @@ describe('opening a door loads nothing big', () => {
     }
     return new Set([...seen].filter((name) => !name.startsWith(src) && !name.startsWith('node:')));
   }
-  it.each(['index.ts', 'dashboard/index.ts', 'aiJudge/index.ts', 'patterns/index.ts', 'people/index.ts'])('%s', (door) => expect([...loadedWith(join(src, door))]).toEqual([]));
+  it.each(['index.ts', 'dashboard/index.ts', 'aiJudge/index.ts', 'patterns/index.ts', 'people/index.ts', 'talk/index.ts'])('%s', (door) => expect([...loadedWith(join(src, door))]).toEqual([]));
   it('and what is needed comes with the first run', () => {
     expect([...loadedWith(join(src, 'judge/index.ts'))]).toEqual(['footprintjs']);
     expect([...loadedWith(join(src, 'honesty/index.ts'))]).toEqual(['agentfootprint/observe']);

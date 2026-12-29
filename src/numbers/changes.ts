@@ -1,6 +1,6 @@
 import { clearShift, wayOf } from '../chance/index.js';
 import type { Numbers } from './sumUp.js';
-import type { Measure } from './took.js';
+import type { Measure, RunNumbers } from './took.js';
 import { byQuestion, everyRun, typicalOf, usualOf, type OneQuestion } from './typical.js';
 
 /** One number in both versions. It says nothing about what is right. */
@@ -47,11 +47,15 @@ function sidesOf(what: Measure, { before, after }: Asked) {
   return { told: { before: sides.before.told, after: sides.after.told }, all: { before: sides.before.all, after: sides.after.all } };
 }
 
+/** Is there a run of which nobody knows what was asked before it, while the other version was asked the same words? Then nobody knows which questions belong together. */
+const cannotPair = (some: readonly RunNumbers[], others: readonly RunNumbers[]): boolean =>
+  some.some(({ question, after }) => after?.includes(null) === true && others.some((one) => one.question === question));
+
 function changeOf(what: Measure, before: Numbers, after: Numbers): NumberChange {
   const [first, now] = [byQuestion(before.runs, what), byQuestion(after.runs, what)];
   const asked = [...first].flatMap(([question, old]): readonly Asked[] => (now.has(question) ? [{ before: old, after: now.get(question)! }] : []));
   const both = asked.map((one) => ({ ...sidesOf(what, one), one })).filter(({ told }) => told.before.length > 0 && told.after.length > 0);
-  if (both.length === 0 || asked.some((one) => one.before.missing + one.after.missing > 0)) return { what, change: 'not known' };
+  if (both.length === 0 || cannotPair(before.runs, after.runs) || cannotPair(after.runs, before.runs) || asked.some((one) => one.before.missing + one.after.missing > 0)) return { what, change: 'not known' };
   const told = both.map((one) => one.told);
   const all = new Set([...first.keys(), ...now.keys()]).size;
   const leftOut = all > both.length && { leftOut: all - both.length };

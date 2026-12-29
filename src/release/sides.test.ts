@@ -28,7 +28,7 @@ describe('what a column says counts only for a whole answer', () => {
   it.each([
     ['earned', 'wrong, right'], ['does-not-fit', 'wrong, right'], ['answer-unknown', 'wrong, right'], ['tool-not-used', 'wrong, right'], ['input-not-known', 'wrong, right'], ['other-input', 'wrong, right'], ['always-the-same', 'wrong, right'],
     ['failed', '-, -'], ['said-nothing', '-, -'],
-    ['cut-off', 'unjudged, unjudged'], ['no-answer', 'unjudged, unjudged'], ['not-its-own-words', 'unjudged, unjudged'], ['cases-conflict', 'unjudged, unjudged'], ['fact-missing', 'unjudged, unjudged'],
+    ['cut-off', 'unjudged, unjudged'], ['no-answer', 'unjudged, unjudged'], ['not-its-own-words', 'unjudged, unjudged'], ['cases-conflict', 'unjudged, unjudged'], ['turn-missing', 'unjudged, unjudged'], ['fact-missing', 'unjudged, unjudged'],
   ])('%s: %s', (because, found) => expect(sides(one(because))).toBe(found));
   it('nobody knows what it would have said when the agent was stopped, unless the answer is wrong already', () => {
     expect(sides(one('stopped-early', { stoppedEarly: true }))).toBe('unjudged, right');

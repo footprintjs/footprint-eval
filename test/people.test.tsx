@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 import { runsOf } from '../examples/siteAgent.js';
 import { instructionsOf } from '../src/aiJudge/words.js';
+import { OneAnswer } from '../src/people/app/OneAnswer.js';
 import { QuestionPage } from '../src/people/app/QuestionPage.js';
 import { Rules } from '../src/people/app/Rules.js';
 import type { ShelfFor } from '../src/people/app/shelf.js';
@@ -53,6 +54,12 @@ it('a column that does not say what "cannot tell" means gets the words that an A
   const [column] = dataIn<JudgeData>(askPeople({ runs, ask: [short] })).columns;
   expect(instructionsOf(short)).toContain(`cannot tell: ${column!.cannotTell}\n`);
   expect(renderToStaticMarkup(createElement(Rules, { columns: [column!] }))).toContain(column!.cannotTell);
+});
+it('an answer stands with what was said before it, every question over its own answer, and "none" is not "not known"', () => {
+  const marks = { answer: 'a', question: 'q' };
+  const shown = (before?: JudgeData['cards'][number]['before']) => renderToStaticMarkup(createElement(OneAnswer, { card: { question: 'And West?', answer: 'It is 72.', marks, ...(before && { before }) }, columns: [], said: {}, press: () => undefined, passOver: () => undefined })).replace(/<[^>]*>/g, '|').replace(/\|+/g, '|');
+  expect(shown([{ question: 'How hot is East?', answer: 'It is 38.' }, { question: 'Why?', answer: ' ' }, { question: 'And North?' }])).toContain('|Before this, in the same conversation|Question: How hot is East?|Answer: It is 38.|Question: Why?|Answer: none|Question: And North?|Answer: not known|Question|And West?|Answer|It is 72.|');
+  expect(shown()).toMatch(/^\|Question\|And West\?\|Answer\|It is 72\.\|/);
 });
 it('both pages begin with the name, and show nothing of what somebody wrote before', () => {
   const kept = { browser: { id: 'b', name: 'Ana' }, 'q/b/ana': [{ question: 'Who runs it?', rightAnswer: 'Berg does.', says: [] }] };

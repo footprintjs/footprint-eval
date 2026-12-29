@@ -17,10 +17,11 @@ export interface OneQuestion {
   readonly missing: number;
 }
 
-/** One kind of number, question by question. */
+/** One kind of number, question by question. The same words after something else are another question. */
 export function byQuestion(runs: readonly RunNumbers[], what: Measure): ReadonlyMap<string, OneQuestion> {
   const all = new Map<string, OneQuestion>();
-  for (const { question, atLeast: soFar, [what]: value } of runs) {
+  for (const { question: words, after = [], atLeast: soFar, [what]: value } of runs) {
+    const question = JSON.stringify([words, ...after]);
     const { values, atLeast, missing } = all.get(question) ?? { values: [], atLeast: [], missing: 0 };
     if (soFar !== undefined) all.set(question, { values, atLeast: [...atLeast, soFar[what] ?? 0], missing });
     else all.set(question, value === undefined ? { values, atLeast, missing: missing + 1 } : { values: [...values, value], atLeast, missing });

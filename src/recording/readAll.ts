@@ -1,3 +1,4 @@
+import { withBefore } from './before.js';
 import { readRecording } from './read.js';
 import type { Refused, SavedRun } from './types.js';
 
@@ -5,7 +6,7 @@ import type { Refused, SavedRun } from './types.js';
 const written = (run: SavedRun): string =>
   JSON.stringify(run, (_, value: unknown) => (typeof value === 'object' && value !== null && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value));
 
-/** Reads every file it can and names every file it cannot. */
+/** Reads every file it can and names every file it cannot. For every run it finds out what was asked before in the same conversation. */
 export function readAll(files: readonly unknown[]): { readonly runs: readonly SavedRun[]; readonly refused: readonly Refused[] } {
   if (!Array.isArray(files)) throw new TypeError('runs must be a list of parsed recording files');
   const runs: SavedRun[] = [];
@@ -21,5 +22,5 @@ export function readAll(files: readonly unknown[]): { readonly runs: readonly Sa
     if (twin === undefined) runs.push(read);
     else refused.push({ at, why: written(twin) === written(read) ? 'the same run was given twice' : 'another run has the same id' });
   }
-  return { runs, refused };
+  return { runs: withBefore(runs), refused };
 }

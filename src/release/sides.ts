@@ -11,10 +11,10 @@ type Run = CaseResult['runs'][number];
 const cellOf = ({ cells }: Run, name: string) => cells.find(({ column }) => column === name)!;
 /** A run that crashed is counted as a crash, and not once more as an answer that a column did not judge. */
 const crashed = ({ because }: Run): boolean => because === 'failed';
-/** Can a run about which this rule decided hold a whole answer? Every rule stands here, so that a new one cannot be forgotten. */
+/** Can a run about which this rule decided hold a whole answer to this question? Every rule stands here, so that a new one cannot be forgotten. */
 const mayAnswer: Readonly<Record<RuleName, boolean>> = {
   'earned': true, 'does-not-fit': true, 'answer-unknown': true, 'stopped-early': true, 'tool-not-used': true, 'input-not-known': true, 'other-input': true, 'always-the-same': true,
-  'cases-conflict': false, 'no-run': false, 'cut-off': false, 'failed': false, 'not-its-own-words': false, 'no-answer': false, 'said-nothing': false, 'fact-missing': false,
+  'cases-conflict': false, 'no-run': false, 'turn-missing': false, 'cut-off': false, 'failed': false, 'not-its-own-words': false, 'no-answer': false, 'said-nothing': false, 'fact-missing': false,
 };
 /** An answer without a word is wrong when the right one is known, and still nothing that a column could judge. Honesty also warns about runs without an answer, and that says nothing about any. */
 const hasAnswer = ({ because, answer }: Run): boolean => mayAnswer[because] && answer?.trim() !== '';

@@ -3,7 +3,7 @@ import { nativeOutputSchemaFor, type LLMRequest } from 'agentfootprint/providers
 import { askChart } from './askChart.js';
 import type { Desk, Ticket } from './desk.js';
 import type { OrStop } from './failure.js';
-import { costOf, mostItCanCost, type OneCall } from './money.js';
+import { costOf, mostItCanCost, type OneCall } from '../money/index.js';
 import { replyForm } from './words.js';
 
 /** Puts together what is needed to ask the model. It is loaded only when there is something to ask, because it brings AgentFootprint with it. */

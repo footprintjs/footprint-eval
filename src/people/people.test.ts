@@ -7,7 +7,7 @@ import { compareVersions, changesText, evaluate, evaluationText, type Strategy }
 import { cardsOf } from './cards.js';
 import { FORMAT, type Said } from './file.js';
 import { agreement, agreementText, askPeople, helpful, InvalidPeopleError, peopleSaid, questionsFrom, tone, type JudgeColumn } from './index.js';
-import { markOf, wordsOf } from './marks.js';
+import { markOf, marksOf, wordsOf } from './marks.js';
 
 const [east, west] = [['How hot is East?', 'East is at 38115.'], ['How hot is West?', 'West is at 72604.']] as const;
 /** One press of a button. */
@@ -271,5 +271,24 @@ describe('questions from your people', () => {
   it('are refused when the file holds something else', () => {
     expect(() => questionsFrom([back('Ana', [])])).toThrow('file 1 holds no questions');
     expect(() => questionsFrom([from('Ana', [{ question: 'a' }])])).toThrow('file 1 is damaged');
+  });
+});
+
+describe('an answer later in a conversation', () => {
+  const [first, other] = [[{ question: 'How hot is East?', answer: 'East is at 38115.' }], [{ question: 'How hot is North?', answer: 'North is at 41250.' }]];
+  const later = { question: 'And West?', answer: 'West is at 72604.' };
+  it('is another answer after another question, or after another answer', () => {
+    const marks = [undefined, first, other, [{ question: 'How hot is East?' }]].map((before) => marksOf({ ...later, ...(before && { before }) }));
+    expect(new Set(marks.map(({ answer }) => answer)).size).toBe(4);
+    expect(new Set(marks.map(({ question }) => question)).size).toBe(3);
+    // A file that came back before there were conversations still counts.
+    expect(marks[0]).toEqual({ question: markOf(later.question), answer: markOf(later.question, later.answer) });
+  });
+  it('counts only there', async () => {
+    const marks = marksOf({ ...later, before: first });
+    const files = [back('Ana', [{ ...marks, column: helpful.name, words: wordsOf(helpful), said: 'good' }])];
+    const strategy = (await peopleSaid(files))(helpful);
+    expect(await strategy.judge({ ...later, before: first } as never)).toMatchObject({ verdict: 'good' });
+    for (const before of [undefined, other]) expect(await strategy.judge({ ...later, ...(before && { before }) } as never)).toMatchObject({ verdict: 'cannot tell', why: 'nobody has judged this answer' });
   });
 });

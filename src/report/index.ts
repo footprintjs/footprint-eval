@@ -7,5 +7,5 @@ export { changesText, type NumberedChanges } from './changes.js';
 export { columnLines } from './columns.js';
 export { evaluationText } from './evaluation.js';
 export { leftOut } from './leftOut.js';
-export { countOf, linesOf } from './lines.js';
+export { countOf, inFull, linesOf } from './lines.js';
 export { amountOf, digitsApart, digitsOf, unknownLines, wordFor } from './numbers.js';

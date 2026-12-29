@@ -30,6 +30,10 @@
     "./ai-judge": {
       "types": "./dist/aiJudge/index.d.ts",
       "default": "./dist/aiJudge/index.js"
+    },
+    "./talk": {
+      "types": "./dist/talk/index.d.ts",
+      "default": "./dist/talk/index.js"
     }
   },
   "files": ["dist"],
