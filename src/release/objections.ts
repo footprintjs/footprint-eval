@@ -20,13 +20,13 @@ const notRead = ({ refused }: Verdicts, whose: string): readonly string[] => ref
 const notJudged = (cases: readonly CaseResult[]): readonly string[] =>
   cases.flatMap(({ id, runs }) => runs.filter((run) => !isSettled(run)).slice(0, 1).map(({ because, why }) => `${id}: ${because === 'answer-unknown' ? 'the agent was stopped before it was done' : why}`));
 
-/** Every question that may have been better before, once, with the columns in which that is so. */
+/** Every question that may have been better before, once, with the columns in which that is so. `also in`: its answers or crashes may have been better too. */
 const unsureIn = (moves: readonly Moved[]): readonly string[] => {
   const unsure = moves.filter(({ way }) => way === 'unsure');
   return [...new Set(unsure.map(idOf))].map((id) => {
     const mine = unsure.filter((one) => one.id === id);
     const columns = [...new Set(mine.flatMap(({ about }) => ('name' in about ? [about.name] : [])))];
-    return `${named({ id, mayBeChance: mine.every(({ mayBeChance }) => mayBeChance) })}${columns.length < 1 ? '' : ` in ${columns.join(' and ')}`}`;
+    return `${named({ id, mayBeChance: mine.every(({ mayBeChance }) => mayBeChance) })}${columns.length < 1 ? '' : `${mine.some(({ about }) => !('name' in about)) ? ', also' : ''} in ${columns.join(' and ')}`}`;
   });
 };
 

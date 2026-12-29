@@ -214,6 +214,9 @@ describe('what a column says about a run without a whole answer excuses nothing'
     };
     const maybe = '1 question may have been better before, because not every old run got a verdict: a';
     expect(await why(['good', 'bad', 'x', 'breaks'], ['good', 'bad', 'x'], ['one', 'two'])).toEqual([`${maybe} (may be chance) in one and two`]);
+    // Its answers may have been better too, and not only what the column says about them.
+    const versions = { cases: [known('a')], before: [...await runsOf({ a: ['a good', 'a bad'] }), ...cut(await runsOf({ a: ['a good', 'a good'] }))], after: await runsOf({ a: ['a good', 'a bad'] }), strategies: [reads] };
+    expect((await mayRelease(await compareVersions(versions), { columns })).why).toEqual(['1 question may have been better before, because not every old run got a verdict: a (may be chance), also in reads']);
     const many = (what: string, times: number): readonly string[] => Array.from({ length: times }, () => what);
     expect(await why(['bad', 'x', ...many('breaks', 18)], [...many('bad', 18), 'x', 'x'], ['one'])).toEqual([`${maybe} in one`]);
   });
