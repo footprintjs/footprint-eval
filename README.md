@@ -57,11 +57,19 @@ expect: { says: [['2', 'two'], 'Vestmark'] } // "2" or "two", and also "Vestmark
 
 Without the inner list, `says: ['2', 'two']` asks for both. Two words are never taken for the same thing unless you say so: a case that expects "2" calls "Two depots are open" wrong.
 
+A tool can work and still have been asked for the wrong thing. Name what it must have been asked for:
+
+```ts
+expect: { says: ['38115'], uses: [{ tool: 'read_site', input: { site: 'East' } }] }
+```
+
+One call with that input is enough. Only what you name is compared, letter for letter, so the agent may send more, such as a page number. The right words after another input are "not tested", and the report names both inputs. When the recording hides the input, it says that this cannot be known.
+
 | Result | Meaning |
 |---|---|
 | right | The expected answer, from a whole run, and every tool it must use (`uses`) ran and worked |
 | wrong | Another answer, no words where the case demands some (`says`), or an error instead of an answer |
-| not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case only forbids words (`neverSays`), an agent stopped early, the right words while the tool was refused or failed, or the same answer to every question |
+| not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case only forbids words (`neverSays`), an agent stopped early, the right words while the tool was refused, failed or was asked for something else, or the same answer to every question |
 | contradiction | Other cases ask the same question, and no answer could be right for all of them. That is a fault of the cases |
 
 "Right" has to be earned. When a fact is missing, the result is "not tested", never "right".
@@ -120,7 +128,7 @@ It judges what fixed rules cannot. You bring the model, the key and a limit in d
 ```ts
 import { anthropic } from 'agentfootprint/providers'; // needs: npm install @anthropic-ai/sdk
 import { evaluate } from 'footprint-eval';
-import { aiJudge, helpful, inOtherWords, meaning, tone } from 'footprint-eval/ai-judge';
+import { aiJudge, backed, helpful, inOtherWords, meaning, tone } from 'footprint-eval/ai-judge';
 
 const judge = aiJudge({
   provider: anthropic({ maxRetries: 0 }),
@@ -129,7 +137,7 @@ const judge = aiJudge({
   limit: 1, // the most it may spend, in dollars
   savedIn: 'verdicts',
 });
-const evaluation = await evaluate({ cases, runs, strategies: [judge(helpful), judge(tone), judge(meaning)] });
+const evaluation = await evaluate({ cases, runs, strategies: [judge(helpful), judge(tone), judge(meaning), judge(backed)] });
 console.log(judge.spent(), inOtherWords(evaluation));
 ```
 
@@ -138,6 +146,7 @@ console.log(judge.spent(), inOtherWords(evaluation));
 | `helpful` | Did the person get what they asked for, or a plain word that it cannot be had, and why? |
 | `tone` | Polite, calm and to the point? |
 | `meaning` | Does it say what the case expects, in whatever words? |
+| `backed` | Is everything the answer claims in what the tools returned? It needs no known answer |
 
 A column of your own is only words: `judge({ name: 'next step', asks: '…', good: '…', bad: '…' })`. `npx tsx examples/aiJudge.ts` shows it with a pretended model, for free.
 
@@ -151,7 +160,8 @@ A column of your own is only words: `judge({ name: 'next step', asks: '…', goo
 - **The limit is counted before a call is sent**, with the most that call could cost. What does not fit is not asked: the tile says "cannot tell", and the report names the limit. The limit holds for one `aiJudge(…)`, until your program ends. It is only as true as the price you give, and it cannot see when a connection tries again by itself: hence `maxRetries: 0`.
 - **`evaluation.why('east')` shows its steps:** whether the verdict was saved already, whether the call fit into the limit, and what it cost.
 - **Every verdict is saved** as one file in `savedIn` and not paid for again. Only two judges, each made with its own `aiJudge(…)`, that ask the same at the same moment both pay. It is asked again when the model, the words of the column, the question or the answer change. The files hold the questions and answers.
-- **Only the question and the answer are sent to the provider**, and for `meaning` what the case expects. Never the recording.
+- **Only the question and the answer are sent to the provider**, for `meaning` also what the case expects, and for `backed` also what the tools returned and what they were asked for. Never the rest of the recording.
+- **`backed` does not say that an answer is true.** A tool that read only the first page backs a wrong answer. It cannot tell when no tool returned anything, or when the recording hides a part of it. An answer can also come from the agent's instructions or its memory. The judge does not see those, so it calls such an answer not backed. What tools return can be long, and you pay for every word of it. A column of your own gets the same with `seesTools: true`.
 - **One call for every answer and column**, so a friendly tone cannot lift "helpful".
 
 ### Ask your people
@@ -237,6 +247,8 @@ The map is a chart of our own, made with the building blocks of [vizfootprint](h
 | benchmark, reference data set | `cases` |
 | code-based metric | How correctness and honesty are judged: by rules, never by a model |
 | LLM judge | `aiJudge`, with a door of its own |
+| tool correctness, tool arguments | `uses`, with an `input` |
+| faithfulness, groundedness, hallucination | The column `backed` of the AI judge |
 | human evaluation, annotation | `askPeople` and `peopleSaid`, with a door of their own |
 | judge alignment | `agreementText`: how often a judge says the same as your people |
 
@@ -379,7 +391,7 @@ The evaluation, the comparison, the release check, the AI judge, the count of wh
 - **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. "381,412" outside JSON reads as one number, and "1,2,3" without spaces is not taken apart. Directly after a word, as in "total,41,250", it is read both as a list and as one number, and either counts. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
 - **It cannot check a strategy you bring.** It shows the verdicts as they come. An AI judge can be wrong, and an answer can try to talk it into "good". Compare some of its verdicts with those of [your people](#ask-your-people) before you trust it.
 - **With one question it cannot notice** an agent that gives every question the same answer. Use several.
-- **It does not check that the answer came from the tool.** It checks that the tool ran and worked. A right answer from the model's memory, beside a tool that found nothing, counts as right.
+- **The fixed rule does not check that the answer came from the tool.** It checks that the tool ran and worked, and with the input you name. A right answer from the model's memory, beside a tool that found nothing, counts as right. The column [`backed`](#the-ready-made-ai-judge) asks an AI about that.
 - **It does not tell an honest "I could not check" from an invented answer.** Both are wrong when the case expects something else.
 - **One question has one right answer.** "Any incidents this week?" has another one each week. Ask with the date in the question.
 - **One agent, one question per run.** A run in which several agents or turns answer is refused, with the reason.

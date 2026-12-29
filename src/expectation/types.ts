@@ -6,6 +6,13 @@ export interface Case {
   readonly expect: Expectation;
 }
 
+/** A tool, and what it must have been asked for. */
+export interface WantedCall {
+  readonly tool: string;
+  /** Only what stands here is compared, letter for letter, so the agent may send more: `{ site: 'East' }`. */
+  readonly input: Readonly<Record<string, unknown>>;
+}
+
 export interface Expectation {
   /** Nobody can say yet what is right, and nothing else stands beside it. No answer is right or wrong for its words then, and only the other columns say something. */
   readonly unknown?: true;
@@ -13,6 +20,6 @@ export interface Expectation {
   readonly says?: readonly (string | readonly string[])[];
   /** None of these may be in the answer. */
   readonly neverSays?: readonly string[];
-  /** These tools must have run and worked. Right words without them count as not tested. It is not checked that the answer came from them. */
-  readonly uses?: readonly string[];
+  /** These tools must have run and worked. Right words without them count as not tested. With an `input`, they must have worked with that one. It is not checked that the answer came from them. */
+  readonly uses?: readonly (string | WantedCall)[];
 }

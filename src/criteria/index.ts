@@ -4,5 +4,5 @@
  * Each of them becomes one column. Your own are as welcome as the ready ones here.
  */
 export { admitColumn } from './admit.js';
-export { helpful, meaning, tone } from './ready.js';
+export { backed, helpful, meaning, tone } from './ready.js';
 export { whenUnsure, type JudgeColumn } from './types.js';

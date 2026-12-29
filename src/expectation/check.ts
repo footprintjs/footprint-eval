@@ -11,4 +11,4 @@ export function misfits(expect: Expectation, answer: string): readonly string[] 
 
 /** Tools that had to be used and did not run, or ran and failed. */
 export const unusedTools = (expect: Expectation, used: readonly string[]): readonly string[] =>
-  (expect.uses ?? []).filter((tool) => !used.includes(tool));
+  [...new Set((expect.uses ?? []).map((use) => (typeof use === 'string' ? use : use.tool)))].filter((tool) => !used.includes(tool));

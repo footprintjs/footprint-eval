@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { cases, runsOf } from '../../examples/siteAgent.js';
 import { record } from '../../test/support/agents.js';
-import { meaning } from '../criteria/index.js';
+import { backed, meaning } from '../criteria/index.js';
 import { compareVersions, changesText, evaluate, evaluationText, type Strategy } from '../index.js';
 import { cardsOf } from './cards.js';
 import { FORMAT, type Said } from './file.js';
@@ -174,6 +174,7 @@ describe('the answers that people see', () => {
     ['a column without words', { ask: [{ name: 'x' } as never] }, 'the column "x" needs "asks", in words'],
     ['two columns with one name', { ask: [helpful, { ...tone, name: 'Helpful ' }] }, 'two columns are called "Helpful "'],
     ['a column that compares with the expected answer', { ask: [meaning] }, 'the column "meaning" compares with what the case expects'],
+    ['a column that compares with the tools', { ask: [backed] }, 'the column "backed" compares with what the tools returned'],
   ])('are refused with %s', async (_, wrong, why) => {
     const runs = await runsOf('good');
     expect(() => askPeople({ runs, ask: [helpful], ...wrong })).toThrow(why);

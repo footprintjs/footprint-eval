@@ -25,7 +25,7 @@ export async function lookOnce(desk: Desk, ticket: Ticket, tell: Tell = () => un
 
   let opinion: Opinion | undefined;
   try {
-    const { state: { verdict, why }, tell: story } = await runChart<Said>(lookChart({ comparable: ticket.comparable, findSaved, askChart, orStop }));
+    const { state: { verdict, why }, tell: story } = await runChart<Said>(lookChart({ comparable: ticket.comparable, ...(ticket.whyNot !== undefined && { whyNot: ticket.whyNot }), findSaved, askChart, orStop }));
     for (const line of story('')) tell(line);
     rethrow();
     if (verdict !== undefined && why !== undefined) opinion = { verdict, why };

@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+
+import { fitOf, inputFit } from './input.js';
+
+const east = { tool: 'read_site', input: { site: 'East' } };
+const uses = [{ tool: 'read_site', input: { site: 'East' } }];
+
+describe('one input against another', () => {
+  it.each([
+    [{ site: 'East' }, { site: 'East', page: 2 }, 'yes'],
+    [{ site: 'East' }, { site: 'North' }, 'other'],
+    [{ site: 'East' }, { site: 'east' }, 'other'],
+    [{ site: 'East' }, { page: 2 }, 'other'],
+    [{ page: 2 }, { page: '2' }, 'other'],
+    [{ where: { site: 'East' } }, { where: { site: 'East', deep: true } }, 'yes'],
+    [{ where: { site: 'East' } }, { where: 'East' }, 'other'],
+    [{ sites: ['East', 'West'] }, { sites: ['East', 'West'] }, 'yes'],
+    [{ sites: ['East'] }, { sites: ['East', 'West'] }, 'other'],
+    [{ sites: ['East'] }, { sites: 'East' }, 'other'],
+    [{ until: null }, { until: null }, 'yes'],
+    [{ site: 'East' }, '[REDACTED]', 'not known'],
+    [{ site: 'East' }, { site: '[REDACTED]' }, 'not known'],
+    [{ site: 'East' }, { site: 'East', key: '[REDACTED]' }, 'yes'],
+    [{ site: 'East' }, { '[REDACTED]': '[REDACTED]' }, 'not known'],
+    [{ site: 'East' }, { 'site': 'North', '[REDACTED]': 'x' }, 'other'],
+    [{ sites: ['East'] }, { sites: ['[REDACTED]'] }, 'not known'],
+    [{ toString: 'x' }, {}, 'other'],
+    [{ site: 'East' }, null, 'other'],
+    // One part is surely another one, so what is hidden cannot save it.
+    [{ site: 'East', page: 1 }, { site: '[REDACTED]', page: 2 }, 'other'],
+  ])('%j and %j: %s', (wanted, given, fit) => expect(fitOf(wanted, given)).toBe(fit));
+});
+
+describe('all calls of a run', () => {
+  it('says nothing when the case names no input', () => {
+    expect(inputFit({ says: ['x'] }, [east])).toBeUndefined();
+    expect(inputFit({ uses: ['read_site'] }, [east])).toBeUndefined();
+  });
+  it('is content with one call that fits, whatever else was asked', () => expect(inputFit({ uses }, [{ tool: 'read_site', input: { site: 'North' } }, east])).toMatchObject({ fit: 'yes' }));
+  it('names both inputs when none fits, and not a long list', () => {
+    const calls = ['A', 'B', 'B', 'C', 'D', 'E'].map((site) => ({ tool: 'read_site', input: { site } }));
+    expect(inputFit({ uses }, calls)).toEqual({ fit: 'other', why: 'read_site ran with {"site":"A"} and {"site":"B"} and {"site":"C"} and 2 more, and not with {"site":"East"}' });
+  });
+  it('does not take the input of another tool', () => expect(inputFit({ uses }, [{ tool: 'other', input: { site: 'East' } }, { tool: 'read_site', input: { site: 'North' } }])).toMatchObject({ fit: 'other' }));
+  it('says that it cannot know when the recording hides it, or does not hold it', () => {
+    for (const input of ['[REDACTED]', undefined]) expect(inputFit({ uses }, [{ tool: 'read_site', input: { site: 'North' } }, { tool: 'read_site', input }])).toEqual({ fit: 'not known', why: 'the recording hides with which input read_site ran' });
+  });
+  it('needs every tool that is named, and tells of the worst', () => {
+    const both = [...uses, { tool: 'add', input: { a: 1 } }];
+    expect(inputFit({ uses: both }, [east, { tool: 'add', input: { a: 1, b: 2 } }])).toMatchObject({ fit: 'yes' });
+    expect(inputFit({ uses: both }, [{ tool: 'read_site', input: '[REDACTED]' }, { tool: 'add', input: { a: 2 } }])).toEqual({ fit: 'other', why: 'add ran with {"a":2}, and not with {"a":1}' });
+  });
+});

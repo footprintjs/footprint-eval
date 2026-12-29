@@ -10,6 +10,17 @@ const isBag = (value: unknown): boolean => typeof value === 'object' && value !=
 const isPhrase = (one: unknown): boolean => typeof one === 'string' && one.trim() !== '';
 /** Copied first, because `every` passes over the holes in a list. */
 const isListOf = (good: (one: unknown) => boolean, value: unknown): value is readonly unknown[] => Array.isArray(value) && [...value].every(good);
+/** Values that a JSON file can hold. Anything else, such as a date, could never be equal to what a recording holds. */
+function isJson(one: unknown): boolean {
+  if (one === null || typeof one === 'string' || typeof one === 'boolean' || Number.isFinite(one)) return true;
+  if (Array.isArray(one)) return [...one].every(isJson);
+  return isBag(one) && [Object.prototype, null].includes(Object.getPrototypeOf(one) as null) && Object.values(one as object).every(isJson);
+}
+const isUse = (one: unknown): boolean => {
+  if (!isBag(one)) return isPhrase(one);
+  const { tool, input, ...rest } = one as Readonly<Record<string, unknown>>;
+  return isPhrase(tool) && isBag(input) && isJson(input) && Object.keys(input as object).length > 0 && Object.keys(rest).length === 0;
+};
 const isWanted = (one: unknown): boolean => isPhrase(one) || (isListOf(isPhrase, one) && one.length > 0);
 
 /** A misspelled word such as `neverSay` would be a check that silently never runs. */
@@ -48,7 +59,8 @@ function admit(one: Case): Case {
     return { id, question, expect: { unknown } };
   }
   if (says !== undefined && !isListOf(isWanted, says)) throw new InvalidCaseError(`case "${id}": says is a list of words, or of lists such as ["2", "two"], where one is enough`);
-  if (![neverSays, uses].every((list) => list === undefined || isListOf(isPhrase, list))) throw new InvalidCaseError(`case "${id}": neverSays and uses are lists of words`);
+  if (neverSays !== undefined && !isListOf(isPhrase, neverSays)) throw new InvalidCaseError(`case "${id}": neverSays is a list of words`);
+  if (uses !== undefined && !isListOf(isUse, uses)) throw new InvalidCaseError(`case "${id}": uses is a list of tools, each by its name or as { tool: 'read_site', input: { site: 'East' } }`);
   if (!says?.length && !neverSays?.length) throw new InvalidCaseError(`case "${id}" expects nothing of the answer, so every answer would be right`);
   if (contradictsItself(one)) throw new InvalidCaseError(`case "${id}" says and never says the same thing, so no answer could be right`);
   return {
@@ -57,7 +69,7 @@ function admit(one: Case): Case {
     expect: {
       ...(says && { says: says.map((wanted) => (typeof wanted === 'string' ? wanted : [...wanted])) }),
       ...(neverSays && { neverSays: [...neverSays] }),
-      ...(uses && { uses: [...uses] }),
+      ...(uses && { uses: structuredClone(uses) }),
     },
   };
 }

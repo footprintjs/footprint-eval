@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { finalText } from './answer.js';
 import { isHidden } from './hidden.js';
-import { toolCalls, toolsThatWorked } from './tools.js';
+import { toolCalls, toolsThatWorked, workedCalls } from './tools.js';
 
 describe('the model’s own words', () => {
   it.each([
@@ -24,6 +24,16 @@ describe('tools that worked', () => {
   it.each([{}, { entered: true }, { status: 'success' }])('count when they end with %j', (end) => expect(toolsThatWorked(call(end))).toEqual(['look']));
   it.each([{ error: true }, { entered: false }, { notExecuted: true }, { notDispatched: { reason: 'paused' } }, { status: 'failure' }, { status: 'a new word' }])('do not count when they end with %j', (end) =>
     expect(toolsThatWorked(call(end))).toEqual([]));
+});
+
+describe('what a tool was asked for, and what it gave back', () => {
+  const start = (id: string, args?: unknown) => ({ type: 'agentfootprint.stream.tool_start', payload: { toolCallId: id, toolName: 'look', args } });
+  const end = (id: string, more: object) => ({ type: 'agentfootprint.stream.tool_end', payload: { toolCallId: id, ...more } });
+  it('is there for every call that worked, and for no other', () =>
+    expect(workedCalls([start('1', { site: 'East' }), start('2', { site: 'West' }), end('2', { result: 5 }), end('1', { result: 'no power', error: true }), start('3', { site: 'North' })])).toEqual([{ tool: 'look', input: { site: 'West' }, returned: 5 }]));
+  it('belongs to the newest call when a model numbers its calls anew', () =>
+    expect(workedCalls([start('1', 'a'), end('1', { result: 1 }), start('1', 'b'), end('1', { result: 2 })])).toEqual([{ tool: 'look', input: 'a', returned: 1 }, { tool: 'look', input: 'b', returned: 2 }]));
+  it('is left out where the recording does not hold it', () => expect(workedCalls([start('1'), end('1', {})])).toEqual([{ tool: 'look' }]));
 });
 
 describe('every call of a tool', () => {
