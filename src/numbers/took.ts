@@ -40,8 +40,12 @@ const allIn = (tokens: ModelStep['tokens']): number | undefined => tokens && Obj
 /** Leaves out what is not known, so that nobody takes it for a number. */
 const known = <Bag extends Readonly<Record<string, unknown>>>(bag: Bag) => Object.fromEntries(Object.entries(bag).filter(([, value]) => value !== undefined)) as { [Key in keyof Bag]?: Exclude<Bag[Key], undefined> };
 
-/** How long the run went on, also without an answer: until the last thing that is recorded. */
-const lastedIn = ({ recording: { events } }: SavedRun): number => events.reduce((most, { meta }) => Math.max(most, isCount(meta?.runOffsetMs) ? meta.runOffsetMs : 0), 0) / 1000;
+/** How long the run went on, also without an answer: until the last thing that is recorded. The clock of a run starts again after a wait for a person, and only the time of day knows how long that was. */
+function lastedIn({ recording: { events } }: SavedRun): number {
+  const read = (clock: 'runOffsetMs' | 'wallClockMs'): readonly number[] => events.flatMap(({ meta }) => (isCount(meta?.[clock]) ? [meta[clock]] : []));
+  const times = read('wallClockMs');
+  return read('runOffsetMs').reduce((most, one) => Math.max(most, one), (times.at(-1) ?? 0) - (times[0] ?? 0)) / 1000;
+}
 
 /** How long the run took until its answer, by AgentFootprint's own clock. */
 function secondsOf({ recording: { events } }: SavedRun): number | undefined {

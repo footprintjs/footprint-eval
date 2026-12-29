@@ -37,8 +37,8 @@ Types: [`Version`](data.ts), [`Board`](serve.ts)
 - **`layoutOf`** ([layout.ts](layout.ts)): Where everything on the verdict map goes, for the room there is.
 - **`nextTile`** ([layout.ts](layout.ts)): Where an arrow key leads: to the next tile in that direction, over empty places, or nowhere.
 - **`mapOf`** ([map.ts](map.ts)): All questions of all versions, the ones with the most objections first.
-- **`numbersIn`** ([numbers.ts](numbers.ts)): One row for every version that was counted, or nothing when none was.
-- **`pageTook`** ([numbers.ts](numbers.ts)): What one run took.
+- **`numbersIn`** ([numbers.ts](numbers.ts)): One row for every version, or nothing when none was counted.
+- **`pageTook`** ([numbers.ts](numbers.ts)): What one run took, or at least what is known of it.
 - **`plain`** ([version.ts](version.ts)): Written out as in the text report, because on the page these words share a line with our own sentences.
 - **`worseIn`** ([version.ts](version.ts)): The questions that broke since the first version.
 - **`versionOf`** ([version.ts](version.ts)): One version as the page shows it, with the questions that need a person first.

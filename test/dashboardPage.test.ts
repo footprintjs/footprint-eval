@@ -57,6 +57,12 @@ describe.runIf(chromePath !== undefined)('in a real Chrome', () => {
     expect(await tab.pressed()).toContain('New');
   });
 
+  it('keeps the cost in sight when every number has a long word below it', async () => {
+    await tab.run(`document.querySelectorAll('.numbers tbody tr:last-child td').forEach((cell) => { cell.innerHTML = '7,250<b class="word">fewer model calls in 11 of 12 questions</b>'; })`);
+    expect(await tab.run(`document.querySelectorAll('.numbers .word').length`)).toBe(7);
+    expect(await tab.run(`document.querySelector('.numbers table').getBoundingClientRect().width`)).toBeLessThan(1000);
+  });
+
   it('opens the steps of a run, and asks the network for nothing', async () => {
     await tab.run(`document.querySelector('.steps summary').click()`);
     expect(await tab.run(`[...document.querySelectorAll('.steps li')].map((one) => one.querySelector('b').textContent)`)).toEqual(['model', 'read_site', 'model']);

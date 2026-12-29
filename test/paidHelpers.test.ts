@@ -5,6 +5,7 @@ import { defineMemory, factPipeline, InMemoryStore, llmFactExtractor, MEMORY_STR
 import { describe, expect, it } from 'vitest';
 
 import { saved } from '../examples/saved.js';
+import { pageTook } from '../src/dashboard/numbers.js';
 import { numbersIn, one, provider, question, record, uncounted } from './support/paying.js';
 
 describe('a paid call that is easy to miss', () => {
@@ -54,5 +55,7 @@ describe('a paid call that is easy to miss', () => {
     expect(numbers).toMatchObject({ dollars: { together: expect.closeTo(one, 12), isAll: false } });
     expect(numbers).not.toHaveProperty('modelCalls');
     expect(numbers.notKnown).toEqual([{ what: expect.stringContaining('facts were drawn out for a memory'), runs: 1 }]);
+    // Two were asked, and the recording shows one.
+    expect(pageTook(numbers.runs[0]!).sum).toMatch(/^[\d.]+ s, at least 1 model call, 0 tool calls, at least [\d.]+ dollars$/);
   });
 });

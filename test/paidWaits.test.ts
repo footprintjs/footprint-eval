@@ -23,13 +23,14 @@ type Mode = 'dynamic' | 'dynamic-whole-pass';
 const agentOf = (provider: LLMProvider, reactMode: Mode = 'dynamic') => Agent.create({ provider, model: 'cheap', reactMode, maxIterations: 9 }).system('Use the tools.').tool(ask).tool(find);
 type Built = ReturnType<ReturnType<typeof agentOf>['build']>;
 
-/** Records a run until it waits, ends or breaks off. With an answer it goes on after the wait. */
-async function numbersOf(agent: Built, answer?: string) {
+/** Records a run until it waits, ends or breaks off. With an answer it goes on after the wait, which takes so many milliseconds. */
+async function numbersOf(agent: Built, answer?: string, wait = 0) {
   const recorder = recordRun(agent as unknown as Parameters<typeof recordRun>[0]);
   const ids: string[] = [];
   agent.on('agentfootprint.agent.run_configured', ({ meta }) => ids.push(meta.runId));
   const first = await agent.run({ message: question }).catch(() => undefined);
-  if (answer !== undefined && typeof first === 'object' && 'checkpoint' in first) await agent.resume(first.checkpoint, answer);
+  if (wait > 0) await new Promise((go) => setTimeout(go, wait));
+  if (answer !== undefined && typeof first === 'object' && 'checkpoint' in first) await agent.resume(first.checkpoint, answer).catch(() => undefined);
   const recording = JSON.parse(JSON.stringify(buildRecordingEnvelope(recorder, { run: { complete: true, runId: ids.at(-1)! } }))) as unknown;
   recorder.stop();
   return numbersIn(recording);
@@ -43,6 +44,15 @@ const paid = () => {
   }) as Classifier['classify'] };
   return own;
 };
+
+it('counts the time that a run waited for a person, also when it breaks off or waits again after that', async () => {
+  for (const [tools, breaks] of [[['ask'], false], [['ask'], true], [['ask', 'ask'], false]] as const) {
+    const { seconds, atLeast } = (await numbersOf(agentOf(calling(tools, breaks)).build(), 'yes', 200)).runs[0]!;
+    expect(seconds === undefined).toBe(breaks || tools.length > 1);
+    // A timer may ring a moment too early.
+    expect(seconds ?? atLeast?.seconds).toBeGreaterThan(0.195);
+  }
+});
 
 describe('a skill that was chosen before the agent waited for a person', () => {
   const skill = (id: string) => defineSkill({ id, description: `Answers about ${id}`, body: `Answer about ${id}.` });

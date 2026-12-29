@@ -25,11 +25,13 @@ export const amountOf = (what: Measure, value: number, digits = 3): string => `$
 /**
  * `slower`, `cheaper` and so on, but only when luck would rarely make such a difference. Otherwise nothing, because a word would be too much.
  * When the numbers that stand beside it say the opposite, because one run hung, it also says in how many questions it is so.
+ * `beside`: the numbers of each version by itself, when those stand there. They hold every question, so it says the same when the change leaves some out.
  */
-export function wordFor({ what, change, mayBeChance, questions, before, after }: NumberChange, [old, now]: readonly [number | undefined, number | undefined] = [before, after]): string | undefined {
+export function wordFor({ what, change, mayBeChance, questions, leftOut, before, after }: NumberChange, beside?: readonly [number | undefined, number | undefined]): string | undefined {
   if ((change !== 'more' && change !== 'less') || mayBeChance) return undefined;
-  const isBeside = old === undefined || now === undefined || (change === 'more' ? now > old : now < old);
-  return isBeside || questions === undefined ? names[what][change] : `${names[what][change]} in ${String(questions.thisWay)} of ${countOf(questions.of, 'question')}`;
+  const [old, now] = beside ?? [before, after];
+  const agrees = old === undefined || now === undefined || (change === 'more' ? now > old : now < old);
+  return (agrees && (beside === undefined || leftOut === undefined)) || questions === undefined ? names[what][change] : `${names[what][change]} in ${String(questions.thisWay)} of ${countOf(questions.of, 'question')}`;
 }
 
 /** What is not known, and in how many runs. */
@@ -50,7 +52,7 @@ export function numberLines(numbers: Numbers | undefined, whose = ''): readonly 
 
 /** One line for all changes of a kind. It says which questions the numbers in it are silent about, and those that are silent about fewer get a line of their own. */
 const line = (title: string, some: readonly NumberChange[], say: (one: NumberChange) => string): readonly string[] =>
-  [...new Set(some.map(({ leftOut }) => leftOut))].map((left) => `${title}${left === undefined ? '' : `, without ${countOf(left, 'question')} that a version never answered`}: ${some.filter(({ leftOut }) => leftOut === left).map(say).join('; ')}`);
+  [...new Set(some.map(({ leftOut }) => leftOut))].map((left) => `${title}${left === undefined ? '' : `, without ${countOf(left, 'question')} of which a version has no finished run`}: ${some.filter(({ leftOut }) => leftOut === left).map(say).join('; ')}`);
 
 /** What the new version takes more or less of, the clear differences first. */
 export function shiftLines(changes: readonly NumberChange[] | undefined): readonly string[] {
