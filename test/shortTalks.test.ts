@@ -105,9 +105,25 @@ describe('an agent without its honesty layers', () => {
   });
   it('is not believed about its turns when its memory cannot find the conversation, because nobody gave that a name', async () => {
     const forgetful = agentOf((agent) => agent.memory(messages(new InMemoryStore())).window(tokenBudget({ thresholdTokens: 20, keepRecentTurns: 2 })).answerLayer(false));
-    const { runs } = await hold({ agent: forgetful as never, person: script([east, west, again, north]) });
-    expect(runs).toHaveLength(4);
+    const runs: unknown[] = [];
+    for (const [at, message] of [east, west, again, north].entries()) runs.push(await recorded(forgetful, () => (at === 0 ? forgetful.run({ message }) : forgetful.followUp(message))));
     expect(await resultsOf(runs, north, '41250', [again], undefined, [east, west, again], [])).toEqual(Array.from({ length: 4 }, () => 'not tested'));
+  });
+});
+
+describe('talk gives every talk a name of its own', () => {
+  const shortening = () => agentOf((agent) => agent.window(slidingWindow({ maxMessages: 4, keepRecentTurns: 2 } as never)));
+  it('so every turn is known, also when the agent has taken the first ones out', async () => {
+    const { runs } = await hold({ agent: shortening() as never, person: script([east, west, again, north]) });
+    expect(JSON.stringify(runs[3])).toContain('[dropped history');
+    expect(await resultsOf(runs, north, '41250', undefined, [east, west, again], [again], [])).toEqual(['right', 'right', 'not tested', 'not tested']);
+  });
+  it('and two talks of one agent with a memory stay apart', async () => {
+    const agent = agentOf((one) => one.memory(messages(new InMemoryStore())));
+    const [first, second] = [await hold({ agent: agent as never, person: script([east]) }), await hold({ agent: agent as never, person: script([west, north]) })];
+    expect(beforeOf([...second.runs, ...first.runs], west)).toEqual([]);
+    expect(beforeOf([...first.runs, ...second.runs], north)).toEqual([{ question: west, answer: 'It is at 72604.' }]);
+    expect(JSON.stringify(second.runs)).not.toContain(east);
   });
 });
 

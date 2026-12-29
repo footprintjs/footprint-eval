@@ -20,8 +20,10 @@ export async function talk({ agent, person, atMost = 10, ...rest }: { readonly a
   const [{ talkChart }, { runChart }, { recorded }] = await Promise.all([import('./chart.js'), import('../running/index.js'), import('./recorded.js')]);
   const runs: unknown[] = [];
   let isFirst = true;
+  // Without a name, the files of an agent that shortens its conversations could not be put together, and its memory would not find the turns before.
+  const identity = { conversationId: `talk-${crypto.randomUUID()}` };
   const answerTo = async (question: string) => {
-    const { file, ...answer } = await recorded(agent, () => (isFirst ? agent.run({ message: question }) : agent.followUp(question)));
+    const { file, ...answer } = await recorded(agent, () => (isFirst ? agent.run({ message: question, identity }) : agent.followUp(question)));
     isFirst = false;
     if (file !== undefined) runs.push(file);
     return answer;

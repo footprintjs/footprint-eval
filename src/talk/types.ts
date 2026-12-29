@@ -11,7 +11,7 @@ export interface Person {
 
 /** An agent of AgentFootprint. `followUp` goes on with the conversation. */
 export interface TalkingAgent {
-  run(input: { message: string }): Promise<unknown>;
+  run(input: { message: string; identity?: { conversationId: string } }): Promise<unknown>;
   followUp(message: string): Promise<unknown>;
 }
 
