@@ -35,8 +35,8 @@ export function withBefore(runs: readonly SavedRun[]): readonly SavedRun[] {
   return placed.map(({ run, turn, talk }) => {
     if (turn === undefined) return run;
     const elsewhere = (number: number): readonly SavedRun[] => (talk === undefined ? [] : (at.get(nameOf(talk, number)) ?? []));
-    // Two questions with one number, or a first turn that was reminded of something: then a turn before it was not counted.
-    const isTooLow = turn.is === 'may be too low' && ((turn.number === 1 && turn.wasReminded) || elsewhere(turn.number).some(({ question }) => question !== run.question));
+    // A first turn that was reminded of something, or two questions with one number: then a turn before it was not counted.
+    const isTooLow = (turn.number === 1 && turn.wasReminded) || (turn.is === 'may be too low' && elsewhere(turn.number).some(({ question }) => question !== run.question));
     if (turn.is === 'says nothing' || isTooLow || turn.number > longestTalk) return { ...run, before: [undefined] };
     const told = turnsIn(run.recording)?.slice(0, -1).map((one) => saidIn(one, turn.mayBeShort));
     const before = told ?? Array.from({ length: turn.number - 1 }, (_, i) => agreed(elsewhere(i + 1)));

@@ -31,6 +31,8 @@ const worked: readonly unknown[] = [undefined, 'success', 'partial', 'absent'];
 export function earlierCalls(recording: Recording): readonly WorkedCall[] | undefined {
   const turns = turnsIn(recording)?.slice(0, -1);
   if (turns === undefined || (turns.length > 0 && turnOf(recording)!.mayBeShort)) return undefined;
+  // Without its honesty layers, AgentFootprint does not write down which of them reached the agent.
+  if (turns.flat().some(({ toolName, toolResultExecution }) => typeof toolName === 'string' && toolResultExecution === undefined)) return undefined;
   const asked = new Map<unknown, unknown>();
   return turns.flat().flatMap(({ toolCalls, toolCallId, toolName, toolResultExecution, outcome, content }): WorkedCall[] => {
     if (Array.isArray(toolCalls)) for (const { id, args } of toolCalls.map(bag)) asked.set(id, args);

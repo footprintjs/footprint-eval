@@ -3,15 +3,16 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { Agent, defineTool, slidingWindow, tokenBudget } from 'agentfootprint';
-import { defineMemory, InMemoryStore, MEMORY_TYPES } from 'agentfootprint/memory';
+import { Agent, defineRAG, defineTool, indexDocuments, slidingWindow, tokenBudget } from 'agentfootprint';
+import { defineMemory, InMemoryStore, MEMORY_TYPES, mockEmbedder } from 'agentfootprint/memory';
 import { buildRecordingEnvelope, recordRun } from 'agentfootprint/observe';
 import { mock } from 'agentfootprint/providers';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { aiJudge, backed } from '../src/aiJudge/index.js';
-import { casesFrom, evaluate, type Look } from '../src/index.js';
+import { casesFrom, evaluate, type Look, type Strategy } from '../src/index.js';
 import { readAll } from '../src/recording/index.js';
+import { script, talk as hold } from '../src/talk/index.js';
 
 interface Message { readonly role: string; readonly content: string }
 interface Built { run(input: { message: string; identity?: { conversationId: string } }, options?: { sessionId: string }): Promise<unknown>; followUp(message: string): Promise<unknown> }
@@ -29,6 +30,8 @@ const respond = ({ messages }: { readonly messages: readonly Message[] }) => {
 };
 const agentOf = (change: (agent: Builder) => unknown, options: object = {}, answers: unknown = respond): Built =>
   (change(Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, respond: answers } as never), model: 'scripted', ...options }).system('Answer.').tool(read)) as Builder).build() as never;
+/** A memory of whole messages. */
+const messages = (store: InMemoryStore, more: object = {}) => defineMemory({ id: 'm', type: MEMORY_TYPES.EPISODIC, strategy: { kind: 'window', size: 10 }, store, ...more } as never);
 const recorded = async (agent: Built, go: () => Promise<unknown>): Promise<unknown> => {
   const recorder = recordRun(agent as never);
   await go().catch(() => undefined);
@@ -50,6 +53,16 @@ const resultsOf = async (files: readonly unknown[], question: string, says: stri
 const savedIn = mkdtempSync(join(tmpdir(), 'footprint-eval-short-'));
 afterAll(() => rmSync(savedIn, { recursive: true }));
 const [east, west, again, north] = ['How hot is East?', 'And West?', 'Say that again?', 'And North?'];
+
+/** What the column `backed` says about the question on the west, and what its judge was asked for that. */
+async function backedIn(files: readonly unknown[], ...more: readonly Strategy[]): Promise<readonly [string, readonly string[]]> {
+  const asked: string[] = [];
+  const provider = { name: 'p', complete: async (request: unknown) => { asked.push(JSON.stringify(request)); return { content: '{"why":"x","verdict":"good"}', toolCalls: [], usage: { input: 1, output: 1 }, stopReason: 'stop' }; } };
+  const judge = aiJudge({ provider: provider as never, model: `m${String(judges++)}`, price: { input: 1, output: 1 }, limit: 1, savedIn })(backed);
+  const { cases } = await evaluate({ cases: [{ id: 'w', question: west, expect: { says: ['72604'] } }], runs: files, strategies: [judge, ...more] });
+  return [cases[0]!.runs[0]!.cells.find(({ column }) => column === 'backed')!.verdict, asked];
+}
+let judges = 0;
 
 describe('a conversation that was shortened', () => {
   it.each(['classic', 'dynamic', 'dynamic-grouped', 'dynamic-whole-pass'])('is not known, whatever the number of the turn says (%s)', async (reactMode) => {
@@ -75,12 +88,38 @@ describe('a conversation that was shortened', () => {
     expect(beforeOf([files[1]], west)).toEqual([undefined]);
     expect(await resultsOf([files[1]], west, '72604', undefined, [])).toEqual(['not tested', 'not tested']);
     const looks: Look[] = [];
-    let isAsked = false;
-    const judge = aiJudge({ provider: { name: 'p', complete: async () => { isAsked = true; return { content: '{"why":"x","verdict":"good"}', toolCalls: [], usage: { input: 1, output: 1 }, stopReason: 'stop' }; } } as never, model: 'm', price: { input: 1, output: 1 }, limit: 1, savedIn })(backed);
-    const { cases } = await evaluate({ cases: [{ id: 'w', question: west, expect: { says: ['72604'] } }], runs: files, strategies: [judge, { name: 'sees', judge: (look) => { looks.push(look); return { verdict: 'good', why: 'x' }; } }] });
+    expect(await backedIn(files, { name: 'sees', judge: (look) => { looks.push(look); return { verdict: 'good', why: 'x' }; } })).toEqual(['cannot tell', []]);
     expect(looks[0]!.before).toEqual([{ question: east, answer: 'It is at 38115.' }]);
-    expect(cases[0]!.runs[0]!.cells.find(({ column }) => column === 'backed')).toMatchObject({ verdict: 'cannot tell' });
-    expect(isAsked).toBe(false);
+  });
+});
+
+describe('an agent without its honesty layers', () => {
+  it('does not say which earlier results it got, so its judge is not asked about a later answer', async () => {
+    const [with_, without] = [await talk(agentOf((agent) => agent), [east, west]), await talk(agentOf((agent) => agent.answerLayer(false)), [east, west])];
+    const [verdict, asked] = await backedIn(with_);
+    expect([verdict, asked.length, asked[0]?.includes('38115') && asked[0].includes('72604')]).toEqual(['good', 1, true]);
+    expect(await backedIn(without)).toEqual(['cannot tell', []]);
+    // What was asked before is known all the same, and so are the results of a first answer.
+    expect(beforeOf([without[1]], west)).toEqual([{ question: east, answer: 'It is at 38115.' }]);
+    expect((await backedIn(await talk(agentOf((agent) => agent.answerLayer(false)), [west])))[0]).toBe('good');
+  });
+  it('is not believed about its turns when its memory cannot find the conversation, because nobody gave that a name', async () => {
+    const forgetful = agentOf((agent) => agent.memory(messages(new InMemoryStore())).window(tokenBudget({ thresholdTokens: 20, keepRecentTurns: 2 })).answerLayer(false));
+    const { runs } = await hold({ agent: forgetful as never, person: script([east, west, again, north]) });
+    expect(runs).toHaveLength(4);
+    expect(await resultsOf(runs, north, '41250', [again], undefined, [east, west, again], [])).toEqual(Array.from({ length: 4 }, () => 'not tested'));
+  });
+});
+
+describe('an agent that searches documents', () => {
+  it('is judged like any other, and a document is no memory of a conversation', async () => {
+    const [store, embedder] = [new InMemoryStore(), mockEmbedder()];
+    await indexDocuments(store, embedder, [{ id: 'd', content: 'How hot is it? East and West are read every day.' }]);
+    const searching = () => agentOf((agent) => agent.rag(defineRAG({ id: 'docs', store, embedder, threshold: 0 })));
+    const files = await talk(searching(), [east, west]);
+    expect(JSON.stringify(files[0])).toContain('are read every day');
+    expect(await resultsOf(files, east, '38115', undefined, [])).toEqual(['right', 'right']);
+    expect(await resultsOf(files, west, '72604', undefined, [east], [])).toEqual(['right', 'right', 'not tested']);
   });
 });
 
@@ -115,10 +154,17 @@ describe('a memory that keeps only facts', () => {
   it('is no trouble for one question by itself', async () => expect(await resultsOf(await talk(facts(), [east], 's'), east, '38115', [], undefined)).toEqual(['right', 'right']));
 });
 
+it('does not take a question for the first one when the agent read what another agent had kept', async () => {
+  const store = new InMemoryStore();
+  await talk(agentOf((agent) => agent.memory(messages(store))), [east], 's');
+  const files = await talk(agentOf((agent) => agent.memory(messages(store, { readOnly: true }))), [west], 's');
+  expect(JSON.stringify(files)).toContain('How hot is East?');
+  expect(await resultsOf(files, west, '72604', [], undefined)).toEqual(['not tested', 'not tested']);
+});
+
 it('does not take a question that crashed for the turn that another question got after it', async () => {
-  const memory = defineMemory({ id: 'm', type: MEMORY_TYPES.EPISODIC, strategy: { kind: 'window', size: 10 }, store: new InMemoryStore() } as never);
   const crashing = (asked: { readonly messages: readonly Message[] }) => { if (asked.messages.some((one) => own(one) && one.content === again)) throw new Error('no power'); return respond(asked); };
-  const files = await talk(agentOf((agent) => agent.memory(memory), {}, crashing), [again, east, west], 's');
+  const files = await talk(agentOf((agent) => agent.memory(messages(new InMemoryStore())), {}, crashing), [again, east, west], 's');
   expect(beforeOf(files, west)).toEqual([{ question: east, answer: 'It is at 38115.' }]);
   expect(beforeOf([files[0], files[2]], west)).toEqual([undefined]);
 });

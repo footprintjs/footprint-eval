@@ -27,15 +27,20 @@ export function turnOf({ snapshot, events }: Recording): Turn | undefined {
   if (typeof number !== 'number' || !Number.isInteger(number) || number < 1) return undefined;
   const start = events.find(({ type }) => type === 'agentfootprint.agent.run_configured')?.payload;
   const { window, memories: some } = bag(start);
-  const memories = Array.isArray(some) ? some.filter(isBag) : [];
+  // The documents that an agent can search stand among them, and remember nothing of a conversation.
+  const memories = Array.isArray(some) ? some.filter(isBag).filter(({ flavor }) => flavor !== 'rag') : [];
+  const given = ({ id }: Bag): unknown => state[`memoryInjection_${String(id)}`];
   // Without the event at the start nobody knows how the agent was built.
   const mayBeShort = window !== undefined || start === undefined;
-  // While honesty is checked, the number of the turn before is kept, and this one is never below it.
-  const isKept = memories.some(storesEveryTurn) || (memories.length === 0 && (honestyLayers !== undefined || !mayBeShort || number === 1));
+  // While honesty is checked, or nothing is shortened, this number is never below that of the turn before.
+  const holds = honestyLayers !== undefined || !mayBeShort;
+  // Otherwise only a memory can know better, and only one that found this conversation. Without a name for it, every turn looks like a new one.
+  const found = (one: Bag): boolean => Array.isArray(given(one)) && !isNothing(given(one));
+  const isKept = memories.some((one) => storesEveryTurn(one) && (holds || found(one))) || (memories.length === 0 && (holds || number === 1));
   return {
     number,
     is: isKept ? 'true' : mayBeShort && number > 1 ? 'says nothing' : 'may be too low',
     mayBeShort,
-    wasReminded: !memories.every(({ id }) => isNothing(state[`memoryInjection_${String(id)}`])),
+    wasReminded: !memories.every((one) => isNothing(given(one))),
   };
 }

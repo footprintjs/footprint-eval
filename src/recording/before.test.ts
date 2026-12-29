@@ -70,9 +70,20 @@ describe('the number of a turn', () => {
     const seen = (more: Omit<Told, 'turn'>) => beforeOf([first, run('b', { turn: 2, history: told, window: 'sliding-window', ...more })]);
     expect(seen({})).toEqual([undefined]);
     expect(seen({ state: armed })).toEqual([{ question: 'a', answer: '5' }]);
-    expect(seen({ memories: [episodic], history: [user('b')] })).toEqual([{ question: 'a', answer: '5' }]);
+    // A memory counts only in a conversation that it found.
+    const found = { state: { memoryInjection_m: ['x'] } };
+    expect(seen({ memories: [episodic], history: [user('b')], ...found })).toEqual([{ question: 'a', answer: '5' }]);
+    for (const state of [{ memoryInjection_m: [] }, {}]) expect(seen({ memories: [episodic], history: [user('b')], state })).toEqual([undefined]);
+    expect(seen({ memories: [episodic], history: [user('b')], state: { ...armed, memoryInjection_m: [] } })).toEqual([{ question: 'a', answer: '5' }]);
     expect(beforeOf([run('a', { turn: 1, window: 'sliding-window' })])).toEqual([]);
     expect(beforeOf([run('x', { turn: 1, answer: '5' }), run('b', { turn: 2, answer: '6', window: 'own' }), run('c', { turn: 3 })])).toEqual([{ question: 'x', answer: '5' }, undefined]);
+  });
+  const seenWith = (memory: object) => beforeOf([run('b', { turn: 2, history: told, window: 'own', memories: [memory], state: { memoryInjection_m: ['x'] } })]);
+  it('is not the first one when any memory reminded the agent of something, and documents are no memory', () => {
+    const first = (memory: object) => beforeOf([run('b', { turn: 1, memories: [memory], state: { memoryInjection_m: ['x'] } })]);
+    expect([first(episodic), first({ ...episodic, flavor: 'memory' }), first({ id: 'm', type: 'semantic', strategy: 'top-k', flavor: 'rag' })]).toEqual([[undefined], [undefined], []]);
+    // Nor do they count the turns of an agent that shortens long conversations.
+    expect(seenWith({ id: 'm', type: 'episodic', strategy: 'window', flavor: 'rag' })).toEqual([undefined]);
   });
   it('is right in a first turn without a memory, and wherever nothing is shortened, also when another talk had the same name', () => {
     expect(withBefore([run('a', { turn: 1, answer: '5', window: 'own' }), run('x', { turn: 1, answer: '6', window: 'own' })]).map(({ before }) => before)).toEqual([[], []]);
@@ -122,9 +133,10 @@ describe('what the tools returned before', () => {
   const callsIn = (messages: readonly object[], turn = 2) => earlierCalls(run('b', { turn, history: [user('a'), ...messages, user('b'), tool('9', 'of this turn')] }).recording);
   it('is what the agent got then, with what it had asked for, and nothing of this turn', () =>
     expect(callsIn([says('', [{ id: '1', args: { site: 'East' } }, { id: '2' }]), tool('1', '5'), tool('2', '6')])).toEqual([{ tool: 'look', input: { site: 'East' }, returned: '5' }, { tool: 'look', returned: '6' }]));
-  it.each([[{ toolResultExecution: 'threw', outcome: 'failed' }], [{ toolResultExecution: 'not-entered', outcome: 'refused' }], [{ toolResultExecution: 'returned', outcome: 'failed' }], [{}]])('leaves out one that did not work: %j', (more) => expect(callsIn([tool('1', '5', more)])).toEqual([]));
+  it.each([[{ toolResultExecution: 'threw', outcome: 'failed' }], [{ toolResultExecution: 'not-entered', outcome: 'refused' }], [{ toolResultExecution: 'returned', outcome: 'failed' }]])('leaves out one that did not work: %j', (more) => expect(callsIn([tool('1', '5', more)])).toEqual([]));
   it.each([['partial'], ['absent'], ['success']])('keeps one that worked and says "%s"', (outcome) => expect(callsIn([tool('1', '5', { toolResultExecution: 'returned', outcome })])).toHaveLength(1));
   it('is not known when the file does not hold every turn', () => expect(callsIn([], 3)).toBeUndefined());
+  it('nor when it does not say whether a result reached the agent, as without the honesty layers', () => expect(callsIn([tool('1', '5'), tool('2', '6', {})])).toBeUndefined());
   it('nor in a later turn of an agent that shortens long conversations, because a result may be gone', () => {
     const [state, window] = [{ honestyLayers: { answer: true } }, 'sliding-window'];
     expect(earlierCalls(run('b', { turn: 2, history: [user('a'), user('b')], window, state }).recording)).toBeUndefined();
