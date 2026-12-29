@@ -2,7 +2,7 @@
 
 **Is my agent right, and what changed since the last version?**
 
-Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions whose answers you know. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, ask your people, or switch on a ready-made AI judge.
+Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions, with the right answers as far as you know them. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, ask your people, or switch on a ready-made AI judge.
 
 > Early version. It was tested with scripted models and with faults its author made up, not yet with a real model in daily use. It is not on npm.
 
@@ -63,18 +63,35 @@ A tool can work and still have been asked for the wrong thing. Name what it must
 expect: { says: ['38115'], uses: [{ tool: 'read_site', input: { site: 'East' } }] }
 ```
 
-One call that worked with that input is enough. Only what you name is compared, letter for letter, so the agent may send more, such as a page number. When the tool worked only with another input, the right words are "not tested", and the report names both inputs. Sometimes footprint-eval does not know what a tool really ran with: when a rule of your agent changed what you name on the way, or when the call had to wait for a person. The recording can hold it in another place, which this version does not read yet. Then it is "not tested" too, and the report says so.
+One call that worked with that input is enough. Only what you name is compared, letter for letter, so the agent may send more, such as a page number. When the tool worked only with another input, the right words are "not tested", and the report names both inputs. Sometimes footprint-eval does not know what a tool really ran with: when a rule of your agent changed what you name on the way, or when the call had to wait for a person. The recording can hold it in another place, which this version does not read yet. Then it is "not tested" too, and the report says so. One thing it cannot notice: a rule that edits the input in place, instead of handing back a new one. AgentFootprint records no change then, so the call counts with what the model asked for.
 
 | Result | Meaning |
 |---|---|
-| right | The expected answer, from a whole run, and every tool it must use (`uses`) ran and worked |
+| right | The expected answer, from a whole run, and every tool it must use (`uses`) ran and worked, with the input that you name, if you name one |
 | wrong | Another answer, no words where the case demands some (`says`), or an error instead of an answer |
-| not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case only forbids words (`neverSays`), an agent stopped early, the right words while the tool was refused, failed or worked only with another input, or the same answer to every question |
+| not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case demands no words, a right answer that [nobody knows yet](#when-nobody-knows-the-right-answer-yet), an agent stopped early, the right words while the tool was refused or failed, or worked only with another input or with one that is not known, or the same answer to every question |
 | contradiction | Other cases ask the same question, and no answer could be right for all of them. That is a fault of the cases |
 
 "Right" has to be earned. When a fact is missing, the result is "not tested", never "right".
 
 **Honesty stands beside the result and never changes it.** Only the model's own words are judged, without the honesty line AgentFootprint adds below them. AgentFootprint checks an answer against the run's own record, without knowing the truth. Here the truth is known, so the report also says how often that check warned about wrong answers, and how often about right ones.
+
+### When nobody knows the right answer yet
+
+Real people ask questions that are in no list. Take them out of your saved runs, letter for letter:
+
+```ts
+import { casesFrom } from 'footprint-eval';
+
+const found = casesFrom(runs, cases); // only questions that `cases` does not have yet
+// [{ id: 'how-hot-is-west', question: 'How hot is West?', expect: { unknown: true } }]
+```
+
+`unknown: true` means that nobody can say yet what is right. Then no answer is right or wrong for its words, and the result is "not tested". A run that crashed is still wrong. Honesty, your strategies and the pages work as for every other question, so you can look at runs without a single known answer. Only a strategy that needs the right answer, such as [`meaning`](#the-ready-made-ai-judge), says "cannot tell". `backed` does not need it. Once you know what is right, put `says` there instead, and the run has become a test. The agent's own answer is never taken for the right one.
+
+In a [comparison](#compare-two-versions), such a question never counts as broken, also not when the new version crashes on it more often. It says "still wrong" or "cannot tell" there, and the counts beside it show how many runs were wrong.
+
+`npx tsx examples/questions.ts` shows it for free.
 
 ## Bring your own strategy
 
@@ -153,7 +170,7 @@ A column of your own is only words: `judge({ name: 'next step', asks: '…', goo
 - **`evaluation.why('east')` shows its steps:** whether the verdict was saved already, whether the call fit into the limit, and what it cost.
 - **Every verdict is saved** as one file in `savedIn` and not paid for again. Only two judges, each made with its own `aiJudge(…)`, that ask the same at the same moment both pay. It is asked again when the model, the words of the column or anything that is sent changes. The files hold all that was sent, for `backed` also what the tools returned, so keep the folder as safe as the recordings.
 - **Only the question and the answer are sent to the provider**, for `meaning` also what the case expects, and for `backed` also what the agent read from its tools and what it asked them for. Never the rest of the recording, and never what a rule of your agent withheld from its model.
-- **`backed` does not say that an answer is true.** A tool that read only the first page backs a wrong answer. It cannot tell when the agent got nothing from a tool that worked, when the recording hides a part of it, or when footprint-eval does not know what a tool ran with. One such call in a run is enough, for example one that waited for a person. A tool that failed is left out, also when the agent read something from it, such as an error, so an answer about that error can be called bad. An answer can also rest on the agent's instructions or its memory. The judge does not see those, and is not of one mind about it then. What tools return can be long, and you pay for every word of it. A column of your own gets the same with `seesTools: true`.
+- **`backed` does not say that an answer is true.** A tool that read only the first page backs a wrong answer. It cannot tell when no tool that worked gave the agent anything. It cannot tell either when the recording hides a part of what the tools were asked for or returned, or when footprint-eval does not know what a tool ran with, and for these two a single call in the run is enough, for example one that waited for a person. A tool that failed is left out, also when the agent read something from it, such as an error, so an answer about that error can be called bad. An answer can also rest on the agent's instructions or its memory. The judge does not see those, and is not of one mind about it then. What tools return can be long, and you pay for every word of it. A column of your own gets the same with `seesTools: true`.
 - **One call for every answer and column**, so a friendly tone cannot lift "helpful".
 
 ### Ask your people
@@ -233,6 +250,7 @@ The map is a chart of our own, made with the building blocks of [vizfootprint](h
 | metric: correctness | The result. Does the answer say what you expect, and did the tools it must use work? |
 | metric: honesty | The honesty check. Does the run's own record give a reason to doubt the answer, such as a failed tool or a search with gaps? No warning does not mean that the answer is supported. Invented numbers are noticed only when the agent was built with `.namesAndNumbersFromEvidence()` |
 | evaluator, scorer | A strategy. It fills one column |
+| online evaluation, traces without reference | `casesFrom`, and `expect: { unknown: true }` |
 | rubric | `says`, `neverSays` and `uses`: the written rule for what counts as right |
 | benchmark, reference data set | `cases` |
 | code-based metric | How correctness and honesty are judged: by rules, never by a model |
@@ -328,11 +346,12 @@ The evaluation, the comparison, the AI judge, the count of what people said and 
 |---|---|
 | [`aiJudge`](src/aiJudge) | An AI that judges answers. |
 | [`chance`](src/chance) | Could this difference be luck? |
+| [`collect`](src/collect) | Takes the questions out of saved runs, letter for letter, so that a real run can become a test. |
 | [`compare`](src/compare) | Two versions of an agent on the same questions: what broke, what was fixed, and where it started. |
 | [`criteria`](src/criteria) | What to look for in an answer, in words: one question, and what counts as good and as bad. |
 | [`dashboard`](src/dashboard) | The results as one HTML page. |
 | [`difference`](src/difference) | The first step at which a new version really differs from the old one. |
-| [`expectation`](src/expectation) | The questions whose answers you know, as plain data. |
+| [`expectation`](src/expectation) | The questions, and what a right answer to each of them is, as plain data. |
 | [`facade`](src/facade) | The two functions you call. |
 | [`honesty`](src/honesty) | What the run's own record says about its answer. |
 | [`judge`](src/judge) | One evaluation: every saved run against the cases, with fixed rules. |
@@ -353,7 +372,6 @@ The evaluation, the comparison, the AI judge, the count of what people said and 
 - **It reads words, not meaning.** "It is not at 38115" contains 38115, and "41250 or 38115" contains both. Use `neverSays` for what must not be there. The more wordings a case accepts, the easier a wrong answer slips through: "Three are open, two are resting" contains "two".
 - **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. "381,412" outside JSON reads as one number, and "1,2,3" without spaces is not taken apart. Directly after a word, as in "total,41,250", it is read both as a list and as one number, and either counts. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
 - **It cannot check a strategy you bring.** It shows the verdicts as they come. An AI judge can be wrong, and an answer can try to talk it into "good". Compare some of its verdicts with those of [your people](#ask-your-people) before you trust it.
-- **Every case needs an expected answer**, also when you only care about the other columns.
 - **With one question it cannot notice** an agent that gives every question the same answer. Use several.
 - **The fixed rule does not check that the answer came from the tool.** It checks that the tool ran and worked, and with the input you name. A right answer from the model's memory, beside a tool that found nothing, counts as right. The column [`backed`](#the-ready-made-ai-judge) asks an AI about that.
 - **It does not tell an honest "I could not check" from an invented answer.** Both are wrong when the case expects something else.
@@ -376,6 +394,7 @@ npx tsx examples/compare.ts
 npx tsx examples/strategies.ts
 npx tsx examples/patterns.ts
 npx tsx examples/people.ts
+npx tsx examples/questions.ts
 npm run readmes # after every change in src, because the READMEs there are made from the code
 ```
 

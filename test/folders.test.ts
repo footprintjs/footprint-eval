@@ -27,6 +27,7 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   dashboard: ['judge', 'page', 'report', 'strategy'],
   aiJudge: ['criteria', 'judge', 'recording', 'running', 'strategy'],
   people: ['criteria', 'judge', 'page', 'recording', 'report', 'running', 'strategy'],
+  collect: ['expectation', 'recording'],
   facade: ['compare', 'expectation', 'judge', 'recording', 'report', 'running', 'strategy'],
 };
 const folders = readdirSync(src, { withFileTypes: true }).filter((one) => one.isDirectory()).map(({ name }) => name);

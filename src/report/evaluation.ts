@@ -5,6 +5,7 @@ import { countOf, linesOf } from './lines.js';
 
 /** An evaluation as plain text, the cases that need a person first. */
 export function evaluationText({ cases, columns, counts, honesty, refused, unmatched }: Verdicts): string {
+  const open = cases.flatMap(({ runs }) => runs.filter(({ because }) => because === 'answer-unknown'));
   const order = ['wrong', 'contradiction', 'not tested', 'right'];
   const lines = [...cases]
     .sort((a, b) => order.indexOf(a.result) - order.indexOf(b.result))
@@ -18,6 +19,7 @@ export function evaluationText({ cases, columns, counts, honesty, refused, unmat
     `${countOf(cases.length, 'case')}: ${String(counts.right)} right, ${String(counts.wrong)} wrong, ${String(counts['not tested'])} not tested, ${String(counts.contradiction)} contradicting`,
     ...lines,
     `The honesty check warned about ${String(honesty.warnedWhenWrong)} of ${String(honesty.wrong)} wrong answers and ${String(honesty.warnedWhenRight)} of ${String(honesty.right)} right ones.`,
+    ...(open.length === 0 ? [] : [`It also warned about ${String(open.filter((run) => run.honesty?.warns).length)} of ${countOf(open.length, 'run')} for which nobody has said yet what the right answer is.`]),
     ...columnLines({ columns, cases }),
     ...leftOut({ refused, unmatched }),
   ]);

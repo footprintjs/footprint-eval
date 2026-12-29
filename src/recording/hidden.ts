@@ -9,6 +9,9 @@ function isSigned({ snapshot }: Recording): boolean {
   return Array.isArray(recorders) && recorders.some((one: { readonly id?: unknown } | null) => one?.id === sign);
 }
 
+/** Was a part of the question hidden when the run was saved? */
+export const hidesQuestion = ({ question }: Pick<SavedRun, 'question'>): boolean => question.includes(inItsPlace);
+
 /** Were the contents of this run hidden when it was saved? Then different questions can look the same, and tools can be missing. */
 export const isHidden = ({ question, recording }: Pick<SavedRun, 'question' | 'recording'>, calls: readonly ToolCall[]): boolean =>
   isSigned(recording) || question === inItsPlace || calls.some(({ tool }) => tool === inItsPlace);
