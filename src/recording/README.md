@@ -19,11 +19,13 @@ Uses no other folder. Used by [`compare`](../compare), [`facade`](../facade), [`
 - **`FORMAT`** ([read.ts](read.ts)): The marker `persistRecording` writes.
 - **`readRecording`** ([read.ts](read.ts)): One parsed file from `persistRecording`, read as the facts an evaluation needs, or the reason it cannot be.
 
-Types: [`ModelStep`](steps.ts), [`Step`](steps.ts), [`Tokens`](steps.ts), [`ToolStep`](steps.ts), [`ToolCall`](tools.ts), [`RecordedEvent`](types.ts), [`Recording`](types.ts), [`Refused`](types.ts), [`RefusedWhy`](types.ts), [`SavedRun`](types.ts)
+Types: [`ModelStep`](steps.ts), [`Step`](steps.ts), [`ToolStep`](steps.ts), [`Tokens`](tokens.ts), [`ToolCall`](tools.ts), [`RecordedEvent`](types.ts), [`Recording`](types.ts), [`Refused`](types.ts), [`RefusedWhy`](types.ts), [`SavedRun`](types.ts)
 
 ## What works inside
 
 - **`finalText`** ([answer.ts](answer.ts)): Takes the model's words out of the text the person got.
+- **`isCount`** ([tokens.ts](tokens.ts)): A whole number of something, or a time: never below 0.
+- **`tokensOf`** ([tokens.ts](tokens.ts)): Reads what was counted.
 - **`toolsThatWorked`** ([tools.ts](tools.ts)): The names of the tools that worked, each once.
 - **`didWork`** ([worked.ts](worked.ts)): A tool that was refused, never started, threw, or reported a failure did not work, whatever text it left behind.
 

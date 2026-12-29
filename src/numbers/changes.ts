@@ -1,13 +1,11 @@
 import { shiftMayBeChance } from '../chance/index.js';
-import { allOf, meanOf, middleOf, type Numbers } from './sumUp.js';
-
-/** What is compared between two versions. */
-export type Measure = 'seconds' | 'modelCalls' | 'toolCalls' | 'tokens' | 'dollars';
+import type { Numbers } from './sumUp.js';
+import { byQuestion, typicalOf, type Measure } from './typical.js';
 
 /** One number in both versions. It says nothing about what is right. */
 export interface NumberChange {
   readonly what: Measure;
-  /** The middle run for seconds, and the average for everything else. Only runs that came to an answer, about questions that both versions answered. */
+  /** As in `Numbers`, but only for questions that both versions answered. */
   readonly before?: number;
   readonly after?: number;
   readonly change: 'more' | 'less' | 'same' | 'not known';
@@ -20,17 +18,15 @@ const measures: readonly Measure[] = ['seconds', 'modelCalls', 'toolCalls', 'tok
 const isSame = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.max(a, b);
 
 function changeOf(what: Measure, before: Numbers, after: Numbers): NumberChange {
-  const questions = [...new Set(before.runs.map(({ question }) => question))];
-  const of = ({ runs }: Numbers, question: string) => allOf(runs.filter((run) => run.question === question), what);
-  const both = questions.map((question) => ({ before: of(before, question), after: of(after, question) })).filter((one) => one.before.length > 0 && one.after.length > 0);
+  const now = byQuestion(after.runs, what);
+  const both = [...byQuestion(before.runs, what)].flatMap(([question, values]) => (now.has(question) ? [{ before: values, after: now.get(question)! }] : []));
   if (both.length === 0) return { what, change: 'not known' };
-  const typical = what === 'seconds' ? middleOf : meanOf;
-  const [old, now] = [typical(both.flatMap((one) => one.before)), typical(both.flatMap((one) => one.after))];
-  if (isSame(old, now)) return { what, before: old, after: now, change: 'same' };
-  const change = now > old ? 'more' : 'less';
-  return { what, before: old, after: now, change, mayBeChance: shiftMayBeChance(both, change, measures.length) };
+  const [old, late] = [typicalOf(what, both.map((one) => one.before)), typicalOf(what, both.map((one) => one.after))];
+  if (isSame(old, late)) return { what, before: old, after: late, change: 'same' };
+  const change = late > old ? 'more' : 'less';
+  return { what, before: old, after: late, change, mayBeChance: shiftMayBeChance(both, change, measures.length) };
 }
 
-/** What the new version takes more or less of. Every question is compared with itself. Dollars are left out unless both versions have a price. */
+/** What the new version takes more or less of. Every question is compared with itself, and counts the same. Dollars are left out unless both versions have a price. */
 export const numberChanges = (before: Numbers, after: Numbers): readonly NumberChange[] =>
   measures.filter((what) => what !== 'dollars' || (before.dollars !== undefined && after.dollars !== undefined)).map((what) => changeOf(what, before, after));

@@ -1,9 +1,14 @@
 import type { Measure, NumberChange, Numbers } from '../numbers/index.js';
 import { countOf } from './lines.js';
 
-const written = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 });
 /** A number with three digits that count: `1.93`, `0.000267`. */
-export const digitsOf = (value: number): string => written.format(value);
+export const digitsOf = (value: number, digits = 3): string => value.toLocaleString('en-US', { maximumSignificantDigits: digits });
+
+/** How many digits it takes until two numbers read differently, at least three. */
+export function digitsApart(a: number, b: number): number {
+  const enough = Array.from({ length: 12 }, (_, at) => at + 3).find((digits) => digitsOf(a, digits) !== digitsOf(b, digits));
+  return enough ?? 3;
+}
 
 /** What stands in front of, or behind, a number of each kind. */
 const names: Readonly<Record<Measure, { readonly name: string; readonly unit: string; readonly more: string; readonly less: string }>> = {
@@ -15,7 +20,7 @@ const names: Readonly<Record<Measure, { readonly name: string; readonly unit: st
 };
 
 /** The same with its unit: `1.93 s`, `0.000267 dollars`. */
-export const amountOf = (what: Measure, value: number): string => `${digitsOf(value)}${names[what].unit}`;
+export const amountOf = (what: Measure, value: number, digits = 3): string => `${digitsOf(value, digits)}${names[what].unit}`;
 
 /** `slower`, `cheaper` and so on, but only when luck would rarely make such a difference. Otherwise nothing, because a word would be too much. */
 export const wordFor = ({ what, change, mayBeChance }: NumberChange): string | undefined => ((change === 'more' || change === 'less') && !mayBeChance ? names[what][change] : undefined);
@@ -28,8 +33,8 @@ export function numberLines(numbers: Numbers | undefined, whose = ''): readonly 
   if (numbers === undefined) return [];
   const { seconds, modelCalls, toolCalls, tokens, dollars } = numbers;
   const said = (what: Measure, value: number | undefined): string => (value === undefined ? `${names[what].name} not known` : what === 'seconds' || what === 'dollars' ? amountOf(what, value) : `${amountOf(what, value)} ${value === 1 ? names[what].name.replace(/s$/, '') : names[what].name}`);
-  const time = seconds === undefined ? 'time not known' : `${amountOf('seconds', seconds.middle)} in the middle run and ${amountOf('seconds', seconds.slowest)} in the slowest`;
-  const money = dollars && `${said('dollars', dollars.perRun)} a run, ${dollars.isAll ? '' : 'at least '}${amountOf('dollars', dollars.together)} together`;
+  const time = seconds === undefined ? 'time not known' : `${amountOf('seconds', seconds.middle)} in the middle run of a question, and ${amountOf('seconds', seconds.slowest)} in the slowest run of all`;
+  const money = dollars && (dollars.together === undefined ? 'cost not known' : `${said('dollars', dollars.perRun)} a run, ${dollars.isAll ? '' : 'at least '}${amountOf('dollars', dollars.together)} together`);
   return [
     [`What it took${whose === '' ? '' : `, ${whose} version`}: ${time}`, `On average ${said('modelCalls', modelCalls)}, ${said('toolCalls', toolCalls)}, ${said('tokens', tokens)}`, ...(money === undefined ? [] : [money.replace(/^c/, 'C')])].join('. '),
     ...unknownLines(numbers).map((line) => `- ${line}`),
@@ -39,9 +44,9 @@ export function numberLines(numbers: Numbers | undefined, whose = ''): readonly 
 /** What the new version takes more or less of, the clear differences first. */
 export function shiftLines(changes: readonly NumberChange[] | undefined): readonly string[] {
   if (changes === undefined) return [];
-  const amounts = ({ what, before, after }: NumberChange): string => `${amountOf(what, before!)} before, ${amountOf(what, after!)} now`;
+  const amounts = ({ what, before, after }: NumberChange, digits = 3): string => `${amountOf(what, before!, digits)} before, ${amountOf(what, after!, digits)} now`;
   const line = (title: string, some: readonly string[]): readonly string[] => (some.length === 0 ? [] : [`${title}: ${some.join('; ')}`]);
-  const clear = changes.flatMap((one) => (wordFor(one) === undefined ? [] : [`${wordFor(one)!} (${amounts(one)})`]));
+  const clear = changes.flatMap((one) => (wordFor(one) === undefined ? [] : [`${wordFor(one)!} (${amounts(one, digitsApart(one.before!, one.after!))})`]));
   // Two numbers that read the same are no difference to a reader.
   const looksSame = ({ what, before, after, change, mayBeChance }: NumberChange): boolean => change === 'same' || (mayBeChance === true && amountOf(what, before!) === amountOf(what, after!));
   const lucky = changes.filter((one) => one.mayBeChance && !looksSame(one)).map((one) => `${names[one.what].name} (${amounts(one)})`);

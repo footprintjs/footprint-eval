@@ -19,6 +19,11 @@ describe('the table of what every version took', () => {
     expect(page.heads.slice(-2)).toEqual(['dollars a run', 'dollars together']);
     expect(page.rows.map(({ cells }) => cells.slice(-2).map(({ text }) => text))).toEqual([['not known', 'at least 0.5'], ['not known', 'not known']]);
   });
+  it('writes a clear difference with as many digits as it takes to see it', () => {
+    const [old, now] = [12310, 12335].map((tokens) => ({ ...numbers(1), tokens, runs: numbers(1).runs.map((run) => ({ ...run, tokens })) }));
+    const { rows } = numbersIn([{ name: 'A', numbers: old }, { name: 'B', numbers: now }])!;
+    expect(rows.map(({ cells }) => cells.at(-1))).toEqual([{ text: '12,310' }, { text: '12,340', word: 'more tokens' }]);
+  });
   it('is not there when nobody counted, and compares with nothing when the first version was not counted', () => {
     expect(numbersIn([{ name: 'A', numbers: undefined }])).toBeUndefined();
     const { rows } = numbersIn([{ name: 'A', numbers: undefined }, { name: 'B', numbers: numbers(1) }, { name: 'C', numbers: numbers(9) }])!;
@@ -35,12 +40,19 @@ describe('the steps of one run', () => {
   });
   it('say what is not known, what failed and what never came back', () => {
     const { seconds: _, ...rest } = runOf({ spent: { dollars: 0, isAll: false }, steps: [{ kind: 'model' }, { kind: 'tool', tool: 'find', end: 'failed', milliseconds: 20 }, { kind: 'tool', tool: 'find', end: 'no result' }] });
-    expect(pageTook(rest)).toEqual({ sum: 'time not known, 1 model call, 2 tool calls, at least 0 dollars', steps: [{ what: 'model', about: 'tokens not known', end: 'time not known' }, { what: 'find', about: '', end: '0.02 s, failed' }, { what: 'find', about: '', end: 'no result' }] });
+    expect(pageTook(rest)).toEqual({ sum: 'time not known, 1 model call, 2 tool calls, cost not known', steps: [{ what: 'model', about: 'tokens not known', end: 'time not known' }, { what: 'find', about: '', end: '0.02 s, failed' }, { what: 'find', about: '', end: 'no result' }] });
     expect(pageTook(runOf({ steps: [], notKnown: ['the recording is not whole, so nothing of it counts here'] }))).toEqual({ sum: 'Its steps are not known: the recording is not whole, so nothing of it counts here', steps: [] });
+  });
+  it('count a call without a step, say what a helping call was for, and round no count of tokens', () => {
+    const tokens = { input: 12345, output: 1234, cacheRead: 0, cacheWrite: 0, thinking: 0 };
+    const { sum, steps } = pageTook(runOf({ modelCalls: 3, steps: [{ kind: 'model', helps: 'memory', tokens }, { kind: 'model', helps: 'skill' }] }));
+    expect(sum).toBe('1.5 s, 3 model calls, 0 tool calls');
+    expect(steps.map(({ what, about }) => [what, about])).toEqual([['model, to shorten a memory', 'read 12,345 tokens, wrote 1,234'], ['model, to choose a skill', 'tokens not known']]);
   });
   it('cut a long input, and write out what could turn the direction of our words', () => {
     const { steps: [first, second] } = pageTook(runOf({ steps: [{ kind: 'tool', tool: 'a\u202eb', input: 'x'.repeat(5000), end: 'worked' }, { kind: 'tool', tool: 'b', input: '\u202e', end: 'worked' }] }));
     expect(first!.about).toHaveLength(300);
+    expect(pageTook(runOf({ steps: [{ kind: 'tool', tool: 'a', input: '😀'.repeat(400), end: 'worked' }] })).steps[0]!.about).toMatch(/^"😀+…$/u);
     expect([first!.what, second!.about]).toEqual(['a\\u{202e}b', '"\\u{202e}"']);
   });
 });

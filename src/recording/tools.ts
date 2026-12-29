@@ -14,7 +14,8 @@ export function toolCalls(events: readonly RecordedEvent[]): readonly ToolCall[]
   let asked = false;
   return stepsOf(events).flatMap((step) => {
     if (step.kind === 'model') {
-      asked = false;
+      // A helping call is no reply of the agent's own model.
+      if (step.helps === undefined) asked = false;
       return [];
     }
     if (!asked) reply++;

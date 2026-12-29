@@ -20,9 +20,13 @@ const prices: Prices = { m: { input: 1, output: 5 } };
 const without = ({ runs: _, ...rest }: ReturnType<typeof numbersOf>) => rest;
 
 describe('what a version took', () => {
-  it('is the middle and the slowest run, and averages of the rest', () => {
+  it('is the time of a question and of the slowest run, and averages of the rest', () => {
     const saved = [run('a', { seconds: 1, tools: 2 }), run('b', { seconds: 9, calls: [usage, usage, usage] }), run('c', { seconds: 2, tools: 1 })];
-    expect(without(numbersOf(saved, prices))).toEqual({ seconds: { middle: 2, slowest: 9 }, modelCalls: 5 / 3, toolCalls: 1, tokens: 550 / 3, dollars: { perRun: expect.closeTo(0.00025, 12), together: expect.closeTo(0.00075, 12), isAll: true }, notKnown: [] });
+    expect(without(numbersOf(saved, prices))).toEqual({ seconds: { middle: 4, slowest: 9 }, modelCalls: 5 / 3, toolCalls: 1, tokens: 550 / 3, dollars: { perRun: expect.closeTo(0.00025, 12), together: expect.closeTo(0.00075, 12), isAll: true }, notKnown: [] });
+  });
+  it('counts every question the same, however often it was asked', () => {
+    const saved = [...[10, 11, 12, 13].map((seconds) => run('slow', { seconds, tools: 4 })), run('quick', { seconds: 1.5 })];
+    expect(numbersOf(saved)).toMatchObject({ seconds: { middle: 6.5, slowest: 13 }, toolCalls: 2 });
   });
   it('takes half way between the two in the middle when there is no single one', () => expect(numbersOf([1, 2, 4, 9].map((seconds) => run('a', { seconds }))).seconds?.middle).toBe(3));
   it('has no dollars without a price, and no word about them', () => expect(without(numbersOf([run('a')]))).toEqual({ seconds: { middle: 1, slowest: 1 }, modelCalls: 1, toolCalls: 0, tokens: 110, notKnown: [] }));
@@ -47,7 +51,8 @@ describe('what is not known', () => {
     ['thinking without a price', { calls: [{ ...usage, thinking: 5 }] }, 'the price of m has none for thinking'],
   ])('is the cost with %s', (_, told, what) => {
     const { dollars, notKnown, tokens } = one(told);
-    expect(dollars).toEqual({ together: 0, isAll: false });
+    // Not even "at least 0", because that reads like a price.
+    expect(dollars).toEqual({ isAll: false });
     expect(notKnown).toEqual([{ what, runs: 1 }]);
     expect(tokens).toBeGreaterThan(0);
   });
@@ -57,10 +62,16 @@ describe('what is not known', () => {
     expect(dollars).toEqual({ perRun: expect.closeTo(0.00015, 12), together: expect.closeTo(0.0003, 12), isAll: true });
     expect(notKnown).toEqual([{ what: 'there is no answer, so only the cost counts', runs: 1 }]);
   });
+  it('does not let an agent look fast that was stopped before it was done', () => {
+    const { seconds, modelCalls, dollars, notKnown } = one({ more: { stoppedEarly: true } });
+    expect([seconds, modelCalls, dollars]).toEqual([undefined, undefined, { together: expect.closeTo(0.00015, 12), isAll: true }]);
+    expect(notKnown).toEqual([{ what: 'the agent was stopped before it was done, so only the cost counts', runs: 1 }]);
+  });
+  it('is 0 dollars only when the price is 0', () => expect(one({}, { m: { input: 0, output: 0 } }).dollars).toEqual({ perRun: 0, together: 0, isAll: true }));
   it('says nothing about a recording that is not whole, not even its steps', () => {
     const { runs: [first], dollars } = one({ more: { whole: false } });
     expect(first).toMatchObject({ steps: [], notKnown: ['the recording is not whole, so nothing of it counts here'] });
-    expect(dollars).toEqual({ together: 0, isAll: false });
+    expect(dollars).toEqual({ isAll: false });
   });
   it('knows that the model was asked for a summary, and that the tokens of it are missing', () => {
     const { modelCalls, tokens, dollars, notKnown } = one({ compactions: [{ summarizerTokens: { input: 900, output: 90 } }, { strategy: 'sliding-window' }, null] });
@@ -99,7 +110,20 @@ describe('two versions', () => {
   });
   it('compares only questions that both answered', () => {
     const now = numbersOf([...questions.slice(1).map((question) => run(question, { seconds: 1 })), run('new', { seconds: 100 })], prices);
-    expect(numberChanges(old, now)[0]).toMatchObject({ before: expect.closeTo(3.7, 6), after: 1 });
+    expect(numberChanges(old, now)[0]).toMatchObject({ before: expect.closeTo(3.65, 6), after: 1 });
+  });
+  const many = (question: string, count: number, seconds: number, tools = 0) => Array.from({ length: count }, (_, at) => run(question, { seconds: seconds + at / 100, tools }));
+  it('names twice as slow and needless calls also when a quick question was asked more often than before', () => {
+    const [before, now] = [numbersOf([...many('slow', 10, 10, 4), ...many('quick', 5, 1)]), numbersOf([...many('slow', 5, 20, 5), ...many('quick', 10, 2, 1)])];
+    expect(numberChanges(before, now).filter(({ change }) => change !== 'same')).toMatchObject([
+      { what: 'seconds', before: expect.closeTo(5.53, 1), after: expect.closeTo(11.03, 1), change: 'more', mayBeChance: false },
+      { what: 'toolCalls', before: 2, after: 3, change: 'more', mayBeChance: false },
+    ]);
+  });
+  it('names a version that is three times as slow on four of ten questions, though the other six are a little faster', () => {
+    const ten = Array.from({ length: 10 }, (_, at) => at);
+    const [before, now] = [numbersOf(ten.flatMap((at) => many(`q${String(at)}`, 5, 1 + at))), numbersOf(ten.flatMap((at) => many(`q${String(at)}`, 5, at >= 6 ? 3 * (1 + at) : 1 + at - 0.005)))];
+    expect(numberChanges(before, now)[0]).toMatchObject({ what: 'seconds', change: 'more', mayBeChance: false });
   });
   it('says what cannot be compared, and leaves out dollars when a side has no price', () => {
     const blind = numbersOf(questions.map((question) => run(question, { calls: [{}] })));

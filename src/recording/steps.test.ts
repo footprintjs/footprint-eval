@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { stepsOf, type RecordedEvent } from './index.js';
+import { stepsOf, toolCalls, type RecordedEvent } from './index.js';
 
 const event = (type: string, payload: object, runtimeStageId?: string): RecordedEvent => ({ type: `agentfootprint.stream.${type}`, payload, ...(runtimeStageId !== undefined && { meta: { runtimeStageId } }) });
 const usage = { input: 4, output: 52, cacheRead: 0, cacheWrite: 592 };
@@ -37,6 +37,37 @@ describe('the steps of a run', () => {
   it('gives two calls that overlap their own counts', () => {
     const [first, second] = [asked('a', { durationMs: 1 }), asked('b', { durationMs: 2 })];
     expect(stepsOf([first[0]!, second[0]!, second[1]!, first[1]!]).map(({ milliseconds }) => milliseconds)).toEqual([1, 2]);
+  });
+
+  it('takes calls that AgentFootprint makes for itself from the events that mention them', () => {
+    const memory = (scoreEvidence: object): RecordedEvent => ({ type: 'agentfootprint.memory.strategy_applied', payload: { scoreEvidence } });
+    const routed = (payload: object): RecordedEvent => ({ type: 'agentfootprint.skill.turn_routed', payload });
+    expect(stepsOf([memory({ summarizerCalled: true, model: 's', usage: { input: 5, output: 1 } }), memory({ summarizerCalled: true, failed: true }), memory({ summarizerCalled: false, model: 's' }), routed({ by: 'menu', decider: { provider: 'p', model: 'd' } }), routed({ by: 'entry' })])).toEqual([
+      { kind: 'model', model: 's', helps: 'memory', tokens: { input: 5, output: 1, cacheRead: 0, cacheWrite: 0, thinking: 0 } },
+      { kind: 'model', helps: 'memory' },
+      { kind: 'model', model: 'd', helps: 'skill' },
+    ]);
+  });
+
+  it('lets a helping call not come between two tools that were asked for together', () => {
+    const tool = (id: string) => event('tool_start', { toolCallId: id, toolName: 'find' });
+    const between: RecordedEvent = { type: 'agentfootprint.skill.turn_routed', payload: { decider: {} } };
+    expect(toolCalls([...asked('a'), tool('1'), between, tool('2')]).map(({ reply }) => reply)).toEqual([0, 0]);
+  });
+
+  it('counts a second try only while the call is open, and does not trust counts of a function of yours', () => {
+    const [retried, fell, own] = [{ type: 'agentfootprint.error.retried', payload: {}, meta: { runtimeStageId: 'a' } }, { type: 'agentfootprint.fallback.triggered', payload: { kind: 'tool' }, meta: { runtimeStageId: 'a' } }, { type: 'agentfootprint.reliability.recovered', payload: { recoveredVia: 'fallback' }, meta: { runtimeStageId: 'a' } }];
+    const [first, end] = asked('a');
+    expect(stepsOf([first!, end!, retried])).toHaveLength(1);
+    expect(stepsOf([first!, fell, end!])).toMatchObject([{ model: 'm', tokens: { input: 4 } }]);
+    expect(stepsOf([first!, own, end!])).toEqual([{ kind: 'model', model: 'm' }]);
+  });
+
+  it('counts what came out of Google’s cache once, and that of others beside the input', () => {
+    const from = (provider: string) => stepsOf([event('llm_start', { model: 'm', provider }, 'a'), event('llm_end', { usage: { input: 1000, output: 1, cacheRead: 900 } }, 'a')])[0];
+    expect(['gemini', 'gemini+retry', 'gemini|anthropic', 'anthropic', 'anthropic|gemini'].map((name) => { const step = from(name); return step?.kind === 'model' && step.tokens?.input; })).toEqual([100, 100, 100, 1000, 1000]);
+    const fell: RecordedEvent = { type: 'agentfootprint.fallback.triggered', payload: { kind: 'provider', fallback: 'gemini' }, meta: { runtimeStageId: 'a' } };
+    expect(stepsOf([event('llm_start', { model: 'm', provider: 'x|gemini' }, 'a'), fell, event('llm_end', { usage: { input: 1000, output: 1, cacheRead: 900 } }, 'a')])[1]).toMatchObject({ tokens: { input: 100 } });
   });
 
   it('says how a tool ended, and how long it took also when it failed', () => {

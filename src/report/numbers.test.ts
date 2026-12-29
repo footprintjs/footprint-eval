@@ -9,7 +9,7 @@ const text = (more: Partial<Numbers> = {}, whose?: string): string => numberLine
 const change = (what: NumberChange['what'], before: number, after: number, mayBeChance = false): NumberChange => ({ what, before, after, change: after > before ? 'more' : 'less', mayBeChance });
 
 describe('what one version took', () => {
-  it('is said in two sentences', () => expect(text()).toBe('What it took: 1.93 s in the middle run and 3.2 s in the slowest. On average 2.33 model calls, 1.33 tool calls, 2,150 tokens. 0.000267 dollars a run, 0.0032 dollars together'));
+  it('is said in two sentences', () => expect(text()).toBe('What it took: 1.93 s in the middle run of a question, and 3.2 s in the slowest run of all. On average 2.33 model calls, 1.33 tool calls, 2,150 tokens. 0.000267 dollars a run, 0.0032 dollars together'));
   it('names the version, and says nothing about dollars without a price', () => {
     const { dollars: _, ...rest } = numbers;
     expect(numberLines(rest, 'old')[0]).toMatch(/^What it took, old version: .* 2,150 tokens$/);
@@ -21,6 +21,7 @@ describe('what one version took', () => {
       '- In 2 runs a model call has no token counts',
     ]);
   });
+  it('says "cost not known" when nothing of it is known, and never "at least 0"', () => expect(text({ dollars: { isAll: false } })).toMatch(/2,150 tokens\. Cost not known$/));
   it('is silent when nobody asked for it', () => expect([numberLines(undefined), shiftLines(undefined)]).toEqual([[], []]));
 });
 
@@ -35,7 +36,8 @@ describe('what changed', () => {
   });
   it('calls two numbers that read the same about the same, unless the difference is clear', () => {
     expect(shiftLines([change('tokens', 2069, 2071, true)])).toEqual(['About the same: tokens']);
-    expect(shiftLines([change('tokens', 2069, 2071)])[0]).toContain('Clearly different');
+    // Then with as many digits as it takes to see it.
+    expect(shiftLines([change('tokens', 12310, 12335)])).toEqual(['Clearly different in the new version: more tokens (12,310 before, 12,340 now)']);
   });
   it('has a word for each direction, and none where luck could be the reason', () => {
     const words = (['seconds', 'modelCalls', 'toolCalls', 'tokens', 'dollars'] as const).flatMap((what) => [wordFor(change(what, 1, 2)), wordFor(change(what, 2, 1))]);

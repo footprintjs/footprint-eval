@@ -17,6 +17,7 @@ Uses [`compare`](../compare), [`difference`](../difference), [`judge`](../judge)
 - **`countOf`** ([lines.ts](lines.ts)): `1 case`, `2 cases`.
 - **`linesOf`** ([lines.ts](lines.ts)): Puts lines together.
 - **`amountOf`** ([numbers.ts](numbers.ts)): The same with its unit: `1.93 s`, `0.000267 dollars`.
+- **`digitsApart`** ([numbers.ts](numbers.ts)): How many digits it takes until two numbers read differently, at least three.
 - **`digitsOf`** ([numbers.ts](numbers.ts)): A number with three digits that count: `1.93`, `0.000267`.
 - **`unknownLines`** ([numbers.ts](numbers.ts)): What is not known, and in how many runs.
 - **`wordFor`** ([numbers.ts](numbers.ts)): `slower`, `cheaper` and so on, but only when luck would rarely make such a difference.

@@ -14,6 +14,11 @@ export const Numbers = ({ numbers: { heads, rows } }: { readonly numbers: PageNu
         ))}
       </tbody>
     </table>
-    <p className="note">Calls, tokens and dollars a run are averages over the runs that came to an answer.{rows.length > 1 && ' A word such as “slower” compares with the first version, and stands only where luck would rarely make such a difference.'} None of this changes what is right.</p>
+    <p className="note">
+      Averages over the runs that came to an answer. Every question counts the same.
+      {rows.length > 1 && ' A word such as “slower” compares with the first version, on the questions that both answered, and stands only where luck would rarely make such a difference.'}
+      {rows.length > 2 && ' With several versions, one of them gets such a word by luck more easily.'}
+      {' '}None of this changes what is right.
+    </p>
   </div>
 );

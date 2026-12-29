@@ -1,5 +1,5 @@
 import { numberChanges, type Measure, type NumberChange, type Numbers, type RunNumbers } from '../numbers/index.js';
-import { amountOf, digitsOf, linesOf, wordFor } from '../report/index.js';
+import { amountOf, digitsApart, digitsOf, linesOf, wordFor } from '../report/index.js';
 
 /** What every version took, ready to be shown. The first version is the old one. */
 export interface PageNumbers {
@@ -35,42 +35,46 @@ const heads: readonly (readonly [string, Measure, (numbers: Numbers) => number |
   ['dollars together', 'dollars', ({ dollars }) => dollars?.together, false],
 ];
 
+/** Enough digits in one column to see every difference that has a word. The first version is on top. */
+const digitsFor = ([top, ...later]: readonly { readonly value: number | undefined; readonly word: string | undefined }[]): number =>
+  Math.max(3, ...later.flatMap(({ value, word }) => (word === undefined || value === undefined || top?.value === undefined ? [] : [digitsApart(top.value, value)])));
+
 /** One row for every version that was counted, or nothing when none was. Without any price there are no dollars. */
 export function numbersIn(versions: readonly { readonly name: string; readonly numbers: Numbers | undefined }[]): PageNumbers | undefined {
   const counted = versions.flatMap(({ name, numbers }) => (numbers === undefined ? [] : [{ name, numbers }]));
   if (counted.length === 0) return undefined;
-  const shown = heads.filter(([, what]) => what !== 'dollars' || counted.some(({ numbers }) => numbers.dollars !== undefined));
   const first = versions[0]!.numbers;
-  const rows = counted.map(({ name, numbers }) => {
-    const changes: readonly NumberChange[] = first === undefined || first === numbers ? [] : numberChanges(first, numbers);
-    const cells = shown.map(([head, what, numberIn, isCompared]): PageNumber => {
-      const value = numberIn(numbers);
-      const change = isCompared ? changes.find((one) => one.what === what) : undefined;
-      const word = change && wordFor(change);
-      const atLeast = head === 'dollars together' && numbers.dollars?.isAll === false ? 'at least ' : '';
-      return { text: value === undefined ? 'not known' : `${atLeast}${digitsOf(value)}`, ...(word !== undefined && { word }) };
+  const changes = counted.map(({ numbers }): readonly NumberChange[] => (first === undefined || first === numbers ? [] : numberChanges(first, numbers)));
+  const columns = heads.filter(([, what]) => what !== 'dollars' || counted.some(({ numbers }) => numbers.dollars !== undefined)).map(([head, what, numberIn, isCompared]) => {
+    const found = counted.map(({ numbers }, at) => {
+      const change = isCompared ? changes[at]!.find((one) => one.what === what) : undefined;
+      return { value: numberIn(numbers), word: change && wordFor(change), start: head === 'dollars together' && numbers.dollars?.isAll === false ? 'at least ' : '' };
     });
-    return { version: name, cells };
+    const digits = digitsFor(found);
+    return { head, cells: found.map(({ value, word, start: before }): PageNumber => ({ text: value === undefined ? 'not known' : `${before}${digitsOf(value, digits)}`, ...(word !== undefined && { word }) })) };
   });
-  return { heads: shown.map(([head]) => head), rows };
+  return { heads: columns.map(({ head }) => head), rows: counted.map(({ name }, at) => ({ version: name, cells: columns.map(({ cells }) => cells[at]!) })) };
 }
 
 /** Names and inputs come out of a file, so they are written out as in the text report. The page shows the beginning of a long input. */
-const start = (text: string): string => linesOf([text.length > 300 ? `${text.slice(0, 299)}…` : text]);
+const start = (text: string): string => linesOf([text.length > 300 ? `${[...text.slice(0, 600)].slice(0, 299).join('')}…` : text]);
 const time = (milliseconds: number | undefined): string => (milliseconds === undefined ? 'time not known' : milliseconds < 1 ? 'under 0.001 s' : amountOf('seconds', milliseconds / 1000));
+
+const helps = { memory: 'model, to shorten a memory', skill: 'model, to choose a skill' } as const;
 
 function stepOf(step: RunNumbers['steps'][number]): PageStep {
   if (step.kind === 'tool') return { what: start(step.tool), about: step.input === undefined ? '' : start(JSON.stringify(step.input)), end: step.end === 'no result' ? 'no result' : `${time(step.milliseconds)}${step.end === 'failed' ? ', failed' : ''}` };
   const { tokens, dollars } = step;
-  const about = tokens === undefined ? 'tokens not known' : `read ${amountOf('tokens', tokens.input + tokens.cacheRead + tokens.cacheWrite)} tokens, wrote ${amountOf('tokens', tokens.output)}`;
-  return { what: 'model', about: `${about}${dollars === undefined ? '' : `, ${amountOf('dollars', dollars)}`}`, end: time(step.milliseconds) };
+  const whole = (count: number): string => count.toLocaleString('en-US');
+  const about = tokens === undefined ? 'tokens not known' : `read ${whole(tokens.input + tokens.cacheRead + tokens.cacheWrite)} tokens, wrote ${whole(tokens.output)}`;
+  return { what: step.helps === undefined ? 'model' : helps[step.helps], about: `${about}${dollars === undefined ? '' : `, ${amountOf('dollars', dollars)}`}`, end: time(step.milliseconds) };
 }
 
 /** What one run took. A run whose recording is not whole has nothing to show, and says so. */
-export function pageTook({ seconds, spent, steps, notKnown }: RunNumbers): PageTook {
+export function pageTook({ seconds, modelCalls, spent, steps, notKnown }: RunNumbers): PageTook {
   const tools = steps.filter(({ kind }) => kind === 'tool').length;
   const count = (many: number, what: string): string => `${String(many)} ${what}${many === 1 ? '' : 's'}`;
   if (steps.length === 0) return { sum: `Its steps are not known: ${notKnown.join(', ')}`, steps: [] };
-  const money = spent && `${spent.isAll ? '' : 'at least '}${amountOf('dollars', spent.dollars)}`;
-  return { sum: [seconds === undefined ? 'time not known' : amountOf('seconds', seconds), count(steps.length - tools, 'model call'), count(tools, 'tool call'), ...(money === undefined ? [] : [money])].join(', '), steps: steps.map(stepOf) };
+  const money = spent && (spent.isAll ? amountOf('dollars', spent.dollars) : spent.dollars === 0 ? 'cost not known' : `at least ${amountOf('dollars', spent.dollars)}`);
+  return { sum: [seconds === undefined ? 'time not known' : amountOf('seconds', seconds), count(modelCalls ?? steps.length - tools, 'model call'), count(tools, 'tool call'), ...(money === undefined ? [] : [money])].join(', '), steps: steps.map(stepOf) };
 }

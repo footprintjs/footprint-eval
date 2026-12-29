@@ -1,10 +1,11 @@
 import type { SavedRun } from '../recording/index.js';
 import type { Prices } from './price.js';
 import { tookOf, type RunNumbers } from './took.js';
+import { byQuestion, typicalOf, type Measure } from './typical.js';
 
-/** What one version took. It stands beside the results and never changes one. */
+/** What one version took. It stands beside the results and never changes one. Every question counts the same, however often it was asked. */
 export interface Numbers {
-  /** Until the answer. */
+  /** Until the answer. `middle`: of each question its middle run, and the average of those. `slowest`: the slowest run of all. */
   readonly seconds?: { readonly middle: number; readonly slowest: number };
   /** On average for a run that came to an answer, as are the next two. */
   readonly modelCalls?: number;
@@ -14,9 +15,9 @@ export interface Numbers {
   readonly dollars?: {
     /** On average for a run that came to an answer. */
     readonly perRun?: number;
-    /** Everything that was spent, also in runs that broke off. */
-    readonly together: number;
-    /** False when the cost of a step is not known. Then it was at least `together`. */
+    /** What is known of everything that was spent, also in runs that broke off. Absent when nothing is known. */
+    readonly together?: number;
+    /** False when the cost of something is not known. Then it was at least `together`. */
     readonly isAll: boolean;
   };
   /** What is not known, and in how many runs. */
@@ -30,37 +31,26 @@ export interface WithNumbers {
   readonly numbers?: Numbers;
 }
 
-/** The one in the middle. With an even number of them, half way between the two in the middle. */
-export function middleOf(values: readonly number[]): number {
-  const sorted = [...values].sort((a, b) => a - b);
-  return (sorted[Math.floor((sorted.length - 1) / 2)]! + sorted[Math.ceil((sorted.length - 1) / 2)]!) / 2;
-}
-
-/** The average. */
-export const meanOf = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
-
-/** Every known number of one kind. */
-export const allOf = (runs: readonly RunNumbers[], kind: 'seconds' | 'modelCalls' | 'toolCalls' | 'tokens' | 'dollars'): readonly number[] => runs.flatMap((run) => run[kind] ?? []);
-
-function moneyOf(runs: readonly RunNumbers[]): NonNullable<Numbers['dollars']> {
-  const perRun = allOf(runs, 'dollars');
-  return { ...(perRun.length > 0 && { perRun: meanOf(perRun) }), together: runs.reduce((sum, { spent }) => sum + (spent?.dollars ?? 0), 0), isAll: runs.every(({ spent }) => spent?.isAll === true) };
+function moneyOf(runs: readonly RunNumbers[], perRun: number | undefined): NonNullable<Numbers['dollars']> {
+  const [together, isAll] = [runs.reduce((sum, { spent }) => sum + (spent?.dollars ?? 0), 0), runs.every(({ spent }) => spent?.isAll === true)];
+  return { ...(perRun !== undefined && { perRun }), ...((isAll || together > 0) && { together }), isAll };
 }
 
 /** What all runs of one version took. Hand in only the runs that ask one of your questions. */
 export function numbersOf(saved: readonly SavedRun[], prices?: Prices): Numbers {
   const runs = saved.map((run) => tookOf(run, prices));
-  const [seconds, reasons] = [allOf(runs, 'seconds'), runs.flatMap(({ notKnown }) => notKnown)];
-  const mean = (kind: 'modelCalls' | 'toolCalls' | 'tokens') => {
-    const values = allOf(runs, kind);
-    return values.length === 0 ? {} : { [kind]: meanOf(values) };
+  const [slowest, reasons] = [runs.reduce((most, { seconds = 0 }) => Math.max(most, seconds), 0), runs.flatMap(({ notKnown }) => notKnown)];
+  const typical = (what: Measure): number | undefined => {
+    const questions = [...byQuestion(runs, what).values()];
+    return questions.length === 0 ? undefined : typicalOf(what, questions);
   };
+  const [middle, modelCalls, toolCalls, tokens] = [typical('seconds'), typical('modelCalls'), typical('toolCalls'), typical('tokens')];
   return {
-    ...(seconds.length > 0 && { seconds: { middle: middleOf(seconds), slowest: seconds.reduce((most, one) => Math.max(most, one)) } }),
-    ...mean('modelCalls'),
-    ...mean('toolCalls'),
-    ...mean('tokens'),
-    ...(prices !== undefined && { dollars: moneyOf(runs) }),
+    ...(middle !== undefined && { seconds: { middle, slowest } }),
+    ...(modelCalls !== undefined && { modelCalls }),
+    ...(toolCalls !== undefined && { toolCalls }),
+    ...(tokens !== undefined && { tokens }),
+    ...(prices !== undefined && { dollars: moneyOf(runs, typical('dollars')) }),
     notKnown: [...new Set(reasons)].map((what) => ({ what, runs: reasons.filter((one) => one === what).length })),
     runs,
   };

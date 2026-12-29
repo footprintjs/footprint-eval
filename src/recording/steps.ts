@@ -1,21 +1,16 @@
+import { isCount, tokensOf, type Tokens } from './tokens.js';
 import type { RecordedEvent } from './types.js';
 import { didWork, type ToolEvent } from './worked.js';
-
-/** What the provider counted for one model call. `input` is what it read anew, `cacheRead` and `cacheWrite` what went through its cache. */
-export interface Tokens {
-  readonly input: number;
-  readonly output: number;
-  readonly cacheRead: number;
-  readonly cacheWrite: number;
-  /** Reported apart by some providers. Whether `output` holds it already differs between them. */
-  readonly thinking: number;
-}
 
 /** One call of a model. What the recording does not hold is absent, never 0. */
 export interface ModelStep {
   readonly kind: 'model';
+  /** Absent when another one than the first answered: the recording does not say which. */
   readonly model?: string;
   readonly tokens?: Tokens;
+  /** Set when AgentFootprint asked for itself, and not for the next step of the agent: to shorten a memory, or to choose a skill. */
+  readonly helps?: 'memory' | 'skill';
+  /** Absent when the call was made again: only the time of all tries together is recorded. */
   readonly milliseconds?: number;
 }
 
@@ -33,17 +28,27 @@ export interface ToolStep {
 export type Step = ModelStep | ToolStep;
 
 type Open<One> = { -readonly [Key in keyof One]: One[Key] };
-type Payload = ToolEvent & { readonly model?: unknown; readonly usage?: unknown; readonly durationMs?: unknown; readonly args?: unknown };
+type Bag = Readonly<Record<string, unknown>>;
 
-const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
-const timeOf = ({ durationMs }: Payload): { milliseconds?: number } => (isCount(durationMs) ? { milliseconds: durationMs } : {});
+const start = 'agentfootprint.';
+const bagOf = (value: unknown): Bag => (typeof value === 'object' && value !== null ? (value as Bag) : {});
+const timeOf = ({ durationMs }: Bag): { milliseconds?: number } => (isCount(durationMs) ? { milliseconds: durationMs } : {});
+const modelOf = ({ model }: Bag): Open<ModelStep> => ({ kind: 'model', ...(typeof model === 'string' && { model }) });
 
-/** A model that read or wrote nothing was not counted: some providers send 0 when they do not know. */
-function tokensOf(usage: unknown): { tokens?: Tokens } {
-  const { input, output, cacheRead = 0, cacheWrite = 0, thinking = 0 } = (usage ?? {}) as Partial<Record<keyof Tokens, unknown>>;
-  if (![input, output, cacheRead, cacheWrite, thinking].every(isCount)) return {};
-  const tokens = { input, output, cacheRead, cacheWrite, thinking } as Tokens;
-  return tokens.input + tokens.cacheRead + tokens.cacheWrite > 0 && tokens.output > 0 ? { tokens } : {};
+/** The same model is asked again, or another one, between the start of a call and its end. Every try is a call of its own, and may have cost something. */
+function triesAgain(type: string, { action, kind }: Bag): 'same' | 'other' | undefined {
+  if (type === `${start}error.retried`) return 'same';
+  if (type === `${start}reliability.retried`) return action === 'retry' ? 'same' : 'other';
+  return type === `${start}fallback.triggered` && kind === 'provider' ? 'other' : undefined;
+}
+
+/** Calls that AgentFootprint makes for itself. They leave no start and no end, but a word in another event. */
+function helperOf(type: string, payload: Bag): ModelStep | undefined {
+  if (type === `${start}memory.strategy_applied`) {
+    const { summarizerCalled, usage, ...rest } = bagOf(payload['scoreEvidence']);
+    return summarizerCalled === true ? { ...modelOf(rest), helps: 'memory', ...tokensOf(usage) } : undefined;
+  }
+  return type === `${start}skill.turn_routed` && payload['decider'] !== undefined ? { ...modelOf(bagOf(payload['decider'])), helps: 'skill' } : undefined;
 }
 
 /** Every call of a model and of a tool, in the order in which they started. AgentFootprint's recorder has put them in order and timed them. */
@@ -51,22 +56,26 @@ export function stepsOf(events: readonly RecordedEvent[]): readonly Step[] {
   const steps: Step[] = [];
   // The newest call with an id counts, because some models number their calls anew in every reply.
   const tools = new Map<unknown, Open<ToolStep>>();
-  const models = new Map<unknown, Open<ModelStep>>();
+  const models = new Map<unknown, { step: Open<ModelStep>; provider: unknown; tries: number }>();
+  const add = <One extends Step>(step: One): One => { steps.push(step); return step; };
   for (const { type, payload, meta } of events) {
-    const event = (payload ?? {}) as Payload;
-    if (type === 'agentfootprint.stream.llm_start') {
-      const step: Open<ModelStep> = { kind: 'model', ...(typeof event.model === 'string' && { model: event.model }) };
-      steps.push(step);
-      models.set(meta?.runtimeStageId, step);
+    const event = bagOf(payload);
+    const id = meta?.runtimeStageId;
+    const open = models.get(id);
+    const again = open && triesAgain(type, event);
+    const helper = helperOf(type, event);
+    if (helper !== undefined) add(helper);
+    if (type === `${start}stream.llm_start`) models.set(id, { step: add(modelOf(event)), provider: event['provider'], tries: 1 });
+    if (again !== undefined) Object.assign(open!, { tries: open!.tries + 1, ...(again === 'same' ? { step: add(modelOf(open!.step)) } : { step: add<ModelStep>({ kind: 'model' }), provider: event['fallback'] }) });
+    // Your own function gave the answer, so its counts are not those of the call before it.
+    if (type === `${start}reliability.recovered` && event['recoveredVia'] === 'fallback') models.delete(id);
+    if (type === `${start}stream.llm_end` && open !== undefined) {
+      Object.assign(open.step, tokensOf(event['usage'], open.provider), open.tries === 1 && timeOf(event));
+      models.delete(id);
     }
-    if (type === 'agentfootprint.stream.llm_end') Object.assign(models.get(meta?.runtimeStageId) ?? {}, tokensOf(event.usage), timeOf(event));
-    if (type === 'agentfootprint.stream.tool_start' && typeof event.toolName === 'string') {
-      const step: Open<ToolStep> = { kind: 'tool', tool: event.toolName, ...(event.args !== undefined && { input: event.args }), end: 'no result' };
-      steps.push(step);
-      tools.set(event.toolCallId, step);
-    }
-    const ended = type === 'agentfootprint.stream.tool_end' ? tools.get(event.toolCallId) : undefined;
-    if (ended !== undefined) Object.assign(ended, timeOf(event), { end: didWork(event) ? 'worked' : 'failed' });
+    if (type === `${start}stream.tool_start` && typeof event['toolName'] === 'string') tools.set(event['toolCallId'], add<Open<ToolStep>>({ kind: 'tool', tool: event['toolName'], ...(event['args'] !== undefined && { input: event['args'] }), end: 'no result' }));
+    const ended = type === `${start}stream.tool_end` ? tools.get(event['toolCallId']) : undefined;
+    if (ended !== undefined) Object.assign(ended, timeOf(event), { end: didWork(event as ToolEvent) ? 'worked' : 'failed' });
   }
   return steps;
 }
