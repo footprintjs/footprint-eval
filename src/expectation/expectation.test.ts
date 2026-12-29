@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { InvalidCaseError, admitCases, conflictsOf, misfits, unusedTools, type Case } from './index.js';
+import { InvalidCaseError, admitCases, conflictsOf, misfits, unusedTools, type Case, type WantedCall } from './index.js';
 
 const ask = (id: string, expected: Case['expect'], question = 'q'): Case => ({ id, question, expect: expected });
 
@@ -75,6 +75,14 @@ describe('a list of cases that could not judge anything is refused', () => {
     ['wordings inside wordings', [ask('a', { says: [['x', ['y']]] as never })]],
     ['wordings where every one is forbidden anyway', [ask('a', { neverSays: [['x', 'y']] as never })]],
     ['wordings for a tool', [ask('a', { says: ['x'], uses: [['t', 'u']] as never })]],
+    ['a tool without its input', [ask('a', { says: ['x'], uses: [{ tool: 't' }] as never })]],
+    ['a tool without a name', [ask('a', { says: ['x'], uses: [{ tool: ' ', input: { a: 1 } }] })]],
+    ['an empty input, which would fit every call', [ask('a', { says: ['x'], uses: [{ tool: 't', input: {} }] })]],
+    ['an input that is a list', [ask('a', { says: ['x'], uses: [{ tool: 't', input: ['a'] }] as never })]],
+    ['a misspelled word beside the input', [ask('a', { says: ['x'], uses: [{ tool: 't', input: { a: 1 }, times: 2 }] as never })]],
+    ['an input that no file could hold', [ask('a', { says: ['x'], uses: [{ tool: 't', input: { when: new Date(0) } }] })]],
+    ['an input that is not a number', [ask('a', { says: ['x'], uses: [{ tool: 't', input: { a: [Number.NaN] } }] })]],
+    ['an input that is missing inside', [ask('a', { says: ['x'], uses: [{ tool: 't', input: { a: { b: undefined } } }] })]],
     ['wordings that are all forbidden', [ask('a', { says: [['2', 'two']], neverSays: ['two', '2'] })]],
     ['no expectation at all', [{ id: 'a', question: 'q' } as never]],
     ['no cases', []],
@@ -89,10 +97,11 @@ describe('a list of cases that could not judge anything is refused', () => {
   it.each([['of phrases', new Array(1)], ['of wordings', [['x', , 'y']]]])('a hole in a list %s', (_, says) => expect(() => admitCases([ask('a', { says: says as never })])).toThrow(InvalidCaseError));
 
   it('gives back a copy of all of it, so later changes to yours do no harm', () => {
-    const yours = [ask('a', { says: ['x', ['2', 'two']], neverSays: ['y'], uses: ['look'] }), ask('b', { neverSays: ['x'] })];
+    const yours = [ask('a', { says: ['x', ['2', 'two']], neverSays: ['y'], uses: ['look', { tool: 'read', input: { sites: ['East', null, true, 2] } }] }), ask('b', { neverSays: ['x'] })];
     const [before, own] = [structuredClone(yours), admitCases(yours)];
     (yours[0]!.expect.says![1] as string[]).push('three');
-    (yours[0]!.expect.uses as string[]).length = 0;
+    ((yours[0]!.expect.uses![1] as WantedCall).input['sites'] as unknown[]).push('West');
+    (yours[0]!.expect.uses as unknown[]).length = 1;
     (yours[0]!.expect.neverSays as string[]).push('z');
     yours.reverse();
     expect(own).toEqual(before);

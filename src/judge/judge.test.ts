@@ -20,6 +20,12 @@ async function judge(runs: readonly SavedRun[], { all = cases, theRules }: { all
   return (executor.getSnapshot().sharedState as { verdicts: import('./index.js').Verdicts }).verdicts;
 }
 
+const withInput: Case = { ...cases[0]!, expect: { says: ['41250'], uses: [{ tool: 'look', input: { site: 'North' } }] } };
+const ran = (args: unknown): SavedRun['recording'] => ({ events: [
+  { type: 'agentfootprint.stream.tool_start', payload: { toolCallId: 'c', toolName: 'look', args } },
+  { type: 'agentfootprint.stream.tool_end', payload: { toolCallId: 'c', result: 'x' } },
+] });
+
 /** For every rule but the last: a situation it must catch, and what it must say. */
 const situations: Record<Exclude<RuleName, 'earned' | 'fact-missing'>, { runs: readonly SavedRun[]; all?: readonly Case[]; result: string }> = {
   'cases-conflict': { runs: [good, south], all: [...cases, { id: 'not-north', question: 'North?', expect: { neverSays: ['41250'] } }], result: 'contradiction' },
@@ -32,6 +38,8 @@ const situations: Record<Exclude<RuleName, 'earned' | 'fact-missing'>, { runs: r
   'said-nothing': { runs: [{ ...good, answer: ' ' }, south], all: [{ id: 'north', question: 'North?', expect: { neverSays: ['38115'] } }, cases[1]!], result: 'not tested' },
   'stopped-early': { runs: [{ ...good, stoppedEarly: true }, south], result: 'not tested' },
   'tool-not-used': { runs: [{ ...good, toolsUsed: [] }, south], result: 'not tested' },
+  'input-not-known': { runs: [{ ...good, recording: ran('[REDACTED]') }, south], all: [withInput, cases[1]!], result: 'not tested' },
+  'other-input': { runs: [{ ...good, recording: ran({ site: 'South' }) }, south], all: [withInput, cases[1]!], result: 'not tested' },
   'always-the-same': { runs: [{ ...good, answer: '41250 or 67890' }, { ...south, answer: '41250 or 67890' }], result: 'not tested' },
 };
 

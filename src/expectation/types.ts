@@ -6,11 +6,18 @@ export interface Case {
   readonly expect: Expectation;
 }
 
+/** A tool, and what it must have been asked for. */
+export interface WantedCall {
+  readonly tool: string;
+  /** Only what stands here is compared, letter for letter, so the agent may send more: `{ site: 'East' }`. */
+  readonly input: Readonly<Record<string, unknown>>;
+}
+
 export interface Expectation {
   /** Every one of these must be in the answer. Where a list of wordings stands, such as `['2', 'two']`, one of them is enough. */
   readonly says?: readonly (string | readonly string[])[];
   /** None of these may be in the answer. */
   readonly neverSays?: readonly string[];
-  /** These tools must have run and worked. Right words without them count as not tested. It is not checked that the answer came from them. */
-  readonly uses?: readonly string[];
+  /** These tools must have run and worked. Right words without them count as not tested. With an `input`, they must have worked with that one. It is not checked that the answer came from them. */
+  readonly uses?: readonly (string | WantedCall)[];
 }

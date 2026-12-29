@@ -1,7 +1,7 @@
 /** The front door. It only passes on what the folders offer. */
 export { compareVersions, evaluate, type Bring, type Evaluation } from './facade/index.js';
 export { changesText, evaluationText } from './report/index.js';
-export { InvalidCaseError, type Case, type Expectation } from './expectation/index.js';
+export { InvalidCaseError, type Case, type Expectation, type WantedCall } from './expectation/index.js';
 export type { Change, CaseChange, Changes, ColumnChange, ColumnTally, Tally } from './compare/index.js';
 export type { Comparison, Difference } from './difference/index.js';
 export type { Honesty } from './honesty/index.js';

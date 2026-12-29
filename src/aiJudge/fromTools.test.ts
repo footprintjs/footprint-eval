@@ -1,0 +1,75 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import type { LLMProvider, LLMRequest } from 'agentfootprint/providers';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import type { RecordedEvent } from '../recording/index.js';
+import { ask, type Look } from '../strategy/index.js';
+import { fromTools } from './fromTools.js';
+import { aiJudge, backed, tone } from './index.js';
+
+let folder: string;
+beforeEach(() => { folder = mkdtempSync(join(tmpdir(), 'backed-')); });
+afterEach(() => rmSync(folder, { recursive: true, force: true }));
+
+/** The events of one call of a tool. */
+const call = (id: string, args: unknown, end: object): readonly RecordedEvent[] => [
+  { type: 'agentfootprint.stream.tool_start', payload: { toolCallId: id, toolName: 'read_site', args } },
+  { type: 'agentfootprint.stream.tool_end', payload: { toolCallId: id, ...end } },
+];
+const east = call('1', { site: 'East' }, { result: { heat: 38115 } });
+const nothing = 'no tool returned anything, so there is nothing that could back the answer';
+
+describe('what the tools returned', () => {
+  it('is every result, as the model of the agent got it, and what it had asked for', () =>
+    expect(fromTools([...east, ...call('2', { site: 'West' }, { result: { truncated: true, head: '{"he' } })])).toEqual({ returned: [
+      { tool: 'read_site', input: { site: 'East' }, returned: { heat: 38115 } },
+      { tool: 'read_site', input: { site: 'West' }, returned: { truncated: true, head: '{"he' } },
+    ] }));
+  it('has nothing from a tool that failed', () => {
+    const failed = call('2', { site: 'West' }, { result: 'It is 99999, but the read broke off', error: true });
+    expect(JSON.stringify(fromTools([...east, ...failed]))).not.toContain('99999');
+    expect(fromTools(failed)).toEqual({ whyNot: nothing });
+  });
+  it.each([[undefined], [null], ['']])('is nothing when the tool gave back %j', (result) => expect(fromTools(call('1', {}, { result }))).toEqual({ whyNot: nothing }));
+  it.each([[0], [false], [[]], [{ rows: [] }]])('is something when the tool gave back %j', (result) => expect(fromTools(call('1', {}, { result }))).toEqual({ returned: [{ tool: 'read_site', input: {}, returned: result }] }));
+  it('cannot be compared with when a part of it is hidden, because the agent saw more than the judge would', () => {
+    for (const result of [{ heat: '[REDACTED]' }, { '[REDACTED]': 5 }]) expect(fromTools([...east, ...call('2', {}, { result })])).toEqual({ whyNot: 'the recording hides a part of what the tools returned' });
+  });
+});
+
+describe('a column that is shown the tools', () => {
+  const look = (events: readonly RecordedEvent[], more: Partial<Look> = {}): Look => ({ caseId: 'c', runId: 'r', question: 'How hot is East?', answer: 'It is at 38115.', expect: { says: ['a known answer'] }, recording: { events }, ...more });
+  function judging() {
+    const sent: LLMRequest[] = [];
+    const provider: LLMProvider = { name: 'pretended', complete: async (request) => { sent.push(request); return { content: '{"why":"it stands there","verdict":"good"}', toolCalls: [], usage: { input: 5, output: 5 }, stopReason: 'stop' }; } };
+    return { sent, judge: aiJudge({ provider, model: 'm-1', price: { input: 1, output: 10 }, limit: 1, savedIn: folder, maxTokens: 1_000 }) };
+  }
+
+  it('gets the question, the answer and exactly that, and not what the case expects', async () => {
+    const { sent, judge } = judging();
+    expect(await judge(backed).judge(look(east))).toEqual({ verdict: 'good', why: 'it stands there' });
+    expect(sent.map(({ messages }) => JSON.parse(messages[0]!.content) as unknown)).toEqual([{ question: 'How hot is East?', answer: 'It is at 38115.', tools: [{ tool: 'read_site', input: { site: 'East' }, returned: { heat: 38115 } }] }]);
+  });
+  it('cannot tell when no tool returned anything, says why, and sends nothing', async () => {
+    const { sent, judge } = judging();
+    const cell = await ask(judge(backed), look([]));
+    expect(cell).toMatchObject({ verdict: 'cannot tell', why: nothing });
+    expect(cell.steps!.join('\n')).toContain(nothing);
+    expect(cell.steps!.join('\n')).not.toContain('the case does not say');
+    expect(sent).toEqual([]);
+  });
+  it('is asked again when a tool returned something else, and not when nothing changed', async () => {
+    const { sent, judge } = judging();
+    for (const events of [east, east, call('1', { site: 'East' }, { result: { heat: 5 } })]) await judge(backed).judge(look(events));
+    expect(sent).toHaveLength(2);
+  });
+  it('is the only one that is shown them', async () => {
+    const { sent, judge } = judging();
+    await judge(tone).judge(look(east));
+    expect(JSON.stringify(sent)).not.toContain('read_site');
+  });
+  it('needs a yes or a no for it', () => expect(() => judging().judge({ ...backed, seesTools: 'yes' as never })).toThrow('seesTools is true or false'));
+});

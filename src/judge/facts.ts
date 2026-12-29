@@ -1,6 +1,6 @@
-import { conflictsOf, misfits, unusedTools, type Case } from '../expectation/index.js';
+import { conflictsOf, inputFit, misfits, unusedTools, type Case } from '../expectation/index.js';
 import type { Honesty } from '../honesty/index.js';
-import type { SavedRun } from '../recording/index.js';
+import { workedCalls, type SavedRun } from '../recording/index.js';
 import { sameWords } from '../wording/index.js';
 import type { Facts, RuleName } from './rules.js';
 
@@ -32,6 +32,7 @@ function itemOf(one: Case, run: SavedRun, shared: Pick<Facts, 'conflicts'> & { v
   const { answer } = run;
   const wrong = answer === undefined ? undefined : misfits(one.expect, answer);
   const unused = unusedTools(one.expect, run.toolsUsed);
+  const input = inputFit(one.expect, workedCalls(run.recording.events));
   return {
     caseId: one.id,
     runId: run.id,
@@ -47,8 +48,9 @@ function itemOf(one: Case, run: SavedRun, shared: Pick<Facts, 'conflicts'> & { v
       finished: !run.stoppedEarly,
       ...(wrong !== undefined && { fits: wrong.length === 0 }),
       usedTools: unused.length === 0,
+      input: input?.fit ?? 'yes',
     },
-    details: { ...details, 'does-not-fit': wrong?.join(', and ') ?? '', 'tool-not-used': `${unused.join(' and ')} did not both run and work` },
+    details: { ...details, 'does-not-fit': wrong?.join(', and ') ?? '', 'tool-not-used': `${unused.join(' and ')} did not both run and work`, ...(input && { 'other-input': input.why, 'input-not-known': input.why }) },
   };
 }
 
