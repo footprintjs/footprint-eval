@@ -1,10 +1,12 @@
 import { admitCases, type Case } from '../expectation/index.js';
 import type { LookItem, Verdicts } from '../judge/index.js';
+import type { Prices, WithNumbers } from '../numbers/index.js';
 import { readAll } from '../recording/index.js';
 import { linesOf } from '../report/index.js';
 import { admitStrategies, type Strategy, type ToldCell } from '../strategy/index.js';
+import { countWith } from './countWith.js';
 
-export interface Evaluation extends Verdicts {
+export interface Evaluation extends Verdicts, WithNumbers {
   /** How one case got its result, and what every strategy said, told from the evaluation's own record. Long texts are cut there. The cells keep all of them. */
   readonly why: (caseId: string) => readonly string[];
 }
@@ -15,6 +17,11 @@ export interface Bring {
   readonly strategies?: readonly Strategy[];
   /** How many looks run at the same time, 8 unless you say otherwise. Fewer when an AI judge runs into the limits of its provider. */
   readonly atOnce?: number;
+  /**
+   * `true` also gives back what the runs took: time, calls and tokens, with every step. With `{ price }`, which names your models, dollars too.
+   * The numbers never change what is right. The steps hold what your tools were asked for.
+   */
+  readonly numbers?: boolean | { readonly price: Prices };
 }
 
 /** How many looks run at the same time when nobody says otherwise. */
@@ -30,6 +37,7 @@ export async function evaluate(input: { readonly cases: readonly Case[]; readonl
   const { runs, strategies = [], atOnce = usualAtOnce } = input;
   const cases = admitCases(input.cases);
   const own = admitStrategies(strategies, atOnce);
+  const count = countWith(input.numbers, cases);
   const read = readAll(runs);
   // Loaded only now, so that a program that never judges does not wait for it.
   const [{ EACH, judgeChart, LOOKS }, { runChart }] = await Promise.all([import('../judge/index.js'), import('../running/index.js')]);
@@ -37,5 +45,5 @@ export async function evaluate(input: { readonly cases: readonly Case[]; readonl
   const stepsOf = (step: string, i: number) => (step === LOOKS ? (state.cells[i]?.steps ?? []).map((line) => `  ${line}`) : []);
   const partsOf = (step: string, all: readonly { readonly caseId: string }[], caseId: string) => all.flatMap((one, i) => (one.caseId === caseId ? [...tell(`${step}~${String(i)}/`), ...stepsOf(step, i)].map((line) => linesOf([line])) : []));
   const judged = state.verdicts.cases.flatMap(({ runs: mine }) => mine);
-  return { ...state.verdicts, why: (caseId) => [...partsOf(EACH, judged, caseId), ...partsOf(LOOKS, state.looks, caseId)] };
+  return { ...state.verdicts, ...(count && { numbers: count(read) }), why: (caseId) => [...partsOf(EACH, judged, caseId), ...partsOf(LOOKS, state.looks, caseId)] };
 }

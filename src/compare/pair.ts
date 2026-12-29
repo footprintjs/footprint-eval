@@ -1,8 +1,8 @@
+import { shareNow, tallyOf, type Share, type Tally } from '../change/index.js';
 import { whereTheyPart, type Comparison } from '../difference/index.js';
 import type { CaseResult, Result } from '../judge/index.js';
 import type { SavedRun } from '../recording/index.js';
 import { columnChanges, type ColumnChange } from './columns.js';
-import { shareNow, tallyOf, type Share, type Tally } from './tally.js';
 
 /** One case in both versions, side by side. */
 export interface Pair {

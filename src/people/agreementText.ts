@@ -9,13 +9,19 @@ const apartLine = (column: string) => ({ caseId, runId, answer, people, other }:
 const part = (verdict: string, { people, same, cannotTell }: Compared): string =>
   people === 0 ? `Your people call none ${verdict}` : `Your people call ${String(people)} ${verdict}, and it says the same about ${String(same)} of them${cannotTell === 0 ? '' : ` and cannot tell about ${String(cannotTell)}`}`;
 
-function linesFor({ column, good, bad, noVerdict, apart }: Agreement): readonly string[] {
+/** How often one column says the same as your people, in one line. */
+export function agreementLine({ column, good, bad, noVerdict }: Omit<Agreement, 'apart'>): string {
   const all = good.people + bad.people;
   return [
-    [
-      ...(all === 0 ? [`${column}: nothing to compare yet`] : [`${column}: the same as your people about ${String(good.same + bad.same)} of ${countOf(all, 'answer')}`, part('bad', bad), part('good', good)]),
-      ...(noVerdict === 0 ? [] : [`Not compared: ${countOf(noVerdict, all === 0 ? 'answer' : 'more answer')} without a verdict of your people`]),
-    ].map((sentence) => `${sentence}.`).join(' '),
+    ...(all === 0 ? [`${column}: nothing to compare yet`] : [`${column}: the same as your people about ${String(good.same + bad.same)} of ${countOf(all, 'answer')}`, part('bad', bad), part('good', good)]),
+    ...(noVerdict === 0 ? [] : [`Not compared: ${countOf(noVerdict, all === 0 ? 'answer' : 'more answer')} without a verdict of your people`]),
+  ].map((sentence) => `${sentence}.`).join(' ');
+}
+
+function linesFor(one: Agreement): readonly string[] {
+  const { column, apart } = one;
+  return [
+    agreementLine(one),
     ...apart.slice(0, most).map(apartLine(column)),
     ...(apart.length > most ? [`and ${countOf(apart.length - most, 'more answer')}`] : []),
   ];

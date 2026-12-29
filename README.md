@@ -93,6 +93,29 @@ In a [comparison](#compare-two-versions), such a question never counts as broken
 
 `npx tsx examples/questions.ts` shows it for free.
 
+### What the runs took
+
+A version can give the same right answers and still be slower, or ask the model twice as often. The recording knows, so nothing has to be measured again:
+
+```ts
+const price = { 'claude-haiku-5-5': { input: 0.1, output: 0.5, cacheRead: 0.01, cacheWrite: 0.125 } }; // dollars per million tokens
+const evaluation = await evaluate({ cases, runs, numbers: { price } }); // or `numbers: true`, without dollars
+```
+
+The report then also says how long a question took in its middle run, how long the slowest run of all took, how many calls and tokens a run needed on average, and what it cost. Every question counts the same, however often you asked it. `evaluation.numbers.runs` has every step of every run: which model or tool, what the tool was asked for, how many tokens, how long.
+
+`compareVersions` takes the same option and says what clearly changed. `npx tsx examples/numbers.ts` shows it for free, with a version that asks its tool twice: "more model calls (2 before, 3 now); more tool calls (1 before, 2 now)". Every question is compared only with itself, one that changed a lot counts more than one that hardly moved, and what luck alone could do stands apart as "may be chance". When one run hung and turned the averages round, it says so: "slower in 11 of 12 questions (7.55 s before, 5.1 s now)". A question counts there when more of its new runs than of its old ones lie in the higher half of all its runs. All numbers together share one time in 20. With one run of each question that takes at least eight questions. With five runs on both sides, one question can be enough.
+
+- **These numbers never change what is right.** A slow right answer is right.
+- **You give the price**, because prices change. A model without a price, or a kind of token without one, makes the cost "not known". It is never guessed, and never 0.
+- **What the recording does not hold is "not known"**, with the reason and the number of runs. When one run with an answer lacks a number, its whole version lacks it, and it cannot be compared: the runs that lack it are often the long ones, and the others alone would look cheap. One second try after an error is enough for that, because AgentFootprint does not record what the first one cost. The same goes for a recording that is not whole. What is known of every single run stands in `numbers.runs`.
+- **A run that broke off, still waits for a person, or was stopped before the agent was done, counts like a usual run of its question, or with what it had taken by then when that is more.** So breaking off early makes no version look fast, and going in circles until the limit does not go unseen. Nobody knows what the rest would have taken. So a difference is called clear only when it would be clear also if all those runs had gone against it, and never when all runs together had taken the opposite by then without the averages showing it. For time the averages go by the middle run, so look at the slowest one too. "About the same" goes by the usual runs, and how many came to no answer stands below it.
+- **A question that a version never finished** has no usual run there. A comparison takes that of the other version when a run had taken more than that by then. Otherwise it leaves the question out, as it does one that only one version was asked, and says so: "About the same, without 1 question of which a version has no finished run: tool calls; cost". The numbers of each version by itself hold every question it was asked, and there the usual run of its other questions counts. Of a version that never finished at all, only a clear difference is named.
+- **Time runs until the answer**, also while the agent waits for a person. It depends on the hour, the network and the computer too. Let the two versions take turns when you record them. If all old runs come first, a slow minute looks like a slow version, and the check for luck cannot see that.
+- **Calls that are easy to miss count too**: a second try after an error, another provider that answers instead, a summary for a memory or of a long conversation, also when it broke down. Where AgentFootprint does not record which model answered, how many tokens it took, or whether a model was asked at all, the cost is "not known". So it is when something went through a cache and your connection to the model is not one of AgentFootprint's own, or has another name: some count that inside the input, and others beside it. A provider of your own can say so, with `inputBasis` in its `usage` (`'total'` for inside, `'fresh'` for beside). So it is when a classifier chose the skill or the tools, or judged what they gave, because it has a price of its own. So it is with a file that could not be read. The number of calls is "not known" too when nobody can say how often a model was asked: to draw out facts for a memory, to choose a skill, or in a memory, a window or a chooser of your own.
+- **Thinking counts as tokens.** Some providers count it beside the answer, and others inside. AgentFootprint says which, and nothing is counted twice.
+- **The cost is that of the model calls in the recording.** It does not hold what a tool costs you, what it costs to turn texts into numbers for a search, nor the models that judge your answers. Three things nobody can see in it, so the calls and the cost can come out too low: a second provider that always answers because the first one cannot stream, a stream that stops without an end so that the model is asked again, and a second try inside a model that only helps, for example with a summary. A version that is recorded second can find the provider's cache warm and look cheaper. Some providers do not report what came out of a cache, and then the cost comes out too high.
+
 ## Bring your own strategy
 
 A **strategy** is one way to judge a run: a rule, an AI judge, or what a person wrote down. Each fills a **column** beside correctness and honesty, and they look at the runs side by side.
@@ -238,7 +261,9 @@ Open the address in your browser. The page shows a **verdict map**: one row for 
 - **Only this computer can open the address.** `board.show({ versions })` puts new evaluations on the page, `board.close()` ends it, and `{ port }` as a second argument takes another port. Reloading judges nothing again, so it costs nothing.
 - **`dashboardPage({ versions })` gives you the same page as one HTML text**, to keep in a file. It needs no server and no network. It holds all questions, answers and reasons, so think before you pass it on.
 - **"Cannot tell" is gray, never empty.** Otherwise a strategy that broke down everywhere would look like one without objections. On a red tile it is a gray edge, and the number counts only the runs that could be judged.
-- **Versions share a row by the `id` of the case.** If you change a question, give it a new `id`. One `id` with two different questions is refused, because an answer would stand below a question it was never asked. Judge all versions with the same expected answers too: the page cannot notice when they differ.
+- **Versions share a row by the `id` of the case.** If you change a question, give it a new `id`. One `id` with two different questions is refused, because an answer would stand below a question it was never asked. Judge all versions with the same expected answers and the same prices too: the page cannot notice when they differ.
+- **"Only what got worse"** leaves only the questions that broke since the first version, by the same rule as in `compareVersions`. So put the old version first. With more than two versions, each later one has its own button.
+- **With [`numbers`](#what-the-runs-took), what every version took stands above the map**, with a word such as "slower" where that is clear. Below every answer you can open the steps of its run. The page then also holds what your tools were asked for, and it can hold the names of your models.
 - **The map does not say what may be chance**, and shows no first difference. For those, use `compareVersions`.
 
 The map is a chart of our own, made with the building blocks of [vizfootprint](https://github.com/footprintjs/vizfootprint). You install nothing for it. `npm run build`, then `npx tsx examples/dashboard.ts` shows one for free.
@@ -323,7 +348,7 @@ What else shall count, you say:
 await mayRelease(changes, { columns: ['honesty', 'clear'] });
 ```
 
-They may not get worse. After an evaluation, they may not object at all. They also have to judge: every answer after an evaluation, and as large a part of the answers as before after a comparison. A crash or an empty answer is nothing that a column could judge, so a question with only those is not held against it, and an empty answer is never taken for one that might be good. Saying "cannot tell" is silence, whatever the reason: `backed` when no tool gave the agent anything, or the column of your people when none of them has judged the answer yet. An open question of which such a column judged no answer stops it. So does a column that broke down, and one that says nothing about an answer when there is no old answer that could be judged, because nobody knows whether it had something to say there. An old run that waits for a person, was cut off or was stopped early has no whole answer, and nobody knows what a column would have said about it. So a column that is silent now stops the new version then, also when it never had anything to say. What honesty says about such a run, or about one that said nothing, is no excuse for a warning now. Only a stopped run whose answer was already wrong does count, because a wrong answer stays one. **What your people said belongs to one exact answer**, so when the new version answers in other words, ask them again before you ask for a release.
+They may not get worse. After an evaluation, they may not object at all. They also have to judge: every answer after an evaluation, and as large a part of the answers as before after a comparison. A crash or an empty answer is nothing that a column could judge, so a question with only those is not held against it, and an empty answer is never taken for one that might be good. Saying "cannot tell" is silence, whatever the reason: `backed` when no tool gave the agent anything, or the column of your people when none of them has judged the answer yet. An open question of which such a column judged no answer stops it. So does a column that broke down, and one that says nothing about an answer when there is no old answer that could be judged, because nobody knows whether it had something to say there. An old run that waits for a person, was cut off or was stopped early has no whole answer, and nobody knows what a column would have said about it. So a column that is silent about as much as before stops the new version then, also when it never had anything to say. What honesty says about such a run, or about one that said nothing, is no excuse for a warning now. Only a stopped run whose answer was already wrong does count, because a wrong answer stays one. **What your people said belongs to one exact answer**, so when the new version answers in other words, ask them again before you ask for a release.
 
 **It is strict on purpose, and luck excuses nothing.** A real model does not always answer the same, so a version in which nothing changed can be stopped. `(may be chance)` then stands behind the question. With only one to three runs of it on both sides that is always so, because so few cannot tell. The one exception is a question without any old run that was judged: there is nothing to compare then, so what is bad now is new. Run such questions more often, five times or more, and read them yourself before you let the version out. Many questions that all may be chance are hardly chance together.
 
@@ -372,6 +397,7 @@ The evaluation, the comparison, the release check, the AI judge, the count of wh
 |---|---|
 | [`aiJudge`](src/aiJudge) | An AI that judges answers. |
 | [`chance`](src/chance) | Could this difference be luck? |
+| [`change`](src/change) | What happened to one case between two versions: it broke, it was fixed, or neither. |
 | [`collect`](src/collect) | Takes the questions out of saved runs, letter for letter, so that a real run can become a test. |
 | [`compare`](src/compare) | Two versions of an agent on the same questions: what broke, what was fixed, and where it started. |
 | [`criteria`](src/criteria) | What to look for in an answer, in words: one question, and what counts as good and as bad. |
@@ -381,6 +407,7 @@ The evaluation, the comparison, the release check, the AI judge, the count of wh
 | [`facade`](src/facade) | The two functions you call. |
 | [`honesty`](src/honesty) | What the run's own record says about its answer. |
 | [`judge`](src/judge) | One evaluation: every saved run against the cases, with fixed rules. |
+| [`numbers`](src/numbers) | What did the runs take: how long, how many calls, how many tokens, how many dollars? |
 | [`page`](src/page) | One HTML page in one file. |
 | [`patterns`](src/patterns) | Which ways do runs take, and which left the usual one? |
 | [`people`](src/people) | What do your people say? |
@@ -421,11 +448,12 @@ npx tsx examples/compare.ts
 npx tsx examples/strategies.ts
 npx tsx examples/patterns.ts
 npx tsx examples/people.ts
+npx tsx examples/numbers.ts
 npx tsx examples/release.ts
 npx tsx examples/questions.ts
 npm run readmes # after every change in src, because the READMEs there are made from the code
 ```
 
-The test of the pages for your people presses their buttons in a real Chrome. Without Chrome on your computer it is left out. If yours is in an unusual place, name it in `CHROME_PATH`.
+The tests of the pages press their buttons in a real Chrome. Without Chrome on your computer they are left out. If yours is in an unusual place, name it in `CHROME_PATH`.
 
 MIT licensed.

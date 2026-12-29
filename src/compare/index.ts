@@ -6,6 +6,5 @@
  * Shares are compared, not the worst run, so more runs on one side do not make it look worse. A case that broke is compared with the old runs that were right, so a fault that showed now and then before does not pass for noise.
  */
 export { compareChart, type CaseChange, type Changes } from './chart.js';
-export type { Change } from './changeRules.js';
 export type { ColumnChange, ColumnTally } from './columns.js';
-export type { Tally } from './tally.js';
+export type { Change, Tally } from '../change/index.js';

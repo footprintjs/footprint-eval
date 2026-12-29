@@ -5,6 +5,7 @@ import { objectionsTo } from './objections.js';
 
 /**
  * A yes has to hold whatever the old runs were that nobody could judge.
+ * The check is its own judge here, so this cannot see a mistake in how a version is judged of which everything is known. The examples in the other files do that.
  * So every yes is asked again, with each of those runs replaced by everything it could have been. One no among these, and the yes hid that the old version may have been better.
  */
 type Kind = readonly [because: string, result: string, verdict: string, more?: { readonly stoppedEarly?: true; readonly failed?: true; readonly answer?: string }];
@@ -15,11 +16,11 @@ const ways = { known: [['earned', 'right'], ['does-not-fit', 'wrong']], open: [[
 const kindsOf = (about: keyof typeof ways) => {
   const whole = ways[about].flatMap(([because, result]) => verdicts.map((verdict): Kind => [because, result, verdict]));
   const others: readonly Kind[] = [['failed', 'wrong', 'cannot tell'], about === 'known' ? ['does-not-fit', 'wrong', 'cannot tell', noWords] : ['said-nothing', 'not tested', 'cannot tell', noWords]];
-  const notJudged: readonly Kind[] = [['cut-off', 'not tested', 'cannot tell'], ['no-answer', 'not tested', 'bad'], ['stopped-early', 'not tested', 'good', stopped], ...ways[about].map(([because, result]): Kind => [because, result, 'cannot tell', broke])];
+  const notJudged: readonly Kind[] = [['cut-off', 'not tested', 'cannot tell'], ['no-answer', 'not tested', 'bad'], ...(['good', 'cannot tell'] as const).map((verdict): Kind => [about === 'known' ? 'stopped-early' : 'answer-unknown', 'not tested', verdict, stopped]), ...ways[about].map(([because, result]): Kind => [because, result, 'cannot tell', broke])];
   return { whole, now: [...whole, ...others], old: [...whole, ...others, ...notJudged] };
 };
 /** Everything that this old run could have been. */
-const couldBe = (kind: Kind, whole: readonly Kind[]): readonly Kind[] => (kind[3] === broke ? verdicts.map((verdict): Kind => [kind[0], kind[1], verdict]) : ['cut-off', 'no-answer', 'stopped-early'].includes(kind[0]) ? whole : [kind]);
+const couldBe = (kind: Kind, whole: readonly Kind[]): readonly Kind[] => (kind[3] === broke ? verdicts.map((verdict): Kind => [kind[0], kind[1], verdict]) : kind[3] === stopped || ['cut-off', 'no-answer'].includes(kind[0]) ? whole : [kind]);
 /** Every choice of so many, whatever their order. */
 const choices = <T>(some: readonly T[], many: number): readonly (readonly T[])[] => (many === 0 ? [[]] : some.flatMap((one, at) => choices(some.slice(at), many - 1).map((rest) => [one, ...rest])));
 /** One out of each. */

@@ -7,7 +7,7 @@
  */
 export { helpful, tone, type JudgeColumn } from '../criteria/index.js';
 export { agreement, type Agreement, type Apart, type Compared } from './agreement.js';
-export { agreementText } from './agreementText.js';
+export { agreementLine, agreementText } from './agreementText.js';
 export { InvalidPeopleError } from './error.js';
 export { askPeople } from './judgePage.js';
 export { peopleSaid, type People } from './peopleSaid.js';

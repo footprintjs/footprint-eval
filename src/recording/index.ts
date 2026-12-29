@@ -7,6 +7,8 @@
  */
 export { readAll } from './readAll.js';
 export { hidesQuestion, isHidden } from './hidden.js';
+export { stepsOf, type ModelStep, type Step, type ToolStep } from './steps.js';
+export { isCount, type Tokens } from './tokens.js';
 export { toolCalls, workedCalls, type ToolCall, type WorkedCall } from './tools.js';
 export { FORMAT, readRecording } from './read.js';
 export type { RecordedEvent, Recording, Refused, RefusedWhy, SavedRun } from './types.js';
