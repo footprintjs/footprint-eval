@@ -15,6 +15,7 @@ Uses [`compare`](../compare), [`difference`](../difference), [`judge`](../judge)
 - **`evaluationText`** ([evaluation.ts](evaluation.ts)): An evaluation as plain text, the cases that need a person first.
 - **`leftOut`** ([leftOut.ts](leftOut.ts)): Every file and run that was not judged.
 - **`countOf`** ([lines.ts](lines.ts)): `1 case`, `2 cases`.
+- **`inFull`** ([lines.ts](lines.ts)): A question with what was asked before it, when the case says so.
 - **`linesOf`** ([lines.ts](lines.ts)): Puts lines together.
 
 ## What works inside

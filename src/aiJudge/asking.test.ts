@@ -5,7 +5,7 @@ import { runChart } from '../running/index.js';
 import { asking } from './asking.js';
 import { keepFailure } from './failure.js';
 import type { Said } from './lookChart.js';
-import { oneCallOn, purseWith } from './money.js';
+import { oneCallOn, purseWith } from '../money/index.js';
 
 async function askWith(usage: LLMResponse['usage'], limit = 1) {
   const sent: LLMRequest[] = [];

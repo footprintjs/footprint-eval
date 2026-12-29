@@ -6,9 +6,9 @@ One saved AgentFootprint run, read as the few facts an evaluation needs: the que
 
 AgentFootprint adds its honesty line below the answer. It is taken off again, with the model's text that the recording keeps. A tool that was refused, never started or reported a failure did not work.
 
-A file it cannot judge is named with its reason, never skipped in silence. This version judges runs of one agent answering one question.
+A file it cannot judge is named with its reason, never skipped in silence. Each run is one agent answering one question. What was asked before in the same conversation comes from the file itself, or from the other files of that conversation, by the numbers of their turns. Never by the order or the names of the files.
 
-Uses no other folder. Used by [`aiJudge`](../aiJudge), [`collect`](../collect), [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`patterns`](../patterns), [`people`](../people), [`strategy`](../strategy).
+Uses no other folder. Used by [`aiJudge`](../aiJudge), [`collect`](../collect), [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`patterns`](../patterns), [`people`](../people), [`strategy`](../strategy), [`talk`](../talk).
 
 ## What it offers
 
@@ -17,14 +17,19 @@ Uses no other folder. Used by [`aiJudge`](../aiJudge), [`collect`](../collect), 
 - **`isHidden`** ([hidden.ts](hidden.ts)): Were the contents of this run hidden when it was saved?
 - **`toolCalls`** ([tools.ts](tools.ts)): Every call of a tool that started, in order.
 - **`workedCalls`** ([tools.ts](tools.ts)): Every call of a tool that worked, in the order in which they ended.
+- **`earlierCalls`** ([history.ts](history.ts)): What the tools returned in the turns before this one, as far as they worked.
 - **`FORMAT`** ([read.ts](read.ts)): The marker `persistRecording` writes.
 - **`readRecording`** ([read.ts](read.ts)): One parsed file from `persistRecording`, read as the facts an evaluation needs, or the reason it cannot be.
 
-Types: [`ToolCall`](tools.ts), [`WorkedCall`](tools.ts), [`RecordedEvent`](types.ts), [`Recording`](types.ts), [`Refused`](types.ts), [`RefusedWhy`](types.ts), [`SavedRun`](types.ts)
+Types: [`ToolCall`](tools.ts), [`WorkedCall`](tools.ts), [`Earlier`](types.ts), [`RecordedEvent`](types.ts), [`Recording`](types.ts), [`Refused`](types.ts), [`RefusedWhy`](types.ts), [`SavedRun`](types.ts)
 
 ## What works inside
 
 - **`finalText`** ([answer.ts](answer.ts)): Takes the model's words out of the text the person got.
+- **`withBefore`** ([before.ts](before.ts)): Finds out for every run what was asked before it.
+- **`bag`** ([history.ts](history.ts)): The same thing when it has parts, and otherwise something without any.
+- **`turnsIn`** ([history.ts](history.ts)): Every message the agent had when the run ended, one list for every question.
+- **`saidIn`** ([history.ts](history.ts)): What was asked in one turn, and what the agent said last.
 - **`toolsThatWorked`** ([tools.ts](tools.ts)): The names of the tools that worked, each once.
 
 Types: [`FinalText`](answer.ts)

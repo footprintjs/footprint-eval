@@ -15,8 +15,9 @@ export interface LookItem {
 }
 
 /** Why there is no answer to look at. Absent when there is one. It is asked before correctness, so a wrong answer is looked at too. */
-export function nothingToSee({ hasRun, whole, failed, ownWords, answered, spoke }: Facts): RuleName | undefined {
+export function nothingToSee({ hasRun, knowsBefore, whole, failed, ownWords, answered, spoke }: Facts): RuleName | undefined {
   if (!hasRun) return 'no-run';
+  if (!knowsBefore) return 'turn-missing';
   if (!whole) return 'cut-off';
   if (failed) return 'failed';
   if (!ownWords) return 'not-its-own-words';

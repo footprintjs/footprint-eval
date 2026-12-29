@@ -1,4 +1,4 @@
-import { workedCalls, type RecordedEvent } from '../recording/index.js';
+import { workedCalls, type RecordedEvent, type WorkedCall } from '../recording/index.js';
 
 /** What the judge is shown of one call of a tool. */
 export interface Returned {
@@ -17,9 +17,13 @@ export interface Returnings {
 const isNothing = (what: unknown): boolean => what === null || what === '';
 const asks = (input: unknown, name: string): boolean => typeof input !== 'object' || input === null || Object.hasOwn(input, name);
 
-/** Everything that the tools returned in one run, as the agent's own model read it, and never what a rule withheld from it. A tool that failed returned nothing that could back an answer. */
-export function fromTools(events: readonly RecordedEvent[]): Returnings {
-  const calls = workedCalls(events);
+/**
+ * Everything that the tools returned in one run, as the agent's own model read it, and never what a rule withheld from it. A tool that failed returned nothing that could back an answer.
+ * `earlier`: what they returned before in the same conversation. It counts too, because an answer may rest on it.
+ */
+export function fromTools(events: readonly RecordedEvent[], earlier: readonly WorkedCall[] | 'not known' = []): Returnings {
+  if (earlier === 'not known') return { whyNot: 'the file does not hold what the tools returned earlier in this conversation' };
+  const calls = [...earlier, ...workedCalls(events)];
   const returned = calls.map(({ tool, input, returned: what = null }): Returned => ({ tool, ...(input !== undefined && { input }), returned: what }));
   if (returned.every((one) => isNothing(one.returned))) return { whyNot: 'nothing was found that the agent got from a tool that worked, so there is nothing that could back the answer' };
   // What the agent saw is not what the judge would see, so a true answer could look made up.

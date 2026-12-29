@@ -3,7 +3,7 @@ import type { Opinion, Tell } from '../strategy/index.js';
 import type { Desk, Ticket } from './desk.js';
 import { keepFailure } from './failure.js';
 import { lookChart, type Found, type Said } from './lookChart.js';
-import { oneCallOn } from './money.js';
+import { oneCallOn } from '../money/index.js';
 import { nameOf } from './shelf.js';
 import type { Turn } from './turns.js';
 

@@ -84,6 +84,15 @@ describe('what a strategy sees', () => {
     expect([run.recording.events, east.expect.says]).toEqual([[{ type: 'a' }], ['38115']]);
   });
 
+  it('is also what was said before, as a copy, and nothing of it when a turn is missing', () => {
+    const before = [{ question: 'North?', answer: 'It is 41250.' }];
+    const mine = lookAt(east, { ...run, before });
+    expect(mine.before).toEqual(before);
+    (mine.before![0] as { answer: string }).answer = 'spoiled';
+    expect(before[0]!.answer).toBe('It is 41250.');
+    for (const some of [[], [...before, undefined]]) expect(lookAt(east, { ...run, before: some })).not.toHaveProperty('before');
+  });
+
   it('costs no copy of the recording when only the answer is read', () => {
     const cannotBeCopied = lookAt(east, { ...run, recording: { events: [], snapshot: () => undefined } });
     expect(cannotBeCopied.answer).toBe('It is 38115.');

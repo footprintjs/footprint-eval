@@ -7,3 +7,7 @@ export const linesOf = (lines: readonly string[]): string =>
 
 /** `1 case`, `2 cases`. */
 export const countOf = (count: number, what: string): string => `${String(count)} ${what}${count === 1 ? '' : 's'}`;
+
+/** A question with what was asked before it, when the case says so. The same words later in a conversation are another question. */
+export const inFull = (question: string, after?: readonly string[]): string =>
+  after === undefined ? question : `${question} (${after.length === 0 ? 'asked first' : `after: ${after.join(' then ')}`})`;

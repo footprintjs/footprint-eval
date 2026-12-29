@@ -1,8 +1,16 @@
+/** Something that was asked earlier in the same conversation, and what the agent answered. */
+export interface Earlier {
+  readonly question: string;
+  readonly answer?: string;
+}
+
 /** The few facts this library needs from one saved run. */
 export interface SavedRun {
   readonly id: string;
   /** What the person asked, as the run itself recorded it. */
   readonly question: string;
+  /** What was asked before in the same conversation, in order. An empty place is a turn that nobody knows. Absent when the file says nothing about it. */
+  readonly before?: readonly (Earlier | undefined)[];
   /** The model's own final words, without the notes AgentFootprint adds under them. Absent when there are none, or when `ownWords` is false. */
   readonly answer?: string;
   /** False when the person got a text in which the model's own words cannot be told from the rest. */

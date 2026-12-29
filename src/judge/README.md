@@ -43,6 +43,8 @@ step_judge --> step_cases_conflict
 step_cases_conflict["contradiction (cases-conflict)"]
 step_judge --> step_no_run
 step_no_run["not tested (no-run)"]
+step_judge --> step_turn_missing
+step_turn_missing["not tested (turn-missing)"]
 step_judge --> step_cut_off
 step_cut_off["not tested (cut-off)"]
 step_judge --> step_failed
@@ -79,6 +81,7 @@ What every step does:
 - **What does this run show?**: Take the first rule that fits. Right is a rule of its own, so a missing fact never counts as right.
 - **contradiction (cases-conflict)**: The result is contradiction: other cases ask the same, and no answer could be right for all of them.
 - **not tested (no-run)**: The result is not tested: no saved run asks this question.
+- **not tested (turn-missing)**: The result is not tested: it is not known what was asked before in this conversation.
 - **not tested (cut-off)**: The result is not tested: the recording is not the whole run.
 - **wrong (failed)**: The result is wrong: the run ended in an error instead of an answer.
 - **not tested (not-its-own-words)**: The result is not tested: the model’s own answer cannot be told from the text the person got.

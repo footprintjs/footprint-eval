@@ -3,6 +3,8 @@ export interface Case {
   readonly id: string;
   /** Exactly what the person asks. Saved runs are matched to a case by this. */
   readonly question: string;
+  /** What was asked before in the same conversation, in this order. An empty list means nothing. Without it, any run that asks the question counts, whatever was asked before. */
+  readonly after?: readonly string[];
   readonly expect: Expectation;
 }
 

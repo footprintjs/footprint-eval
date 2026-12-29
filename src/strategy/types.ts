@@ -1,5 +1,5 @@
 import type { Expectation } from '../expectation/index.js';
-import type { Recording } from '../recording/index.js';
+import type { Earlier, Recording } from '../recording/index.js';
 
 /** `good`: nothing to object to. `bad`: something is. `cannot tell`: neither can be said, and it never counts as good. */
 export type Verdict = 'good' | 'bad' | 'cannot tell';
@@ -16,6 +16,8 @@ export interface Look {
   readonly caseId: string;
   readonly runId: string;
   readonly question: string;
+  /** What was asked and answered before in the same conversation, in order. Absent when it was the first question. */
+  readonly before?: readonly Earlier[];
   /** The model's own words, never empty. */
   readonly answer: string;
   readonly expect: Expectation;

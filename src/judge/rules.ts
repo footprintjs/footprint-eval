@@ -5,6 +5,8 @@ export type Result = 'right' | 'wrong' | 'not tested' | 'contradiction';
 export interface Facts {
   readonly conflicts: boolean;
   readonly hasRun: boolean;
+  /** No turn before it is missing. */
+  readonly knowsBefore?: boolean;
   readonly whole?: boolean;
   readonly failed?: boolean;
   /** The model's own words are known, apart from what was added to them. */
@@ -30,6 +32,7 @@ export interface Facts {
 export const rules = [
   { then: 'cases-conflict', when: { conflicts: { eq: true } }, label: 'other cases ask the same, and no answer could be right for all of them' },
   { then: 'no-run', when: { hasRun: { eq: false } }, label: 'no saved run asks this question' },
+  { then: 'turn-missing', when: { knowsBefore: { eq: false } }, label: 'it is not known what was asked before in this conversation' },
   { then: 'cut-off', when: { whole: { eq: false } }, label: 'the recording is not the whole run' },
   { then: 'failed', when: { failed: { eq: true } }, label: 'the run ended in an error instead of an answer' },
   { then: 'not-its-own-words', when: { ownWords: { eq: false } }, label: 'the model’s own answer cannot be told from the text the person got' },
@@ -45,7 +48,7 @@ export const rules = [
   {
     then: 'earned',
     when: {
-      conflicts: { eq: false }, whole: { eq: true }, failed: { eq: false }, ownWords: { eq: true }, answered: { eq: true },
+      conflicts: { eq: false }, knowsBefore: { eq: true }, whole: { eq: true }, failed: { eq: false }, ownWords: { eq: true }, answered: { eq: true },
       fits: { eq: true }, spoke: { eq: true }, finished: { eq: true }, usedTools: { eq: true }, input: { eq: 'yes' }, varies: { eq: true },
     },
     label: 'the expected answer, from a whole run, and every tool it must use ran and worked',
@@ -66,6 +69,7 @@ export const resultOf: Readonly<Record<RuleName, Result>> = {
   'failed': 'wrong',
   'cases-conflict': 'contradiction',
   'no-run': 'not tested',
+  'turn-missing': 'not tested',
   'cut-off': 'not tested',
   'not-its-own-words': 'not tested',
   'no-answer': 'not tested',

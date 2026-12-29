@@ -55,16 +55,18 @@ export function admitCases(cases: readonly Case[]): readonly Case[] {
 }
 
 function admit(one: Case): Case {
-  const { id, question, expect } = one;
+  const { id, question, after, expect } = one;
   if (typeof id !== 'string' || id === '') throw new InvalidCaseError('every case needs an id');
-  refuseUnknown(`case "${id}"`, one, ['id', 'question', 'expect']);
+  refuseUnknown(`case "${id}"`, one, ['id', 'question', 'after', 'expect']);
   if (typeof question !== 'string' || question.trim() === '') throw new InvalidCaseError(`case "${id}" asks no question`);
+  if (after !== undefined && !isListOf(isPhrase, after)) throw new InvalidCaseError(`case "${id}": after is a list of the questions that were asked before`);
+  const asked = { id, question, ...(after && { after: [...after] }) };
   if (!isBag(expect)) throw new InvalidCaseError(`case "${id}" expects nothing of the answer, so every answer would be right`);
   refuseUnknown(`what case "${id}" expects`, expect, ['unknown', 'says', 'neverSays', 'uses']);
   const { unknown, says, neverSays, uses } = expect;
   if (unknown !== undefined) {
     if (unknown !== true || Object.keys(expect).length > 1) throw new InvalidCaseError(`case "${id}": an unknown answer is written as expect: { unknown: true }, with nothing beside it`);
-    return { id, question, expect: { unknown } };
+    return { ...asked, expect: { unknown } };
   }
   if (says !== undefined && !isListOf(isWanted, says)) throw new InvalidCaseError(`case "${id}": says is a list of words, or of lists such as ["2", "two"], where one is enough`);
   if (neverSays !== undefined && !isListOf(isPhrase, neverSays)) throw new InvalidCaseError(`case "${id}": neverSays is a list of words`);
@@ -72,8 +74,7 @@ function admit(one: Case): Case {
   if (!says?.length && !neverSays?.length) throw new InvalidCaseError(`case "${id}" expects nothing of the answer, so every answer would be right`);
   if (contradictsItself(one)) throw new InvalidCaseError(`case "${id}" says and never says the same thing, so no answer could be right`);
   return {
-    id,
-    question,
+    ...asked,
     expect: {
       ...(says && { says: says.map((wanted) => (typeof wanted === 'string' ? wanted : [...wanted])) }),
       ...(neverSays && { neverSays: [...neverSays] }),
