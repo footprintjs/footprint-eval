@@ -2,6 +2,7 @@ import { admitColumn } from '../criteria/index.js';
 import { telling } from '../strategy/index.js';
 import { admitSettings, InvalidJudgeError } from './admit.js';
 import type { Desk } from './desk.js';
+import { fromTools, type Returnings } from './fromTools.js';
 import { purseWith } from './money.js';
 import { shelfIn } from './shelf.js';
 import { takeTurns } from './turns.js';
@@ -21,13 +22,17 @@ export function aiJudge(given: JudgeSettings): AiJudge {
     const instructions = instructionsOf(column);
     return {
       name: column.name,
-      judge: telling(async ({ question, answer, expect }, tell) => {
+      judge: telling(async (look, tell) => {
+        const { question, answer, expect } = look;
+        // The recording is only opened for a column that needs it.
+        const { returned, whyNot }: Partial<Returnings> = column.seesTools ? fromTools(look.recording.events) : {};
         // The flowcharts are loaded with the first look, so making a judge costs no time.
         const { lookOnce } = await import('./lookOnce.js');
         const ticket = {
-          asked: { provider: settings.provider.name, model: settings.model, instructions, message: messageOf({ question, answer, expect }, column.seesExpected) },
+          asked: { provider: settings.provider.name, model: settings.model, instructions, message: messageOf({ question, answer, expect }, column.seesExpected, returned) },
           about: { column: column.name, question, answer },
-          comparable: !column.seesExpected || Boolean(expect.says?.length) || Boolean(expect.neverSays?.length),
+          ...(whyNot !== undefined && { whyNot }),
+          comparable: whyNot === undefined && (!column.seesExpected || Boolean(expect.says?.length) || Boolean(expect.neverSays?.length)),
         };
         return lookOnce(desk, ticket, tell);
       }),

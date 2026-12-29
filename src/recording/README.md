@@ -8,7 +8,7 @@ AgentFootprint adds its honesty line below the answer. It is taken off again, wi
 
 A file it cannot judge is named with its reason, never skipped in silence. This version judges runs of one agent answering one question.
 
-Uses no other folder. Used by [`collect`](../collect), [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`patterns`](../patterns), [`people`](../people), [`strategy`](../strategy).
+Uses no other folder. Used by [`aiJudge`](../aiJudge), [`collect`](../collect), [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`patterns`](../patterns), [`people`](../people), [`strategy`](../strategy).
 
 ## What it offers
 
@@ -16,14 +16,17 @@ Uses no other folder. Used by [`collect`](../collect), [`compare`](../compare), 
 - **`hidesQuestion`** ([hidden.ts](hidden.ts)): Was a part of the question hidden when the run was saved?
 - **`isHidden`** ([hidden.ts](hidden.ts)): Were the contents of this run hidden when it was saved?
 - **`toolCalls`** ([tools.ts](tools.ts)): Every call of a tool that started, in order.
+- **`workedCalls`** ([tools.ts](tools.ts)): Every call of a tool that worked, in the order in which they ended.
 - **`FORMAT`** ([read.ts](read.ts)): The marker `persistRecording` writes.
 - **`readRecording`** ([read.ts](read.ts)): One parsed file from `persistRecording`, read as the facts an evaluation needs, or the reason it cannot be.
 
-Types: [`ToolCall`](tools.ts), [`RecordedEvent`](types.ts), [`Recording`](types.ts), [`Refused`](types.ts), [`RefusedWhy`](types.ts), [`SavedRun`](types.ts)
+Types: [`ToolCall`](tools.ts), [`WorkedCall`](tools.ts), [`RecordedEvent`](types.ts), [`Recording`](types.ts), [`Refused`](types.ts), [`RefusedWhy`](types.ts), [`SavedRun`](types.ts)
 
 ## What works inside
 
 - **`finalText`** ([answer.ts](answer.ts)): Takes the model's words out of the text the person got.
+- **`callOf`** ([notes.ts](notes.ts)): Which call of a tool this is about.
+- **`callsWithNote`** ([notes.ts](notes.ts)): The calls below whose result the model read a note with facts from AgentFootprint, such as a part of the input that it had filled in.
 - **`toolsThatWorked`** ([tools.ts](tools.ts)): The names of the tools that worked, each once.
 
 Types: [`FinalText`](answer.ts)

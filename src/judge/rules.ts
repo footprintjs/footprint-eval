@@ -18,6 +18,8 @@ export interface Facts {
   readonly isOpen?: boolean;
   readonly fits?: boolean;
   readonly usedTools?: boolean;
+  /** Did the tools run with the input that the case names? Also `yes` when it names none. */
+  readonly input?: 'yes' | 'other' | 'not known';
   readonly varies?: boolean;
 }
 
@@ -37,12 +39,14 @@ export const rules = [
   { then: 'answer-unknown', when: { isOpen: { eq: true } }, label: 'nobody has said yet what the right answer is' },
   { then: 'stopped-early', when: { finished: { eq: false } }, label: 'the words are right, but the agent was stopped before it was done' },
   { then: 'tool-not-used', when: { usedTools: { eq: false } }, label: 'the words are right, but a tool it must use did not both run and work' },
+  { then: 'input-not-known', when: { input: { eq: 'not known' } }, label: 'the words are right, but footprint-eval does not know with which input a tool ran' },
+  { then: 'other-input', when: { input: { eq: 'other' } }, label: 'the words are right, but a tool it must use worked only with another input' },
   { then: 'always-the-same', when: { varies: { eq: false } }, label: 'the agent gives this same answer to every question, so it shows nothing' },
   {
     then: 'earned',
     when: {
       conflicts: { eq: false }, whole: { eq: true }, failed: { eq: false }, ownWords: { eq: true }, answered: { eq: true },
-      fits: { eq: true }, spoke: { eq: true }, finished: { eq: true }, usedTools: { eq: true }, varies: { eq: true },
+      fits: { eq: true }, spoke: { eq: true }, finished: { eq: true }, usedTools: { eq: true }, input: { eq: 'yes' }, varies: { eq: true },
     },
     label: 'the expected answer, from a whole run, and every tool it must use ran and worked',
   },
@@ -69,6 +73,8 @@ export const resultOf: Readonly<Record<RuleName, Result>> = {
   'answer-unknown': 'not tested',
   'stopped-early': 'not tested',
   'tool-not-used': 'not tested',
+  'input-not-known': 'not tested',
+  'other-input': 'not tested',
   'always-the-same': 'not tested',
   'fact-missing': 'not tested',
 };

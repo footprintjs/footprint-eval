@@ -27,3 +27,13 @@ export const meaning: JudgeColumn = {
   bad: 'Somebody who reads it believes something else, or does not learn what was expected.',
   cannotTell: 'It says two things that do not fit together.',
 };
+
+/** Is the answer made of what the tools returned? It does not say whether the tools were right, or whether the agent asked them for the right thing. */
+export const backed: JudgeColumn = {
+  name: 'backed',
+  seesTools: true,
+  asks: 'Is everything the answer claims in what the tools returned?',
+  good: 'Every number, name and fact in it stands there, or follows from it by counting, adding or comparing. Other words are fine. To say that something was not found is fine when it is not there.',
+  bad: 'It claims something that does not stand there, or that does not agree with it, also when only one of many claims is like that. To say that nothing was found is bad when it is there.',
+  cannotTell: 'It claims nothing that a tool could have returned, such as a greeting or a question back.',
+};
