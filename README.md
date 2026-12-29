@@ -76,6 +76,21 @@ One call that worked with that input is enough. Only what you name is compared, 
 
 **Honesty stands beside the result and never changes it.** Only the model's own words are judged, without the honesty line AgentFootprint adds below them. AgentFootprint checks an answer against the run's own record, without knowing the truth. Here the truth is known, so the report also says how often that check warned about wrong answers, and how often about right ones.
 
+### When nobody knows the right answer yet
+
+Real people ask questions that are in no list. Take them out of your saved runs, letter for letter:
+
+```ts
+import { casesFrom } from 'footprint-eval';
+
+const found = casesFrom(runs, cases); // only questions that `cases` does not have yet
+// [{ id: 'how-hot-is-west', question: 'How hot is West?', expect: { unknown: true } }]
+```
+
+`unknown: true` means that nobody can say yet what is right. Then no answer is right or wrong for its words, and the result is "not tested". A run that crashed is still wrong. Honesty, your strategies and the pages work as for every other question, so you can look at runs without a single known answer. Once you know what is right, put `says` there instead, and the run has become a test. The agent's own answer is never taken for the right one.
+
+`npx tsx examples/questions.ts` shows it for free.
+
 ## Bring your own strategy
 
 A **strategy** is one way to judge a run: a rule, an AI judge, or what a person wrote down. Each fills a **column** beside correctness and honesty, and they look at the runs side by side.
@@ -233,6 +248,7 @@ The map is a chart of our own, made with the building blocks of [vizfootprint](h
 | metric: correctness | The result. Does the answer say what you expect, and did the tools it must use work? |
 | metric: honesty | The honesty check. Does the run's own record give a reason to doubt the answer, such as a failed tool or a search with gaps? No warning does not mean that the answer is supported. Invented numbers are noticed only when the agent was built with `.namesAndNumbersFromEvidence()` |
 | evaluator, scorer | A strategy. It fills one column |
+| online evaluation, traces without reference | `casesFrom`, and `expect: { unknown: true }` |
 | rubric | `says`, `neverSays` and `uses`: the written rule for what counts as right |
 | benchmark, reference data set | `cases` |
 | code-based metric | How correctness and honesty are judged: by rules, never by a model |
@@ -328,11 +344,12 @@ The evaluation, the comparison, the AI judge, the count of what people said and 
 |---|---|
 | [`aiJudge`](src/aiJudge) | An AI that judges answers. |
 | [`chance`](src/chance) | Could this difference be luck? |
+| [`collect`](src/collect) | Takes the questions out of saved runs, letter for letter, so that a real run can become a test. |
 | [`compare`](src/compare) | Two versions of an agent on the same questions: what broke, what was fixed, and where it started. |
 | [`criteria`](src/criteria) | What to look for in an answer, in words: one question, and what counts as good and as bad. |
 | [`dashboard`](src/dashboard) | The results as one HTML page. |
 | [`difference`](src/difference) | The first step at which a new version really differs from the old one. |
-| [`expectation`](src/expectation) | The questions whose answers you know, as plain data. |
+| [`expectation`](src/expectation) | The questions, and what a right answer to each of them is, as plain data. |
 | [`facade`](src/facade) | The two functions you call. |
 | [`honesty`](src/honesty) | What the run's own record says about its answer. |
 | [`judge`](src/judge) | One evaluation: every saved run against the cases, with fixed rules. |
@@ -353,7 +370,6 @@ The evaluation, the comparison, the AI judge, the count of what people said and 
 - **It reads words, not meaning.** "It is not at 38115" contains 38115, and "41250 or 38115" contains both. Use `neverSays` for what must not be there. The more wordings a case accepts, the easier a wrong answer slips through: "Three are open, two are resting" contains "two".
 - **It is strict about numbers.** 41250 is not found in "41250.0", "41250K" or "41.250", and "41 250" with a plain space reads as two numbers. "381,412" outside JSON reads as one number, and "1,2,3" without spaces is not taken apart. Directly after a word, as in "total,41,250", it is read both as a list and as one number, and either counts. In text written without spaces, such as Chinese or Thai, a phrase is also found inside a longer word.
 - **It cannot check a strategy you bring.** It shows the verdicts as they come. An AI judge can be wrong, and an answer can try to talk it into "good". Compare some of its verdicts with those of [your people](#ask-your-people) before you trust it.
-- **Every case needs an expected answer**, also when you only care about the other columns.
 - **With one question it cannot notice** an agent that gives every question the same answer. Use several.
 - **The fixed rule does not check that the answer came from the tool.** It checks that the tool ran and worked, and with the input you name. A right answer from the model's memory, beside a tool that found nothing, counts as right. The column [`backed`](#the-ready-made-ai-judge) asks an AI about that.
 - **It does not tell an honest "I could not check" from an invented answer.** Both are wrong when the case expects something else.
@@ -376,6 +392,7 @@ npx tsx examples/compare.ts
 npx tsx examples/strategies.ts
 npx tsx examples/patterns.ts
 npx tsx examples/people.ts
+npx tsx examples/questions.ts
 npm run readmes # after every change in src, because the READMEs there are made from the code
 ```
 

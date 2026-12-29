@@ -60,8 +60,12 @@ function admit(one: Case): Case {
   refuseUnknown(`case "${id}"`, one, ['id', 'question', 'expect']);
   if (typeof question !== 'string' || question.trim() === '') throw new InvalidCaseError(`case "${id}" asks no question`);
   if (!isBag(expect)) throw new InvalidCaseError(`case "${id}" expects nothing of the answer, so every answer would be right`);
-  refuseUnknown(`what case "${id}" expects`, expect, ['says', 'neverSays', 'uses']);
-  const { says, neverSays, uses } = expect;
+  refuseUnknown(`what case "${id}" expects`, expect, ['unknown', 'says', 'neverSays', 'uses']);
+  const { unknown, says, neverSays, uses } = expect;
+  if (unknown !== undefined) {
+    if (unknown !== true || Object.keys(expect).length > 1) throw new InvalidCaseError(`case "${id}": an unknown answer is written as expect: { unknown: true }, with nothing beside it`);
+    return { id, question, expect: { unknown } };
+  }
   if (says !== undefined && !isListOf(isWanted, says)) throw new InvalidCaseError(`case "${id}": says is a list of words, or of lists such as ["2", "two"], where one is enough`);
   if (neverSays !== undefined && !isListOf(isPhrase, neverSays)) throw new InvalidCaseError(`case "${id}": neverSays is a list of words`);
   if (uses !== undefined && !isListOf(isUse, uses)) throw new InvalidCaseError(`case "${id}": uses is a list of tools, each by its name or as { tool: 'read_site', input: { site: 'East' } }`);

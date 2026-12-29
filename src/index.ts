@@ -1,4 +1,5 @@
 /** The front door. It only passes on what the folders offer. */
+export { casesFrom } from './collect/index.js';
 export { compareVersions, evaluate, type Bring, type Evaluation } from './facade/index.js';
 export { changesText, evaluationText } from './report/index.js';
 export { InvalidCaseError, type Case, type Expectation, type WantedCall } from './expectation/index.js';

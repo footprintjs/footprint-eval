@@ -90,6 +90,8 @@ describe('a list of cases that could not judge anything is refused', () => {
     ['something that is no case', [null as never]],
     ['a misspelled expectation', [ask('a', { says: ['x'], neverSay: ['y'] } as never)]],
     ['an expectation in the wrong place', [{ ...ask('a', { says: ['x'] }), uses: ['t'] } as never]],
+    ['an unknown answer beside a known one', [ask('a', { unknown: true, says: ['x'] })]],
+    ['an unknown answer that is not true', [ask('a', { unknown: false } as never)]],
     ['a case nobody can get right', [ask('a', { says: ['41250'], neverSays: ['41,250'] })]],
   ])('%s', (_, cases) => expect(() => admitCases(cases)).toThrow(InvalidCaseError));
 
@@ -106,5 +108,6 @@ describe('a list of cases that could not judge anything is refused', () => {
     yours.reverse();
     expect(own).toEqual(before);
   });
+  it('lets a question through whose answer nobody knows', () => expect(admitCases([ask('a', { unknown: true })])).toEqual([ask('a', { unknown: true })]));
   it('lets a good list through', () => expect(() => admitCases([ask('a', { says: ['x'] }), ask('b', { neverSays: ['x'] })])).not.toThrow());
 });
