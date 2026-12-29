@@ -41,7 +41,7 @@ export function objectionsTo(found: Findings, { columns }: Required<Asked>): Obj
     });
   };
   /** Of how many answers a column said something. The column's own count will not do: honesty also warns about a run that crashed, and that is no answer. */
-  const toldBy = (name: string): number => cases.reduce((sum, one) => sum + allOf(columnIn(name)(one)), 0);
+  const toldBy = (name: string): number => cases.reduce((sum, one) => sum + toldIn(name)(one).right, 0);
   const asked = now.columns.filter(({ name }) => columns.includes(name)).map(({ name, failed }) => ({ name, failed, told: toldBy(name), against: against(name), silent: silentIn(name) }));
   // Without an old run that was judged, a question cannot have broken. It is just wrong.
   const [broke, wrong] = [true, false].map((wasJudged) => inThe('answers').filter((one) => isWorse(one) && allOf(one.before) > 0 === wasJudged));

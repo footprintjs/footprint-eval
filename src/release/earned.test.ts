@@ -181,6 +181,26 @@ describe('what a column says about a run without a whole answer excuses nothing'
     const same = await compareVersions({ cases: [known('a')], before: limited, after: await looked(5, { content: 'a bad', ends: 'limit' }) });
     expect(await mayRelease(same, honesty)).toMatchObject({ isOk: true, notes: ['1 question goes wrong at least once, and was no better before: a.', '1 question still has an answer that honesty objects to: a.'] });
   });
+  it.each([[1, 1], [1, 4]])('old answers without a word, %i good and %i empty', async (good, empty) => {
+    const hello: Case = { id: 'hello', question: 'hello?', expect: { says: ['hello'] } };
+    const some = (one: string): readonly string[] => [...Array.from({ length: good }, () => 'hello good'), ...Array.from({ length: empty }, () => one)];
+    for (const kind of [hello, { ...hello, expect: { unknown: true } } as Case]) {
+      const { why } = await asked({ cases: [kind], before: { hello: some('') }, after: { hello: some('hello there') } }, { columns });
+      expect(why).toContain('reads did not judge every answer to 1 question: hello (may be chance)');
+    }
+    // A question that was wrong before and still is: an empty answer is wrong, and nothing that a column could judge.
+    expect(await asked({ cases: [hello], before: { hello: some('') }, after: { hello: some('') } }, { columns })).toMatchObject({ isOk: true, notes: ['1 question goes wrong at least once, and was no better before: hello.'] });
+  });
+  it('nor does a warning about them', async () => {
+    const [before, after] = [[...(await looked(1, { fails: false })), ...(await looked(4, { content: '' }))], [...(await looked(1, { fails: false })), ...(await looked(4))]];
+    const found = await compareVersions({ cases: [known('a')], before, after });
+    expect(found.before.cases[0]!.runs.filter((run) => run.because === 'does-not-fit' && run.honesty?.warns)).toHaveLength(4);
+    expect((await mayRelease(found, honesty)).why).toEqual(['honesty got worse in 1 question: a (may be chance)']);
+  });
+  it('and a column that did say something about a run that was stopped is not called silent', async () => {
+    const { isOk, why } = await mayRelease(await evaluate({ cases: [known('a')], runs: await looked(1, { ends: 'limit' }) }), honesty);
+    expect({ isOk, why }).toEqual({ isOk: false, why: [expect.stringMatching(/^1 question could not be judged in every run: a: /)] });
+  });
   it('and neither does a column that broke down on old answers, when it is silent now', async () => {
     const silent = (id = 'a') => [expect.stringMatching(new RegExp(`^reads did not judge every answer to 1 question: ${id}`))];
     for (const [before, after] of [[['good', 'breaks'], ['good', 'x']], [five('breaks'), ['good', 'x', 'x', 'x', 'x']]] as const) expect((await asked({ cases: [open('a')], before: { a: before }, after: { a: after } }, { columns })).why).toEqual(silent());

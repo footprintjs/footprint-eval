@@ -11,11 +11,13 @@ type Run = CaseResult['runs'][number];
 const cellOf = ({ cells }: Run, name: string) => cells.find(({ column }) => column === name)!;
 /** A run that crashed is counted as a crash, and not once more as an answer that a column did not judge. */
 const crashed = ({ because }: Run): boolean => because === 'failed';
-/** Does a run about which this rule decided hold a whole answer? Honesty also warns about runs without one, and that says nothing about any answer. Every rule stands here, so that a new one cannot be forgotten. */
-const hasAnswer: Readonly<Record<RuleName, boolean>> = {
-  'earned': true, 'does-not-fit': true, 'answer-unknown': true, 'stopped-early': true, 'tool-not-used': true, 'always-the-same': true,
+/** Can a run about which this rule decided hold a whole answer? Every rule stands here, so that a new one cannot be forgotten. */
+const mayAnswer: Readonly<Record<RuleName, boolean>> = {
+  'earned': true, 'does-not-fit': true, 'answer-unknown': true, 'stopped-early': true, 'tool-not-used': true, 'input-not-known': true, 'other-input': true, 'always-the-same': true,
   'cases-conflict': false, 'no-run': false, 'cut-off': false, 'failed': false, 'not-its-own-words': false, 'no-answer': false, 'said-nothing': false, 'fact-missing': false,
 };
+/** An answer without a word is wrong when the right one is known, and still nothing that a column could judge. Honesty also warns about runs without an answer, and that says nothing about any. */
+const hasAnswer = ({ because, answer }: Run): boolean => mayAnswer[because] && answer?.trim() !== '';
 /** The agent was stopped before it was done, so nobody knows what it would have said. What is wrong already stays wrong. */
 const wasStopped = ({ stoppedEarly, result }: Run): boolean => stoppedEarly === true && result !== 'wrong';
 /** A whole answer to a question whose right answer nobody knows. Not when the agent was stopped before it was done, because then a known answer would not count either. */
@@ -42,7 +44,7 @@ export const crashesIn = (one: CaseResult): Side => count(one, (run) => (isOpenA
 export const columnIn = (name: string) => (one: CaseResult): Side =>
   count(one, (run) => {
     if (crashed(run)) return undefined;
-    if (!hasAnswer[run.because] || wasStopped(run)) return 'unjudged';
+    if (!hasAnswer(run) || wasStopped(run)) return 'unjudged';
     return ({ 'good': 'right', 'bad': 'wrong', 'cannot tell': 'unjudged' } as const)[cellOf(run, name).verdict];
   });
 
@@ -50,7 +52,7 @@ export const columnIn = (name: string) => (one: CaseResult): Side =>
 export const toldIn = (name: string) => (one: CaseResult): Side =>
   count(one, (run) => {
     const { verdict, failed } = cellOf(run, name);
-    if (!hasAnswer[run.because]) return undefined;
+    if (!hasAnswer(run)) return undefined;
     if (failed) return 'unjudged';
     return verdict !== 'cannot tell' ? 'right' : isSettled(run) ? 'wrong' : undefined;
   });
