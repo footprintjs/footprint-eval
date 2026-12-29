@@ -32,11 +32,11 @@ export function objectionsTo(found: Findings, { columns }: Required<Asked>): Obj
   /** Questions with answers about which a column had to say something, and did not. */
   const silentIn = (name: string): readonly string[] => {
     if (both === undefined) return cases.filter((one) => toldIn(name)(one).wrong > 0).map(idOf);
-    const less = new Map(inThe('told', name).map((one) => [one.id, named(one)]));
+    const less = new Map(inThe('told', name).filter(isWorse).map((one) => [one.id, named(one)]));
     return cases.flatMap((one, at) => {
       const [old, { right, wrong }] = [both.before.cases[at]!, toldIn(name)(one)];
       // Not one answer was judged. That is fine only when the right answer is known and the column never had anything to say here.
-      if (right === 0 && wrong > 0 && (isOpen(old, one) || toldIn(name)(old).right > 0)) return [one.id];
+      if (right === 0 && wrong > 0 && (isOpen(old, one) || toldIn(name)(old).right > 0)) return [less.get(one.id) ?? one.id];
       return less.has(one.id) ? [less.get(one.id)!] : [];
     });
   };

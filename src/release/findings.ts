@@ -6,7 +6,7 @@ export type Findings = Verdicts | Changes;
 
 /** What shall count besides whether the answers are right. */
 export interface Asked {
-  /** Columns that may not object, such as `honesty` or a strategy of yours, and that have to judge every answer. After a comparison: that may not get worse, and may not judge less than before. */
+  /** Columns that may not object, such as `honesty` or a strategy of yours, and that have to judge every answer. After a comparison: that may not get worse, and may not judge a smaller part of the answers than before. A run that crashed is no answer. */
   readonly columns?: readonly string[];
 }
 

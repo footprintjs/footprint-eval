@@ -1,5 +1,5 @@
 import type { Count } from '../chance/index.js';
-import type { CaseResult } from '../judge/index.js';
+import type { CaseResult, RuleName } from '../judge/index.js';
 
 /** How the runs of one question came out in one version, in one respect. */
 export interface Side extends Count {
@@ -8,9 +8,16 @@ export interface Side extends Count {
 }
 
 type Run = CaseResult['runs'][number];
-const verdictOf = ({ cells }: Run, name: string) => cells.find(({ column }) => column === name)!.verdict;
+const cellOf = ({ cells }: Run, name: string) => cells.find(({ column }) => column === name)!;
 /** A run that crashed is counted as a crash, and not once more as an answer that a column did not judge. */
 const crashed = ({ because }: Run): boolean => because === 'failed';
+/** Does a run about which this rule decided hold a whole answer? Honesty also warns about runs without one, and that says nothing about any answer. Every rule stands here, so that a new one cannot be forgotten. */
+const hasAnswer: Readonly<Record<RuleName, boolean>> = {
+  'earned': true, 'does-not-fit': true, 'answer-unknown': true, 'stopped-early': true, 'tool-not-used': true, 'always-the-same': true,
+  'cases-conflict': false, 'no-run': false, 'cut-off': false, 'failed': false, 'not-its-own-words': false, 'no-answer': false, 'said-nothing': false, 'fact-missing': false,
+};
+/** The agent was stopped before it was done, so nobody knows what it would have said. What is wrong already stays wrong. */
+const wasStopped = ({ stoppedEarly, result }: Run): boolean => stoppedEarly === true && result !== 'wrong';
 /** A whole answer to a question whose right answer nobody knows. Not when the agent was stopped before it was done, because then a known answer would not count either. */
 const isOpenAnswer = ({ because, stoppedEarly }: Run): boolean => because === 'answer-unknown' && !stoppedEarly;
 /** Right, wrong, or an answer whose question nobody has answered yet. Every other run is an objection of its own. */
@@ -31,8 +38,19 @@ export const answersIn = (one: CaseResult): Side => count(one, ({ result }) => (
 /** Answers and crashes, for a question whose right answer nobody knows. */
 export const crashesIn = (one: CaseResult): Side => count(one, (run) => (isOpenAnswer(run) ? 'right' : crashed(run) ? 'wrong' : 'unjudged'));
 
-/** What one column calls good and bad. */
-export const columnIn = (name: string) => (one: CaseResult): Side => count(one, (run) => (crashed(run) ? undefined : ({ 'good': 'right', 'bad': 'wrong', 'cannot tell': 'unjudged' } as const)[verdictOf(run, name)]));
+/** What one column calls good and bad. Nobody knows what it would have said about an answer that is missing. */
+export const columnIn = (name: string) => (one: CaseResult): Side =>
+  count(one, (run) => {
+    if (crashed(run)) return undefined;
+    if (!hasAnswer[run.because] || wasStopped(run)) return 'unjudged';
+    return ({ 'good': 'right', 'bad': 'wrong', 'cannot tell': 'unjudged' } as const)[cellOf(run, name).verdict];
+  });
 
-/** Answers about which one column said good or bad, and answers about which it had to and did not. It has to only where the run was judged. */
-export const toldIn = (name: string) => (one: CaseResult): Side => count(one, (run) => (crashed(run) ? undefined : verdictOf(run, name) !== 'cannot tell' ? 'right' : isSettled(run) ? 'wrong' : undefined));
+/** Answers about which one column said good or bad, and answers about which it had to and did not. It has to only where the run was judged. Where it broke down, nobody knows. */
+export const toldIn = (name: string) => (one: CaseResult): Side =>
+  count(one, (run) => {
+    const { verdict, failed } = cellOf(run, name);
+    if (!hasAnswer[run.because]) return undefined;
+    if (failed) return 'unjudged';
+    return verdict !== 'cannot tell' ? 'right' : isSettled(run) ? 'wrong' : undefined;
+  });

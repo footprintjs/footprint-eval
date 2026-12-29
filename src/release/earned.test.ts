@@ -1,5 +1,6 @@
 /** A yes has to be earned by every question and by every column that was named, and against the whole old version. */
-import { Agent, defineTool } from 'agentfootprint';
+import { Agent, askHuman, coverage, defineTool } from 'agentfootprint';
+import { buildRecordingEnvelope, recordRun } from 'agentfootprint/observe';
 import { mock } from 'agentfootprint/providers';
 import { describe, expect, it } from 'vitest';
 
@@ -29,6 +30,24 @@ const warnsAndCrashes = async (questions: readonly string[]): Promise<readonly u
   const look = defineTool({ name: 'look', description: 'd', inputSchema: { type: 'object', properties: {} }, execute: () => { throw new Error('no light'); } });
   return saved(Agent.create({ provider, model: 'scripted' }).tool(look).build(), question);
 }));
+/** Runs of an agent with one tool. When the tool fails, honesty warns about the run. When it looked everywhere, honesty calls it good. The agent answers, or it waits for a person, or a limit stops it. */
+const looked = async (many: number, { content = 'a good', fails = true, ends = 'done' }: { readonly content?: string; readonly fails?: boolean; readonly ends?: 'done' | 'waits' | 'limit' } = {}): Promise<readonly unknown[]> => Promise.all(Array.from({ length: many }, async (_, at) => {
+  const call = (id: string) => ({ content: ends === 'limit' ? content : '', toolCalls: [{ id, name: 'look', args: {} }] });
+  let calls = 0;
+  const look = defineTool({ name: 'look', description: 'd', inputSchema: { type: 'object', properties: {} }, execute: () => {
+    if (calls++ > 0) return askHuman('May I?');
+    if (fails) throw new Error('no light');
+    return coverage('light', { checked: ['every room'] });
+  } });
+  const agent = Agent.create({ provider: mock({ replies: [call('1'), ...(ends === 'waits' ? [call('2')] : []), { content }] } as never), model: 'scripted', ...(ends === 'limit' && { maxIterations: 1 }) }).tool(look).build();
+  const recorder = recordRun(agent as never);
+  await agent.run({ message: 'a?' });
+  // A run that waits has two ids in its record, so its own must be named.
+  const run = JSON.parse(JSON.stringify(buildRecordingEnvelope(recorder, { run: { complete: true, runId: `${ends}-${content}-${String(fails)}-${String(at)}-${String(lookedAt++)}` } }))) as unknown;
+  recorder.stop();
+  return run;
+}));
+let lookedAt = 0;
 const names = (many: number, letter = 'q'): readonly string[] => Array.from({ length: many }, (_, at) => `${letter}${String(at)}`);
 const all = (some: readonly string[], answer: (id: string) => readonly (string | undefined)[]): Answers => Object.fromEntries(some.map((id) => [id, answer(id)]));
 const five = <One>(one: One): readonly One[] => Array.from({ length: 5 }, () => one);
@@ -47,7 +66,7 @@ describe('a column that was named has to judge', () => {
   const twelve = names(12);
   it('every open question: one of twelve is not enough', async () => {
     const found = await compared({ cases: twelve.map(open), before: all(twelve, (id) => [`${id} good`]), after: { ...all(twelve, () => ['rubbish']), q0: ['q0 good'] } });
-    expect(await mayRelease(found, { columns })).toMatchObject({ isOk: false, why: [`reads did not judge every answer to 11 questions: ${twelve.slice(1).join(', ')}`] });
+    expect(await mayRelease(found, { columns })).toMatchObject({ isOk: false, why: [`reads did not judge every answer to 11 questions: ${twelve.slice(1).map((id) => `${id} (may be chance)`).join(', ')}`] });
     expect((await mayRelease(found.after, { columns })).why).toEqual([`reads did not judge every answer to 11 questions: ${twelve.slice(1).join(', ')}`]);
   });
   it('as many answers as before', async () => {
@@ -62,8 +81,12 @@ describe('a column that was named has to judge', () => {
     const same = { a: ['a good'], hello: ['hello there'] };
     const cases = [known('a'), { id: 'hello', question: 'hello?', expect: { says: ['hello'] } }];
     expect(await asked({ cases, before: same, after: same }, { columns })).toMatchObject({ isOk: true, notes: ['1 question has no answer about which reads said anything, before or now: hello.'] });
-    expect(await asked({ cases, before: { ...same, hello: ['hello good'] }, after: same }, { columns })).toMatchObject({ why: ['reads did not judge every answer to 1 question: hello'], notes: [] });
+    expect(await asked({ cases, before: { ...same, hello: ['hello good'] }, after: same }, { columns })).toMatchObject({ why: ['reads did not judge every answer to 1 question: hello (may be chance)'], notes: [] });
     expect(await asked({ cases, before: same, after: { ...same, hello: ['hello there', 'hello good'] } }, { columns })).toMatchObject({ isOk: true, notes: [] });
+  });
+  it('and where there is no old answer, because nobody knows whether it had something to say', async () => {
+    const versions = { cases: [known('a'), { id: 'hello', question: 'hello?', expect: { says: ['hello'] } }], before: { a: ['a good'] }, after: { a: ['a good'], hello: ['hello there'] } };
+    expect(await asked(versions, { columns })).toMatchObject({ why: ['reads did not judge every answer to 1 question: hello'], notes: ['1 question has no old run, so nothing could be compared there: hello.'] });
   });
   it('also where it was silent before, when nobody knows the right answer', async () => {
     const same = { a: ['good'], b: ['x'] };
@@ -133,7 +156,60 @@ describe('the old version is read as closely as the new one', () => {
   });
 });
 
+describe('what a column says about a run without a whole answer excuses nothing', () => {
+  const honesty = { columns: ['honesty'] };
+  it.each([
+    ['waited for a person', async () => looked(4, { ends: 'waits' }), 'no-answer'],
+    ['were cut off', async () => cut(await looked(4)), 'cut-off'],
+    ['were stopped by a limit', async () => looked(4, { ends: 'limit' }), 'stopped-early'],
+  ] as const)('old runs that %s', async (_, others, because) => {
+    const [before, after] = [[...(await looked(1, { fails: false })), ...(await others())], [...(await looked(1, { fails: false })), ...(await looked(4))]];
+    for (const kind of [known, open]) {
+      const found = await compareVersions({ cases: [kind('a')], before, after });
+      expect(found.before.cases[0]!.runs.filter((run) => run.because === (kind === open && because === 'stopped-early' ? 'answer-unknown' : because) && run.honesty?.warns)).toHaveLength(4);
+      expect((await mayRelease(found, honesty)).why).toEqual(expect.arrayContaining(['honesty got worse in 1 question: a (may be chance)']));
+    }
+    // Without one old answer that was judged, what is bad now is new.
+    const alone = await compareVersions({ cases: [known('a')], before: await others(), after: await looked(1) });
+    expect(await mayRelease(alone, honesty)).toMatchObject({ isOk: false, why: ['honesty got worse in 1 question: a'] });
+  });
+  it('but a wrong answer is one, also when a limit stopped the agent', async () => {
+    const [whole, limited] = [await looked(5, { content: 'a bad', fails: false }), await looked(5, { content: 'a bad', ends: 'limit' })];
+    const worse = await compareVersions({ cases: [known('a')], before: whole, after: limited });
+    expect(worse.after.cases[0]!.runs.map(({ because, stoppedEarly }) => [because, stoppedEarly])).toEqual(five(['does-not-fit', true]));
+    expect((await mayRelease(worse, honesty)).why).toEqual(['honesty got worse in 1 question: a']);
+    const same = await compareVersions({ cases: [known('a')], before: limited, after: await looked(5, { content: 'a bad', ends: 'limit' }) });
+    expect(await mayRelease(same, honesty)).toMatchObject({ isOk: true, notes: ['1 question goes wrong at least once, and was no better before: a.', '1 question still has an answer that honesty objects to: a.'] });
+  });
+  it('and neither does a column that broke down on old answers, when it is silent now', async () => {
+    const silent = (id = 'a') => [expect.stringMatching(new RegExp(`^reads did not judge every answer to 1 question: ${id}`))];
+    for (const [before, after] of [[['good', 'breaks'], ['good', 'x']], [five('breaks'), ['good', 'x', 'x', 'x', 'x']]] as const) expect((await asked({ cases: [open('a')], before: { a: before }, after: { a: after } }, { columns })).why).toEqual(silent());
+    expect(await asked({ cases: [open('a')], before: { a: five('breaks') }, after: { a: five('good') } }, { columns })).toMatchObject({ isOk: true, why: [], notes: [] });
+    // It could tell nothing once, and nobody knows what it would have said about the others.
+    const hello: Case = { id: 'hello', question: 'hello?', expect: { says: ['hello'] } };
+    const versions = { cases: [known('a'), hello], before: { a: ['a good'], hello: ['hello there', 'hello breaks', 'hello breaks'] }, after: { a: ['a good'], hello: ['hello there', 'hello there', 'hello there'] } };
+    expect((await asked(versions, { columns })).why).toEqual(['1 question may have been better before, because not every old run could be judged: hello (may be chance) in reads']);
+  });
+});
+
 describe('it also says what does not stop it', () => {
+  it('a question that only crashes and was no better before, also when a column was named', async () => {
+    const same = { a: five(undefined), b: ['good'] };
+    expect(await asked({ cases: [open('a'), open('b')], before: same, after: same }, { columns })).toMatchObject({ isOk: true, notes: ['1 question goes wrong at least once, and was no better before: a.'] });
+    expect(await asked({ cases: [known('a'), known('b')], before: { a: five('good'), b: ['b good'] }, after: { a: five(undefined), b: ['b good'] } }, { columns })).toMatchObject({ isOk: true, notes: ['1 question goes wrong at least once, and was no better before: a.'] });
+  });
+  it('an answer that a named column still objects to', async () => {
+    const versions = { cases: [open('a'), open('b')], before: { a: five('bad'), b: ['good'] }, after: { a: five('bad'), b: ['good'] } };
+    expect(await asked(versions, { columns })).toMatchObject({ isOk: true, notes: ['1 question still has an answer that reads objects to: a.'] });
+    const likes: Strategy = { name: 'likes', judge: () => ({ verdict: 'good', why: 'x' }) };
+    const two = await compareVersions({ cases: versions.cases, before: await runsOf(versions.before), after: await runsOf(versions.after), strategies: [reads, likes] });
+    expect((await mayRelease(two, { columns: ['likes', 'reads'] })).notes).toEqual(['1 question still has an answer that reads objects to: a.']);
+  });
+  it('and never that a question was no better before when nobody knows', async () => {
+    const some = [...(await runsOf({ a: ['bad'] })), ...cut(await runsOf({ a: ['a good'] }))];
+    const { isOk, notes } = await mayRelease(await compareVersions({ cases: [known('a')], before: some, after: [...(await runsOf({ a: ['bad'] })), ...cut(await runsOf({ a: ['a good'] }))] }));
+    expect({ isOk, notes }).toEqual({ isOk: false, notes: [] });
+  });
   it('questions without a known answer, runs that are missing, and runs of no question', async () => {
     const found = await compared({ cases: [known('a'), open('b')], before: { a: five('a good'), b: ['x'] }, after: { a: ['a good'], b: ['x'], c: ['x', undefined] } });
     expect(await mayRelease(found)).toMatchObject({ isOk: true, notes: ['1 question has no known answer, and you named no column, so the words of its answers did not count: b.', '1 question has fewer runs than before: a.', '2 runs of the new version asked a question that is in no case.'] });

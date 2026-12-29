@@ -1,6 +1,6 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { evaluate } from '../index.js';
+import { evaluate, type CaseResult } from '../index.js';
 import { runsOf } from '../../examples/siteAgent.js';
 import { answersIn, columnIn, crashesIn, isSettled, toldIn } from './sides.js';
 
@@ -20,4 +20,23 @@ it('takes an open answer for none when the agent was stopped before it was done,
     [true, undefined, { right: 1, wrong: 0, unjudged: 0 }, { right: 1, wrong: 0, unjudged: 0 }],
     [false, true, { right: 0, wrong: 0, unjudged: 1 }, { right: 1, wrong: 0, unjudged: 0 }],
   ]);
+});
+
+describe('what a column says counts only for a whole answer', () => {
+  const one = (because: string, { result = 'not tested', verdict = 'bad', ...more }: Record<string, unknown> = {}) => ({ id: 'a', runs: [{ caseId: 'a', runId: 'r', because, result, why: 'w', ...more, cells: [{ column: 'c', verdict, why: 'w', ...(more['failed'] === true && { failed: true }) }] }] }) as unknown as CaseResult;
+  const sides = (some: CaseResult): string => [columnIn('c')(some), toldIn('c')(some)].map((side) => (Object.entries(side).find(([, many]) => many > 0) ?? ['-'])[0]).join(', ');
+  it.each([
+    ['earned', 'wrong, right'], ['does-not-fit', 'wrong, right'], ['answer-unknown', 'wrong, right'], ['tool-not-used', 'wrong, right'], ['always-the-same', 'wrong, right'],
+    ['failed', '-, -'],
+    ['cut-off', 'unjudged, -'], ['no-answer', 'unjudged, -'], ['not-its-own-words', 'unjudged, -'], ['said-nothing', 'unjudged, -'], ['cases-conflict', 'unjudged, -'], ['fact-missing', 'unjudged, -'],
+  ])('%s: %s', (because, found) => expect(sides(one(because))).toBe(found));
+  it('nobody knows what it would have said when the agent was stopped, unless the answer is wrong already', () => {
+    expect(sides(one('stopped-early', { stoppedEarly: true }))).toBe('unjudged, right');
+    expect(sides(one('does-not-fit', { stoppedEarly: true, result: 'wrong' }))).toBe('wrong, right');
+  });
+  it('nor when it broke down', () => expect(sides(one('earned', { result: 'right', verdict: 'cannot tell', failed: true }))).toBe('unjudged, unjudged'));
+  it('and silence counts only where the run was judged', () => {
+    expect(sides(one('earned', { result: 'right', verdict: 'cannot tell' }))).toBe('unjudged, wrong');
+    expect(sides(one('tool-not-used', { verdict: 'cannot tell' }))).toBe('unjudged, -');
+  });
 });
