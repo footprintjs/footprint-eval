@@ -16,7 +16,7 @@ export interface Look {
   readonly caseId: string;
   readonly runId: string;
   readonly question: string;
-  /** What was asked and answered before in the same conversation, in order. Absent when it was the first question. */
+  /** What was asked and answered before in the same conversation, in order. Absent when it was the first question, and when the recording does not say whether it was. */
   readonly before?: readonly Earlier[];
   /** The model's own words, never empty. */
   readonly answer: string;

@@ -22,7 +22,7 @@ const listOf = (questions: readonly string[]): string => (questions.length === 0
 export function whyNotIt({ after = [] }: Pick<Case, 'after'>, { before }: Asking): string {
   if (before === undefined) return 'the recording does not say what was asked before';
   const gap = before.indexOf(undefined);
-  if (gap >= 0) return `it is not known what was asked in turn ${String(gap + 1)} of this conversation: no file has it, or it is hidden, or two files say different things`;
+  if (gap >= 0) return `it is not known what was asked in turn ${String(gap + 1)} of this conversation: no file says it for certain, or it is hidden, or two files say different things`;
   return `a saved run asks this question, but before it was asked ${listOf(before.map((one) => one!.question))}, and not ${listOf(after)}`;
 }
 

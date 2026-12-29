@@ -1,0 +1,124 @@
+/** Conversations of which a file does not hold everything, on runs AgentFootprint really recorded. What was asked before is then not known, and never a guess. */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { Agent, defineTool, slidingWindow, tokenBudget } from 'agentfootprint';
+import { defineMemory, InMemoryStore, MEMORY_TYPES } from 'agentfootprint/memory';
+import { buildRecordingEnvelope, recordRun } from 'agentfootprint/observe';
+import { mock } from 'agentfootprint/providers';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { aiJudge, backed } from '../src/aiJudge/index.js';
+import { casesFrom, evaluate, type Look } from '../src/index.js';
+import { readAll } from '../src/recording/index.js';
+
+interface Message { readonly role: string; readonly content: string }
+interface Built { run(input: { message: string; identity?: { conversationId: string } }, options?: { sessionId: string }): Promise<unknown>; followUp(message: string): Promise<unknown> }
+type Builder = ReturnType<typeof Agent.create>;
+
+const heat: Readonly<Record<string, string>> = { East: '38115', West: '72604', North: '41250' };
+const filler = 'and a long table of numbers that nobody needs '.repeat(16);
+const read = defineTool({ name: 'read_site', description: 'd', inputSchema: { type: 'object', properties: { site: { type: 'string' } } }, execute: ({ site }: { site: string }) => `${site}: ${heat[site]!} ${filler}` });
+const own = ({ role, content }: Message): boolean => role === 'user' && !content.startsWith('[');
+/** Reads the site in the last question, and says what it read. */
+const respond = ({ messages }: { readonly messages: readonly Message[] }) => {
+  const [last, asked] = [messages.at(-1)!, messages.filter(own).at(-1)?.content ?? ''];
+  if (own(last)) return { content: '', toolCalls: [{ id: `c${String(messages.length)}`, name: 'read_site', args: { site: Object.keys(heat).find((one) => asked.includes(one)) ?? 'East' } }] };
+  return `It is at ${/\d{5}/.exec(last.content)?.[0] ?? '38115'}.`;
+};
+const agentOf = (change: (agent: Builder) => unknown, options: object = {}, answers: unknown = respond): Built =>
+  (change(Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, respond: answers } as never), model: 'scripted', ...options }).system('Answer.').tool(read)) as Builder).build() as never;
+const recorded = async (agent: Built, go: () => Promise<unknown>): Promise<unknown> => {
+  const recorder = recordRun(agent as never);
+  await go().catch(() => undefined);
+  const file = JSON.parse(JSON.stringify(buildRecordingEnvelope(recorder, { run: { complete: true } }))) as unknown;
+  recorder.stop();
+  return file;
+};
+/** One talk, saved turn by turn. With a session, every question is a run of its own, and only the memory knows what was before. */
+async function talk(agent: Built, questions: readonly string[], sessionId?: string, conversationId = 'c-1'): Promise<readonly unknown[]> {
+  const files: unknown[] = [];
+  for (const [at, message] of questions.entries()) files.push(await recorded(agent, () => (sessionId !== undefined ? agent.run({ message }, { sessionId }) : at === 0 ? agent.run({ message, identity: { conversationId } }) : agent.followUp(message))));
+  return files;
+}
+const beforeOf = (files: readonly unknown[], question: string) => readAll(files).runs.find((run) => run.question === question)!.before;
+/** What a case about this question says, by what the case was told of the questions before. */
+const resultsOf = async (files: readonly unknown[], question: string, says: string, ...afters: readonly (readonly string[] | undefined)[]) =>
+  (await evaluate({ cases: afters.map((after, at) => ({ id: String(at), question, ...(after && { after }), expect: { says: [says] } })), runs: files })).cases.map(({ result }) => result);
+
+const savedIn = mkdtempSync(join(tmpdir(), 'footprint-eval-short-'));
+afterAll(() => rmSync(savedIn, { recursive: true }));
+const [east, west, again, north] = ['How hot is East?', 'And West?', 'Say that again?', 'And North?'];
+
+describe('a conversation that was shortened', () => {
+  it.each(['classic', 'dynamic', 'dynamic-grouped', 'dynamic-whole-pass'])('is not known, whatever the number of the turn says (%s)', async (reactMode) => {
+    const files = await talk(agentOf((agent) => agent.window(slidingWindow({ maxMessages: 4, keepRecentTurns: 2 } as never)).answerLayer(false), { reactMode }), [east, west, again, north]);
+    expect(beforeOf(files, east)).toEqual([]);
+    for (const question of [west, again, north]) expect(beforeOf(files, question)).toEqual([undefined]);
+    expect(await resultsOf(files, north, '41250', [east, west, again], [west, again], [east, west], [again], [], undefined)).toEqual(Array.from({ length: 6 }, () => 'not tested'));
+  });
+  it('is known while nothing was taken out and honesty is checked', async () => {
+    const files = await talk(agentOf((agent) => agent.window(tokenBudget({ thresholdTokens: 100_000, keepRecentTurns: 2 }))), [east, west]);
+    expect(beforeOf([files[1]], west)).toEqual([{ question: east, answer: 'It is at 38115.' }]);
+    expect(await resultsOf([files[1]], west, '72604', [east], [])).toEqual(['right', 'not tested']);
+  });
+  it('is found in the other files when honesty is checked, and is not known without them', async () => {
+    const files = await talk(agentOf((agent) => agent.window(slidingWindow({ maxMessages: 4, keepRecentTurns: 2 } as never))), [east, west, again, north]);
+    expect(await resultsOf(files, north, '41250', [east, west, again], [again], [west, again])).toEqual(['right', 'not tested', 'not tested']);
+    expect(await resultsOf(files.slice(1), north, '41250', [east, west, again], [west, again], [])).toEqual(['not tested', 'not tested', 'not tested']);
+  });
+  it('is not taken for the summary that stands in its place', async () => {
+    const summarizer = mock({ respond: () => 'They asked about East.' } as never);
+    const files = await talk(agentOf((agent) => agent.compaction({ thresholdTokens: 60, keepRecentTurns: 1, summarizer, model: 'cheap' } as never)), [east, west]);
+    expect(JSON.stringify(files[1])).toContain('[compacted history');
+    expect(beforeOf([files[1]], west)).toEqual([undefined]);
+    expect(await resultsOf([files[1]], west, '72604', undefined, [])).toEqual(['not tested', 'not tested']);
+    const looks: Look[] = [];
+    let isAsked = false;
+    const judge = aiJudge({ provider: { name: 'p', complete: async () => { isAsked = true; return { content: '{"why":"x","verdict":"good"}', toolCalls: [], usage: { input: 1, output: 1 }, stopReason: 'stop' }; } } as never, model: 'm', price: { input: 1, output: 1 }, limit: 1, savedIn })(backed);
+    const { cases } = await evaluate({ cases: [{ id: 'w', question: west, expect: { says: ['72604'] } }], runs: files, strategies: [judge, { name: 'sees', judge: (look) => { looks.push(look); return { verdict: 'good', why: 'x' }; } }] });
+    expect(looks[0]!.before).toEqual([{ question: east, answer: 'It is at 38115.' }]);
+    expect(cases[0]!.runs[0]!.cells.find(({ column }) => column === 'backed')).toMatchObject({ verdict: 'cannot tell' });
+    expect(isAsked).toBe(false);
+  });
+});
+
+describe('what AgentFootprint writes in the place of the person', () => {
+  it('is no question, when the steps are used up', async () => {
+    const files = await talk(agentOf((agent) => agent, { maxIterations: 1 }), [east, west]);
+    expect(JSON.stringify(files[1])).toContain('[budget exhausted');
+    expect(beforeOf([files[1]], west)!.map((one) => one?.question)).toEqual([east]);
+    expect(casesFrom(files).map(({ question, after }) => [question, after])).toEqual([[east, undefined], [west, [east]]]);
+  });
+  it('is no question, when an answer was refused and tried again, before or in this turn', async () => {
+    const answers = ({ messages }: { readonly messages: readonly Message[] }) => (messages.at(-1)!.content.startsWith('[schema check') ? `{"heat":"${messages.filter(own).length === 1 ? heat['East']! : heat['West']!}"}` : 'no JSON');
+    const schema = { description: 'd', parse: (value: unknown) => { if (typeof value !== 'object' || value === null || !('heat' in value)) throw new Error('heat is missing'); return value; } };
+    const files = await talk(agentOf((agent) => agent.outputSchema(schema as never, { retries: 1 } as never), {}, answers), [east, west]);
+    expect(JSON.stringify(files[1])).toContain('[schema check');
+    expect(beforeOf([files[1]], west)).toEqual([{ question: east, answer: '{"heat":"38115"}' }]);
+    expect(await resultsOf(files, west, '72604', undefined, [east], [])).toEqual(['right', 'right', 'not tested']);
+  });
+});
+
+describe('a memory that keeps only facts', () => {
+  const facts = () => agentOf((agent) => agent.memory(defineMemory({ id: 'f', type: MEMORY_TYPES.SEMANTIC, strategy: { kind: 'extract', extractor: 'pattern' }, store: new InMemoryStore() } as never)));
+  it('does not count a turn in which there was nothing to keep, so nobody knows which came first', async () => {
+    const files = await talk(facts(), [east, west], 's');
+    expect([east, west].map((one) => beforeOf(files, one))).toEqual([[undefined], [undefined]]);
+    expect(await resultsOf(files, west, '72604', [], [east], undefined)).toEqual(['not tested', 'not tested', 'not tested']);
+  });
+  it('nor do two later turns with the same number say anything', async () => {
+    const files = await talk(facts(), [`My name is Ana. ${east}`, west, north], 's');
+    expect(await resultsOf(files, north, '41250', [`My name is Ana. ${east}`], undefined)).toEqual(['not tested', 'not tested']);
+  });
+  it('is no trouble for one question by itself', async () => expect(await resultsOf(await talk(facts(), [east], 's'), east, '38115', [], undefined)).toEqual(['right', 'right']));
+});
+
+it('does not take a question that crashed for the turn that another question got after it', async () => {
+  const memory = defineMemory({ id: 'm', type: MEMORY_TYPES.EPISODIC, strategy: { kind: 'window', size: 10 }, store: new InMemoryStore() } as never);
+  const crashing = (asked: { readonly messages: readonly Message[] }) => { if (asked.messages.some((one) => own(one) && one.content === again)) throw new Error('no power'); return respond(asked); };
+  const files = await talk(agentOf((agent) => agent.memory(memory), {}, crashing), [again, east, west], 's');
+  expect(beforeOf(files, west)).toEqual([{ question: east, answer: 'It is at 38115.' }]);
+  expect(beforeOf([files[0], files[2]], west)).toEqual([undefined]);
+});

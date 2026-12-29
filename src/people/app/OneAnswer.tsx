@@ -25,7 +25,7 @@ export function OneAnswer({ card, columns, said, press, passOver }: Props) {
             {card.before.map((one, at) => (
               <div key={at}>
                 <p className="words soft">Question: {one.question}</p>
-                <p className="words soft">Answer: {one.answer ?? 'none'}</p>
+                <p className="words soft">Answer: {one.answer === undefined ? 'not known' : one.answer.trim() || 'none'}</p>
               </div>
             ))}
           </details>

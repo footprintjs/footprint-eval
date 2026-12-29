@@ -1,6 +1,7 @@
 /** Something that was asked earlier in the same conversation, and what the agent answered. */
 export interface Earlier {
   readonly question: string;
+  /** Empty when the agent gave none. Absent when nobody knows it, for example because no file has it. */
   readonly answer?: string;
 }
 
