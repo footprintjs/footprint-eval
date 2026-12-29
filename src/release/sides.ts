@@ -50,11 +50,11 @@ export const columnIn = (name: string) => (one: CaseResult): Side =>
     return ({ 'good': 'right', 'bad': 'wrong', 'cannot tell': 'unjudged' } as const)[cellOf(run, name).verdict];
   });
 
-/** Answers about which one column said good or bad, and answers about which it had to and did not. It has to only where the run was judged. Where it broke down, nobody knows. */
+/** Answers about which one column said good or bad, and answers about which it had to and did not. It has to only where the run was judged. Where it broke down, or where there is no whole answer, nobody knows. */
 export const toldIn = (name: string) => (one: CaseResult): Side =>
   count(one, (run) => {
     const { verdict, failed } = cellOf(run, name);
-    if (!hasAnswer(run)) return undefined;
-    if (failed) return 'unjudged';
-    return verdict !== 'cannot tell' ? 'right' : isSettled(run) ? 'wrong' : undefined;
+    if (crashed(run) || isEmpty(run)) return undefined;
+    if (!hasAnswer(run) || failed) return 'unjudged';
+    return verdict !== 'cannot tell' ? 'right' : isSettled(run) ? 'wrong' : wasStopped(run) ? 'unjudged' : undefined;
   });

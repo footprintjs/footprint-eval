@@ -10,7 +10,7 @@ export const sentences: Readonly<Record<Objection, (about: readonly string[]) =>
   'crashes': listed('crashed more often than before'),
   'wrong': listed('got a wrong answer, or an error instead of one'),
   'not-judged': (about) => `${countOf(about.length, 'question')} could not be judged in every run: ${about.join('; ')}`,
-  'old-not-judged': listed('may have been better before, because not every old run could be judged'),
+  'old-not-judged': listed('may have been better before, because not every old run got a verdict'),
   'not-read': (about) => `${countOf(about.length, 'file')} could not be read: ${about.join('; ')}`,
   'column-objects': (about) => about.join('; '),
   'column-silent': (about) => about.join('; '),

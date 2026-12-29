@@ -141,18 +141,18 @@ describe('the old version is read as closely as the new one', () => {
     const good = await runsOf({ b: five('b good') });
     const before = [...(await runsOf({ a: five('a good'), b: ['b bad'] })), ...cut(good)];
     const found = await compareVersions({ cases, before, after: await runsOf(after) });
-    expect((await mayRelease(found)).why).toEqual(['1 question may have been better before, because not every old run could be judged: b']);
+    expect((await mayRelease(found)).why).toEqual(['1 question may have been better before, because not every old run got a verdict: b']);
     const isRightNow = await compareVersions({ cases, before, after: await runsOf({ a: five('a good'), b: five('b good') }) });
     expect((await mayRelease(isRightNow)).isOk).toBe(true);
   });
   it.each([['breaks', 'broke down'], ['x', 'could not tell']])('a column that %s on old answers (it %s) may hide that they were good', async (word) => {
     const versions = { cases: [open('a')], before: { a: ['bad', word, word, word, word] }, after: { a: five('bad') } };
-    expect((await asked(versions, { columns })).why).toEqual([`1 question may have been better before, because not every old run could be judged: a in reads`]);
+    expect((await asked(versions, { columns })).why).toEqual([`1 question may have been better before, because not every old run got a verdict: a in reads`]);
   });
   it('a crash of an open question, too', async () => {
     const before = [...(await runsOf({ a: ['good', undefined] })), ...cut(await runsOf({ a: five('good') }))];
     const found = await compareVersions({ cases: [open('a')], before, after: await runsOf({ a: ['good', undefined] }), strategies: [reads] });
-    expect((await mayRelease(found, { columns })).why).toEqual(['1 question may have been better before, because not every old run could be judged: a (may be chance)']);
+    expect((await mayRelease(found, { columns })).why).toEqual(['1 question may have been better before, because not every old run got a verdict: a (may be chance)']);
   });
 });
 
@@ -194,10 +194,28 @@ describe('what a column says about a run without a whole answer excuses nothing'
   it('and an empty answer of the new version is not taken for one that could be good', async () => {
     const cases = ['a', 'b'].map(known);
     const why = async (before: readonly string[], after: readonly string[]) => (await asked({ cases, before: { a: before, b: ['b good'] }, after: { a: after, b: ['b good'] } }, { columns })).why;
-    const maybe = 'may have been better before, because not every old run could be judged: a (may be chance) in reads';
+    const maybe = 'may have been better before, because not every old run got a verdict: a (may be chance) in reads';
     expect(await why(['breaks', 'bad'], ['bad'])).toEqual([expect.stringContaining(maybe)]);
     expect(await why(['breaks', 'bad'], ['bad', ''])).toEqual([expect.stringContaining(maybe)]);
     expect(await why(['a good', 'a good', 'a good breaks', 'bad', 'bad'], ['a good', 'a good', 'a good', 'bad', ''])).toEqual([]);
+  });
+  it('and silence of the new version does not make up for old runs that nobody could judge', async () => {
+    const [before, after] = [await runsOf({ a: ['a bad', 'a'] }), { fine: 'a good', bad: 'a bad', silent: 'a' }];
+    const versions = async (now: readonly string[]) => (await mayRelease(await compareVersions({ cases: [{ id: 'a', question: 'a?', expect: { says: ['a'] } }], before: [...before, ...cut(await runsOf({ a: ['a', 'a'] }))], after: await runsOf({ a: now }), strategies: [reads] }), { columns })).why;
+    const maybe = ['1 question may have been better before, because not every old run got a verdict: a (may be chance) in reads'];
+    expect(await versions([after.fine, after.bad])).toEqual(maybe);
+    expect(await versions([after.fine, after.bad, after.silent, after.silent])).toEqual(maybe);
+  });
+  it('and names a question once, with every column in which that is so, and speaks of luck only when all of it can be luck', async () => {
+    const why = async (old: readonly string[], now: readonly string[], names: readonly string[]) => {
+      const strategies = names.map((name) => ({ ...reads, name }));
+      const { why: found } = await mayRelease(await compareVersions({ cases: [open('a'), known('b')], before: await runsOf({ a: old, b: ['b good'] }), after: await runsOf({ a: now, b: ['b good'] }), strategies }), { columns: names });
+      return found.filter((one) => one.includes('may have been better'));
+    };
+    const maybe = '1 question may have been better before, because not every old run got a verdict: a';
+    expect(await why(['good', 'bad', 'x', 'breaks'], ['good', 'bad', 'x'], ['one', 'two'])).toEqual([`${maybe} (may be chance) in one and two`]);
+    const many = (what: string, times: number): readonly string[] => Array.from({ length: times }, () => what);
+    expect(await why(['bad', 'x', ...many('breaks', 18)], [...many('bad', 18), 'x', 'x'], ['one'])).toEqual([`${maybe} in one`]);
   });
   it('nor is a run of the new version that was stopped without a word', async () => {
     const before = [...(await looked(1, { content: 'dark' })), ...(await looked(1, { ends: 'waits' }))];
@@ -227,7 +245,7 @@ describe('what a column says about a run without a whole answer excuses nothing'
     // It could tell nothing once, and nobody knows what it would have said about the others.
     const hello: Case = { id: 'hello', question: 'hello?', expect: { says: ['hello'] } };
     const versions = { cases: [known('a'), hello], before: { a: ['a good'], hello: ['hello there', 'hello breaks', 'hello breaks'] }, after: { a: ['a good'], hello: ['hello there', 'hello there', 'hello there'] } };
-    expect((await asked(versions, { columns })).why).toEqual(['1 question may have been better before, because not every old run could be judged: hello (may be chance) in reads']);
+    expect((await asked(versions, { columns })).why).toEqual(['1 question may have been better before, because not every old run got a verdict: hello (may be chance) in reads']);
   });
 });
 
