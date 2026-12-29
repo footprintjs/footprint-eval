@@ -25,8 +25,10 @@ export function fromTools(events: readonly RecordedEvent[]): Returnings {
   // What the agent saw is not what the judge would see, so a true answer could look made up.
   if (JSON.stringify(returned).includes('[REDACTED]')) return { whyNot: 'the recording hides a part of what the tools returned or were asked for' };
   // The agent never saw what a rule of its own added, so that is left out. But when a part it had asked for became another one, the result belongs to another question than the judge would think.
-  // What AgentFootprint filled in, the agent did see, in a note that is not here. An answer that names it would look made up.
-  const other = calls.find(({ input, changed = [], isFilledIn }) => input === undefined || isFilledIn || changed.some((name) => asks(input, name)));
+  const other = calls.find(({ input, changed = [] }) => input === undefined || changed.some((name) => asks(input, name)));
   if (other !== undefined) return { whyNot: `footprint-eval does not know with which input ${other.tool} ran` };
+  // An answer that names something out of such a note would look made up.
+  const noted = calls.find(({ hasNote }) => hasNote);
+  if (noted !== undefined) return { whyNot: `AgentFootprint told the agent more about the result of ${noted.tool} than the judge would see` };
   return { returned };
 }

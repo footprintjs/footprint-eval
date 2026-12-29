@@ -25,6 +25,8 @@ Types: [`ToolCall`](tools.ts), [`WorkedCall`](tools.ts), [`RecordedEvent`](types
 ## What works inside
 
 - **`finalText`** ([answer.ts](answer.ts)): Takes the model's words out of the text the person got.
+- **`callOf`** ([notes.ts](notes.ts)): Which call of a tool this is about.
+- **`callsWithNote`** ([notes.ts](notes.ts)): The calls below whose result the model read a note with facts from AgentFootprint, such as a part of the input that it had filled in.
 - **`toolsThatWorked`** ([tools.ts](tools.ts)): The names of the tools that worked, each once.
 
 Types: [`FinalText`](answer.ts)

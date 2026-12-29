@@ -53,16 +53,24 @@ describe('what the tools returned', () => {
     expect(fromTools(call('1', undefined, { result: 5 }))).toEqual({ whyNot });
     expect(fromTools(call('1', 'East', { result: 5, changedArgKeys: ['site'] }))).toEqual({ whyNot });
   });
-  it('cannot be compared with when AgentFootprint filled in a part and told the agent so', () => {
-    const rule = (id: string, argument: string): RecordedEvent => ({ type: 'agentfootprint.findings.argument', payload: { toolCallId: id, argument, rule: 'assume' } });
+  it('cannot be compared with when AgentFootprint told the agent more below a result', () => {
+    const told = { whyNot: 'AgentFootprint told the agent more about the result of read_site than the judge would see' };
+    const messages = (...history: readonly unknown[]): RecordedEvent => ({ type: 'agentfootprint.agent.iteration_end', payload: { history } });
+    const read = (toolCallId: string, content: string, more: object = {}) => ({ role: 'tool', toolCallId, content, ...more });
     const filled = call('1', { site: 'East' }, { result: 5, changedArgKeys: ['window'] });
-    const [whyNot, returned] = ['footprint-eval does not know with which input read_site ran', [{ tool: 'read_site', input: { site: 'East' }, returned: 5 }]];
-    expect(fromTools([rule('1', 'page'), rule('1', 'window'), ...filled])).toEqual({ whyNot });
-    expect(fromTools([rule('1', 'window'), rule('1', 'page'), ...filled])).toEqual({ whyNot });
-    // The rule is about another part, about another call, or about an earlier call with the same id, which failed.
-    for (const before of [[rule('1', 'page')], [rule('2', 'window')], [rule('1', 'window'), ...call('1', {}, { result: 5, error: true })]]) expect(fromTools([...before, ...filled])).toEqual({ returned });
-    // The agent had named the part itself, so nothing was filled in.
-    expect(fromTools([rule('1', 'window'), ...call('1', { site: 'East', window: '5h' }, { result: 5 })])).toEqual({ returned: [{ tool: 'read_site', input: { site: 'East', window: '5h' }, returned: 5 }] });
+    const returned = [{ tool: 'read_site', input: { site: 'East' }, returned: 5 }];
+    expect(fromTools([...filled, messages(null, read('1', '5 [the call ran with "2h"]', { toolChars: 1 }))])).toEqual(told);
+    // The mark is there and nothing follows, another call has a note, or a note has no mark because it only says how to go on.
+    for (const one of [read('1', '5', { toolChars: 1 }), read('2', '5 [a note]', { toolChars: 1 }), read('1', '5 [now do the next step]')]) expect(fromTools([...filled, messages(one)])).toEqual({ returned });
+    // With an id that is used again, the address of the call decides.
+    const [first, second] = [[1, 0], [1, 1]];
+    const again = [...call('1', {}, { result: 5, error: true, callOccurrenceKey: first }), ...call('1', { site: 'East' }, { result: 5, callOccurrenceKey: second })];
+    expect(fromTools([...again, messages(read('1', '5 [a note]', { toolChars: 1, callOccurrenceKey: first }))])).toEqual({ returned });
+    expect(fromTools([...again, messages(read('1', '5 [a note]', { toolChars: 1, callOccurrenceKey: second }))])).toEqual(told);
+    // What is hidden could be a note.
+    for (const hidden of [{ content: '[REDACTED]', toolChars: 1 }, { content: 5, toolChars: 1 }, { toolChars: '[REDACTED]' }]) expect(fromTools([...filled, messages(read('1', '5', hidden))])).toEqual(told);
+    expect(fromTools([...filled, { ...messages(read('1', '5 [a note]', { toolChars: 1 })), type: 'something of your own' }])).toEqual({ returned });
+    for (const history of [undefined, '[REDACTED]']) expect(fromTools([...filled, { type: 'agentfootprint.agent.iteration_end', payload: { history } }])).toEqual({ returned });
   });
 });
 
