@@ -4,7 +4,7 @@ import type { Heard, Voice } from './chart.js';
 import { elsewhere } from './elsewhere.js';
 import { InvalidPeopleError } from './error.js';
 import { placeOf } from './file.js';
-import { markOf, wordsOf } from './marks.js';
+import { marksOf, wordsOf } from './marks.js';
 import { areJudged, readReturned } from './returned.js';
 import { peopleOf } from './settle.js';
 
@@ -41,11 +41,11 @@ export async function peopleSaid(files: readonly unknown[]): Promise<People> {
     return {
       name: byPeople(column.name),
       sameEveryTime: true,
-      judge: telling(({ question, answer }) => {
-        const answerMark = markOf(question, answer);
-        const here = at.get(placeOf({ answer: answerMark, words }));
+      judge: telling((look) => {
+        const marks = marksOf(look);
+        const here = at.get(placeOf({ answer: marks.answer, words }));
         const { verdict, why } = here?.opinion ?? { verdict: 'cannot tell', why: 'nobody has judged this answer' };
-        const old = elsewhere(here?.voices ?? [], { answer: byAnswer.get(answerMark) ?? [], question: byQuestion.get(markOf(question)) ?? [] }, column.name);
+        const old = elsewhere(here?.voices ?? [], { answer: byAnswer.get(marks.answer) ?? [], question: byQuestion.get(marks.question) ?? [] }, column.name);
         return { verdict, why: [why, ...old.map(({ people, what }) => `${peopleOf(people)} judged ${what}, and that does not count`)].join('. '), ...(old.length > 0 && { notCounted: old.map(({ what }) => `somebody judged ${what}`) }) };
       }),
     };

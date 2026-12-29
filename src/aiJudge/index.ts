@@ -7,4 +7,5 @@ export { backed, helpful, meaning, tone, type JudgeColumn } from '../criteria/in
 export { InvalidJudgeError } from './admit.js';
 export { aiJudge } from './aiJudge.js';
 export { inOtherWords, type OtherWords } from './otherWords.js';
-export type { AiJudge, JudgeSettings, Price, Spent } from './types.js';
+export type { AiJudge, JudgeSettings, Spent } from './types.js';
+export type { Price } from '../money/index.js';

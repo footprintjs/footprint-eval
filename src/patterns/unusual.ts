@@ -18,9 +18,13 @@ export interface Questions {
 }
 
 /** Runs that answered the same question, for every question. The question itself is not kept. */
-export function byQuestion<Run extends { readonly question: string }>(runs: readonly Run[]): readonly (readonly Run[])[] {
+export function byQuestion<Run extends { readonly question: string; readonly before?: readonly ({ readonly question: string } | undefined)[] }>(runs: readonly Run[]): readonly (readonly Run[])[] {
   const groups = new Map<string, Run[]>();
-  for (const run of runs) groups.set(run.question, [...(groups.get(run.question) ?? []), run]);
+  for (const run of runs) {
+    // "And West?" is another question when something else was asked before it.
+    const asked = JSON.stringify([run.question, ...(run.before ?? []).map((one) => one?.question)]);
+    groups.set(asked, [...(groups.get(asked) ?? []), run]);
+  }
   return [...groups.values()];
 }
 

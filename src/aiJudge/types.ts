@@ -1,13 +1,8 @@
 import type { LLMProvider } from 'agentfootprint/providers';
 
 import type { JudgeColumn } from '../criteria/index.js';
+import type { Price } from '../money/index.js';
 import type { Strategy } from '../strategy/index.js';
-
-/** Dollars per million tokens, as providers write their prices. */
-export interface Price {
-  readonly input: number;
-  readonly output: number;
-}
 
 export interface JudgeSettings {
   /** AgentFootprint's connection to a model, such as `anthropic()`. It brings the key. */

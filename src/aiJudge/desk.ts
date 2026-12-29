@@ -1,4 +1,4 @@
-import type { Purse } from './money.js';
+import type { Purse } from '../money/index.js';
 import type { About, Asked, Shelf } from './shelf.js';
 import type { Turns } from './turns.js';
 import type { JudgeSettings } from './types.js';

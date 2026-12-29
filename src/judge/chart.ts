@@ -1,6 +1,6 @@
 import { flowChart } from 'footprintjs';
 
-import type { Case } from '../expectation/index.js';
+import { asksIt, type Case } from '../expectation/index.js';
 import type { Refused, SavedRun } from '../recording/index.js';
 import type { Strategy, ToldCell } from '../strategy/index.js';
 import { columnsOf, withCells, type Column } from './columns.js';
@@ -20,7 +20,7 @@ export interface Verdicts {
   readonly honesty: HonestyScore;
   /** Files that could not be read, by their place in the list. */
   readonly refused: readonly Refused[];
-  /** Runs whose question is in no case. */
+  /** Runs that no case asks for. */
   readonly unmatched: readonly string[];
 }
 
@@ -58,7 +58,7 @@ export function judgeChart({ cases, runs, refused, strategies = [], atOnce = 1 }
       scope.items = await withHonesty(items, runs);
       scope.looks = looks;
       scope.refused = refused;
-      scope.unmatched = runs.filter((run) => !cases.some(({ question }) => question === run.question)).map(({ id }) => id);
+      scope.unmatched = runs.filter((run) => !cases.some((one) => asksIt(one, run) !== 'no')).map(({ id }) => id);
     },
     'match',
     { description: 'By the question. The facts about every run are collected here too' },

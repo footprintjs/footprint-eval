@@ -1,5 +1,5 @@
 import type { CaseResult, Verdicts } from '../judge/index.js';
-import { columnLines, leftOut, linesOf } from '../report/index.js';
+import { columnLines, leftOut, linesOf, inFull } from '../report/index.js';
 import type { Cell, Verdict } from '../strategy/index.js';
 
 /** One version of your agent, judged. */
@@ -88,7 +88,8 @@ export function dataOf({ title = 'What did the agent get wrong?', versions }: { 
 function questionsOf(versions: readonly Version[]): ReadonlyMap<string, string> {
   const asked = new Map<string, { readonly question: string; readonly by: string }>();
   for (const { name, evaluation } of versions) {
-    for (const { id, question } of evaluation.cases) {
+    for (const { id, question: words, after } of evaluation.cases) {
+      const question = inFull(words, after);
       const first = asked.get(id) ?? { question, by: name };
       if (first.question !== question) throw new TypeError(`case "${id}" asks something else in "${name}" than in "${first.by}". Give a changed question an id of its own`);
       asked.set(id, first);
