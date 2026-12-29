@@ -57,6 +57,8 @@ step_judge --> step_said_nothing
 step_said_nothing["not tested (said-nothing)"]
 step_judge --> step_stopped_early
 step_stopped_early["not tested (stopped-early)"]
+step_judge --> step_answer_unknown
+step_answer_unknown["not tested (answer-unknown)"]
 step_judge --> step_tool_not_used
 step_tool_not_used["not tested (tool-not-used)"]
 step_judge --> step_always_the_same
@@ -80,6 +82,7 @@ What every step does:
 - **wrong (does-not-fit)**: The result is wrong: the answer is not the expected one.
 - **not tested (said-nothing)**: The result is not tested: the answer is empty, so there is nothing to judge.
 - **not tested (stopped-early)**: The result is not tested: the words are right, but the agent was stopped before it was done.
+- **not tested (answer-unknown)**: The result is not tested: nobody has said yet what the right answer is.
 - **not tested (tool-not-used)**: The result is not tested: the words are right, but a tool it must use did not both run and work.
 - **not tested (always-the-same)**: The result is not tested: the agent gives this same answer to every question, so it shows nothing.
 - **right (earned)**: The result is right: the expected answer, from a whole run, and every tool it must use ran and worked.

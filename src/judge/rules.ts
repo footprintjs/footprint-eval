@@ -14,6 +14,8 @@ export interface Facts {
   readonly spoke?: boolean;
   /** Nothing stopped the agent before it was done. */
   readonly finished?: boolean;
+  /** The case says that nobody knows the right answer. */
+  readonly isOpen?: boolean;
   readonly fits?: boolean;
   readonly usedTools?: boolean;
   readonly varies?: boolean;
@@ -33,6 +35,7 @@ export const rules = [
   { then: 'does-not-fit', when: { fits: { eq: false } }, label: 'the answer is not the expected one' },
   { then: 'said-nothing', when: { spoke: { eq: false } }, label: 'the answer is empty, so there is nothing to judge' },
   { then: 'stopped-early', when: { finished: { eq: false } }, label: 'the words are right, but the agent was stopped before it was done' },
+  { then: 'answer-unknown', when: { isOpen: { eq: true } }, label: 'nobody has said yet what the right answer is' },
   { then: 'tool-not-used', when: { usedTools: { eq: false } }, label: 'the words are right, but a tool it must use did not both run and work' },
   { then: 'always-the-same', when: { varies: { eq: false } }, label: 'the agent gives this same answer to every question, so it shows nothing' },
   {
@@ -63,6 +66,7 @@ export const resultOf: Readonly<Record<RuleName, Result>> = {
   'not-its-own-words': 'not tested',
   'no-answer': 'not tested',
   'said-nothing': 'not tested',
+  'answer-unknown': 'not tested',
   'stopped-early': 'not tested',
   'tool-not-used': 'not tested',
   'always-the-same': 'not tested',
