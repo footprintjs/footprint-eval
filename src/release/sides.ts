@@ -20,6 +20,8 @@ const mayAnswer: Readonly<Record<RuleName, boolean>> = {
 const hasAnswer = ({ because, answer }: Run): boolean => mayAnswer[because] && answer?.trim() !== '';
 /** The agent was stopped before it was done, so nobody knows what it would have said. What is wrong already stays wrong. */
 const wasStopped = ({ stoppedEarly, result }: Run): boolean => stoppedEarly === true && result !== 'wrong';
+/** A finished answer without a word. No column could have said anything about it, so it hides nothing, and nobody may take it for a good one. */
+const isEmpty = (run: Run): boolean => (run.because === 'does-not-fit' || run.because === 'said-nothing') && !hasAnswer(run) && !wasStopped(run);
 /** A whole answer to a question whose right answer nobody knows. Not when the agent was stopped before it was done, because then a known answer would not count either. */
 const isOpenAnswer = ({ because, stoppedEarly }: Run): boolean => because === 'answer-unknown' && !stoppedEarly;
 /** Right, wrong, or an answer whose question nobody has answered yet. Every other run is an objection of its own. */
@@ -43,7 +45,7 @@ export const crashesIn = (one: CaseResult): Side => count(one, (run) => (isOpenA
 /** What one column calls good and bad. Nobody knows what it would have said about an answer that is missing. */
 export const columnIn = (name: string) => (one: CaseResult): Side =>
   count(one, (run) => {
-    if (crashed(run)) return undefined;
+    if (crashed(run) || isEmpty(run)) return undefined;
     if (!hasAnswer(run) || wasStopped(run)) return 'unjudged';
     return ({ 'good': 'right', 'bad': 'wrong', 'cannot tell': 'unjudged' } as const)[cellOf(run, name).verdict];
   });

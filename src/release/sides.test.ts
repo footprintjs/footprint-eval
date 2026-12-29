@@ -27,15 +27,18 @@ describe('what a column says counts only for a whole answer', () => {
   const sides = (some: CaseResult): string => [columnIn('c')(some), toldIn('c')(some)].map((side) => (Object.entries(side).find(([, many]) => many > 0) ?? ['-'])[0]).join(', ');
   it.each([
     ['earned', 'wrong, right'], ['does-not-fit', 'wrong, right'], ['answer-unknown', 'wrong, right'], ['tool-not-used', 'wrong, right'], ['input-not-known', 'wrong, right'], ['other-input', 'wrong, right'], ['always-the-same', 'wrong, right'],
-    ['failed', '-, -'],
-    ['cut-off', 'unjudged, -'], ['no-answer', 'unjudged, -'], ['not-its-own-words', 'unjudged, -'], ['said-nothing', 'unjudged, -'], ['cases-conflict', 'unjudged, -'], ['fact-missing', 'unjudged, -'],
+    ['failed', '-, -'], ['said-nothing', '-, -'],
+    ['cut-off', 'unjudged, -'], ['no-answer', 'unjudged, -'], ['not-its-own-words', 'unjudged, -'], ['cases-conflict', 'unjudged, -'], ['fact-missing', 'unjudged, -'],
   ])('%s: %s', (because, found) => expect(sides(one(because))).toBe(found));
   it('nobody knows what it would have said when the agent was stopped, unless the answer is wrong already', () => {
     expect(sides(one('stopped-early', { stoppedEarly: true }))).toBe('unjudged, right');
     expect(sides(one('does-not-fit', { stoppedEarly: true, result: 'wrong' }))).toBe('wrong, right');
   });
-  it('nor when there is not a word in the answer, although that is wrong when the right one is known', () => {
-    for (const answer of ['', ' \n']) expect(sides(one('does-not-fit', { result: 'wrong', answer }))).toBe('unjudged, -');
+  it('and nobody could say anything about an answer without a word, although it is wrong when the right one is known', () => {
+    for (const answer of ['', ' \n']) for (const because of ['does-not-fit', 'said-nothing'] as const) expect(sides(one(because, { result: 'wrong', answer }))).toBe('-, -');
+    expect(sides(one('does-not-fit', { result: 'wrong', answer: '', stoppedEarly: true }))).toBe('-, -');
+    expect(sides(one('said-nothing', { answer: '', stoppedEarly: true }))).toBe('unjudged, -');
+    for (const because of ['cut-off', 'no-answer'] as const) expect(sides(one(because, { answer: '' }))).toBe('unjudged, -');
     expect(sides(one('does-not-fit', { result: 'wrong', answer: 'no' }))).toBe('wrong, right');
   });
   it('nor when it broke down', () => expect(sides(one('earned', { result: 'right', verdict: 'cannot tell', failed: true }))).toBe('unjudged, unjudged'));

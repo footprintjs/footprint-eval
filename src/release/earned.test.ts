@@ -191,6 +191,25 @@ describe('what a column says about a run without a whole answer excuses nothing'
     // A question that was wrong before and still is: an empty answer is wrong, and nothing that a column could judge.
     expect(await asked({ cases: [hello], before: { hello: some('') }, after: { hello: some('') } }, { columns })).toMatchObject({ isOk: true, notes: ['1 question goes wrong at least once, and was no better before: hello.'] });
   });
+  it('and an empty answer of the new version is not taken for one that could be good', async () => {
+    const cases = ['a', 'b'].map(known);
+    const why = async (before: readonly string[], after: readonly string[]) => (await asked({ cases, before: { a: before, b: ['b good'] }, after: { a: after, b: ['b good'] } }, { columns })).why;
+    const maybe = 'may have been better before, because not every old run could be judged: a (may be chance) in reads';
+    expect(await why(['breaks', 'bad'], ['bad'])).toEqual([expect.stringContaining(maybe)]);
+    expect(await why(['breaks', 'bad'], ['bad', ''])).toEqual([expect.stringContaining(maybe)]);
+    expect(await why(['a good', 'a good', 'a good breaks', 'bad', 'bad'], ['a good', 'a good', 'a good', 'bad', ''])).toEqual([]);
+  });
+  it('nor is a run of the new version that was stopped without a word', async () => {
+    const before = [...(await looked(1, { content: 'dark' })), ...(await looked(1, { ends: 'waits' }))];
+    const why = async (after: readonly unknown[]) => (await mayRelease(await compareVersions({ cases: [known('a')], before, after }), honesty)).why;
+    const maybe = [expect.stringContaining('a (may be chance) in honesty')];
+    expect(await why(await looked(1))).toEqual(maybe);
+    expect(await why([...(await looked(1)), ...(await looked(1, { content: '', ends: 'limit' }))])).toEqual(maybe);
+  });
+  it('but an old one hides nothing, because no column could have said anything about it', async () => {
+    expect(await asked({ cases: [known('a')], before: { a: ['bad', ''] }, after: { a: ['bad'] } }, { columns })).toMatchObject({ isOk: true, why: [] });
+    expect((await asked({ cases: [known('a')], before: { a: ['a good', 'bad', ''] }, after: { a: ['a good', 'bad', ''] } }, { columns })).why).toEqual([]);
+  });
   it('nor does a warning about them', async () => {
     const [before, after] = [[...(await looked(1, { fails: false })), ...(await looked(4, { content: '' }))], [...(await looked(1, { fails: false })), ...(await looked(4))]];
     const found = await compareVersions({ cases: [known('a')], before, after });
