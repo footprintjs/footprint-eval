@@ -34,8 +34,8 @@ function agentThat(asked: readonly object[], { redact, broken = () => false, rul
 }
 const run = async (asked: readonly object[], setting: Setting = {}): Promise<unknown> => saved(agentThat(asked, setting), question);
 /** A run that stops, asks a person, gets a yes and goes on, all in one recording. */
-async function approved(asked: readonly object[], rules: readonly ToolMiddleware[]): Promise<unknown> {
-  const agent = agentThat(asked, { rules: [...rules, { name: 'ask first', onToolCall: () => ask({ question: 'May it?' }) }] });
+async function approved(asked: readonly object[], rules: readonly ToolMiddleware[], mustAsk: (site: unknown) => boolean = () => true): Promise<unknown> {
+  const agent = agentThat(asked, { rules: [...rules, { name: 'ask first', onToolCall: ({ args }) => (mustAsk(args['site']) ? ask({ question: 'May it?' }) : allow()) }] });
   const recorder = recordRun(agent as never);
   const paused = (await agent.run({ message: question })) as RunnerPauseOutcome;
   await agent.resume(paused.checkpoint, checkInApproved({ request: paused.ask!, by: 'somebody' }));
@@ -63,6 +63,13 @@ describe('the right words after the wrong input', () => {
   });
   it('are right as soon as one call fits, and the agent may ask for more than the case names', async () =>
     expect((await judged(await run([{ site: 'North' }, { site: 'East', page: 2 }]))).cases[0]!.result).toBe('right'));
+  it('are right when one call fits and another one waited for a person, in any order', async () => {
+    for (const asked of [[{ site: 'North' }, { site: 'East' }], [{ site: 'East' }, { site: 'North' }]]) {
+      const found = await judged(await approved(asked, [], (site) => site === 'North'));
+      expect(found.cases[0]).toMatchObject({ result: 'right', runs: [{ because: 'earned' }] });
+      expect(evaluationText(found)).toContain('right');
+    }
+  });
   it('are never called the wrong input when the input is hidden', async () => {
     const hidden = evaluationText(await judged(await run([{ site: 'East' }], { redact: { keys: ['site'] } })));
     expect(hidden).toContain('not tested');
@@ -106,6 +113,12 @@ describe('the column "backed"', () => {
     const before = sent.length;
     expect(await cellOf(await run([{ site: 'East' }], { rules: [north] }))).toMatchObject({ verdict: 'cannot tell', why: 'footprint-eval does not know with which input read_site ran' });
     expect(sent).toHaveLength(before);
+  });
+  it('cannot tell as soon as one call waited for a person, also beside others', async () =>
+    expect(await cellOf(await approved([{ site: 'East' }, { site: 'North' }], [], (site) => site === 'North'))).toMatchObject({ verdict: 'cannot tell', why: 'footprint-eval does not know with which input read_site ran' }));
+  it('needs no known answer', async () => {
+    const open = await evaluate({ cases: [{ id: 'open', question, expect: { unknown: true } }], runs: [await run([{ site: 'East' }])], strategies });
+    expect(open.cases[0]).toMatchObject({ result: 'not tested', runs: [{ because: 'answer-unknown', cells: expect.arrayContaining([expect.objectContaining({ column: 'backed', verdict: 'good' })]) }] });
   });
   it('cannot tell without a tool, or after one that failed, whatever the answer says', async () => {
     const before = sent.length;
