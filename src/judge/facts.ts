@@ -47,7 +47,7 @@ function itemOf(one: Case, run: SavedRun, shared: Pick<Facts, 'conflicts'> & { v
       finished: !run.stoppedEarly,
       ...(one.expect.unknown ? { isOpen: true } : { ...(wrong !== undefined && { fits: wrong.length === 0 }), usedTools: unused.length === 0 }),
     },
-    details: { ...details, ...(one.expect.unknown && { 'stopped-early': 'the agent was stopped before it was done' }), 'does-not-fit': wrong?.join(', and ') ?? '', 'tool-not-used': `${unused.join(' and ')} did not both run and work` },
+    details: { ...details, 'does-not-fit': wrong?.join(', and ') ?? '', 'tool-not-used': `${unused.join(' and ')} did not both run and work` },
   };
 }
 

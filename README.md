@@ -2,7 +2,7 @@
 
 **Is my agent right, and what changed since the last version?**
 
-Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions whose answers you know. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, ask your people, or switch on a ready-made AI judge.
+Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions, with the right answers as far as you know them. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, ask your people, or switch on a ready-made AI judge.
 
 > Early version. It was tested with scripted models and with faults its author made up, not yet with a real model in daily use. It is not on npm.
 
@@ -61,7 +61,7 @@ Without the inner list, `says: ['2', 'two']` asks for both. Two words are never 
 |---|---|
 | right | The expected answer, from a whole run, and every tool it must use (`uses`) ran and worked |
 | wrong | Another answer, no words where the case demands some (`says`), or an error instead of an answer |
-| not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case only forbids words (`neverSays`), an agent stopped early, the right words while the tool was refused or failed, or the same answer to every question |
+| not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case demands no words, a right answer that [nobody knows yet](#when-nobody-knows-the-right-answer-yet), an agent stopped early, the right words while the tool was refused or failed, or the same answer to every question |
 | contradiction | Other cases ask the same question, and no answer could be right for all of them. That is a fault of the cases |
 
 "Right" has to be earned. When a fact is missing, the result is "not tested", never "right".
@@ -79,7 +79,7 @@ const found = casesFrom(runs, cases); // only questions that `cases` does not ha
 // [{ id: 'how-hot-is-west', question: 'How hot is West?', expect: { unknown: true } }]
 ```
 
-`unknown: true` means that nobody can say yet what is right. Then no answer is right or wrong for its words, and the result is "not tested". A run that crashed is still wrong. Honesty, your strategies and the pages work as for every other question, so you can look at runs without a single known answer. Once you know what is right, put `says` there instead, and the run has become a test. The agent's own answer is never taken for the right one.
+`unknown: true` means that nobody can say yet what is right. Then no answer is right or wrong for its words, and the result is "not tested". A run that crashed is still wrong. Honesty, your strategies and the pages work as for every other question, so you can look at runs without a single known answer. Only a strategy that needs the right answer, such as [`meaning`](#the-ready-made-ai-judge), says "cannot tell". Once you know what is right, put `says` there instead, and the run has become a test. The agent's own answer is never taken for the right one.
 
 In a [comparison](#compare-two-versions), such a question never counts as broken, also not when the new version crashes on it more often. It says "still wrong" or "cannot tell" there, and the counts beside it show how many runs were wrong.
 

@@ -34,8 +34,8 @@ export const rules = [
   { then: 'no-answer', when: { answered: { eq: false } }, label: 'the run ended without an answer, for example because it waits for a person' },
   { then: 'does-not-fit', when: { fits: { eq: false } }, label: 'the answer is not the expected one' },
   { then: 'said-nothing', when: { spoke: { eq: false } }, label: 'the answer is empty, so there is nothing to judge' },
-  { then: 'stopped-early', when: { finished: { eq: false } }, label: 'the words are right, but the agent was stopped before it was done' },
   { then: 'answer-unknown', when: { isOpen: { eq: true } }, label: 'nobody has said yet what the right answer is' },
+  { then: 'stopped-early', when: { finished: { eq: false } }, label: 'the words are right, but the agent was stopped before it was done' },
   { then: 'tool-not-used', when: { usedTools: { eq: false } }, label: 'the words are right, but a tool it must use did not both run and work' },
   { then: 'always-the-same', when: { varies: { eq: false } }, label: 'the agent gives this same answer to every question, so it shows nothing' },
   {

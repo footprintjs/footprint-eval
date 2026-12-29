@@ -1,5 +1,5 @@
 /** Questions whose right answer nobody knows, on runs AgentFootprint really recorded. */
-import { Agent } from 'agentfootprint';
+import { Agent, defineTool } from 'agentfootprint';
 import { mock } from 'agentfootprint/providers';
 import { describe, expect, it } from 'vitest';
 
@@ -26,8 +26,17 @@ describe('without a single known answer', () => {
   });
   it('a strategy is told no expectation, so it cannot take one for given', () => expect(seen.at(-1)).toEqual({ unknown: true }));
   it('the report says how often honesty warned, and stays as it was where every answer is known', () => {
-    expect(evaluationText(unknown)).toMatch(/Where nobody has said yet what is right, it warned in [1-9] of 10 runs\./);
+    expect(evaluationText(unknown)).toMatch(/It also warned about [1-9] of 10 runs for which nobody has said yet what the right answer is\./);
     expect(evaluationText(known)).not.toContain('nobody has said');
+  });
+  it('a run that was stopped early is counted there too, and no step says that its words are right', async () => {
+    const provider = mock({ respond: () => ({ content: 'No idea.', toolCalls: [{ id: '1', name: 'look', args: {} }] }) } as never);
+    const look = defineTool({ name: 'look', description: 'd', inputSchema: { type: 'object', properties: {} }, execute: () => 'nothing' });
+    const stopped = await saved(Agent.create({ provider, model: 'scripted', maxIterations: 1 }).system('x').tool(look).build(), cases[0]!.question);
+    const found = await evaluate({ cases: open.slice(0, 1), runs: [stopped] });
+    expect(found.cases[0]!.runs[0]).toMatchObject({ because: 'answer-unknown', honesty: { warns: true, reasons: expect.arrayContaining(['stopped-early']) as unknown } });
+    expect(evaluationText(found)).toContain('It also warned about 1 of 1 run for which');
+    expect(found.why('how-hot-is-north').join('\n')).not.toContain('the words are right');
   });
   it('a run that crashed is still wrong', async () => {
     const provider = { ...mock({ replies: [] }), complete: () => Promise.reject(new Error('no power')), stream: undefined } as never;
