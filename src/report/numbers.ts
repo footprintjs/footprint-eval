@@ -52,7 +52,7 @@ export function numberLines(numbers: Numbers | undefined, whose = ''): readonly 
 
 /** One line for all changes of a kind. It says which questions the numbers in it are silent about, and those that are silent about fewer get a line of their own. */
 const line = (title: string, some: readonly NumberChange[], say: (one: NumberChange) => string): readonly string[] =>
-  [...new Set(some.map(({ leftOut }) => leftOut))].map((left) => `${title}${left === undefined ? '' : `, without ${countOf(left, 'question')} that a version never finished or was never asked`}: ${some.filter(({ leftOut }) => leftOut === left).map(say).join('; ')}`);
+  [...new Set(some.map(({ leftOut }) => leftOut))].map((left) => `${title}${left === undefined ? '' : `, without ${countOf(left, 'question')} of which a version has no finished run`}: ${some.filter(({ leftOut }) => leftOut === left).map(say).join('; ')}`);
 
 /** What the new version takes more or less of, the clear differences first. */
 export function shiftLines(changes: readonly NumberChange[] | undefined): readonly string[] {

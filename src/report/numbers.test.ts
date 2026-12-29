@@ -42,10 +42,10 @@ describe('what changed', () => {
   it('says once for each line how many questions it is silent about', () => {
     const without = (leftOut: number, one: NumberChange): NumberChange => ({ ...one, leftOut });
     expect(shiftLines([without(1, change('seconds', 1.9, 3.8)), change('modelCalls', 3, 1), without(1, change('toolCalls', 3, 1)), without(2, change('tokens', 2, 3, true)), without(2, { what: 'dollars', change: 'same', before: 5, after: 5 })])).toEqual([
-      'Clearly different in the new version, without 1 question that a version never finished or was never asked: slower (1.9 s before, 3.8 s now); fewer tool calls (3 before, 1 now)',
+      'Clearly different in the new version, without 1 question of which a version has no finished run: slower (1.9 s before, 3.8 s now); fewer tool calls (3 before, 1 now)',
       'Clearly different in the new version: fewer model calls (3 before, 1 now)',
-      'Different, but may be chance, without 2 questions that a version never finished or was never asked: tokens (2 before, 3 now)',
-      'About the same, without 2 questions that a version never finished or was never asked: cost',
+      'Different, but may be chance, without 2 questions of which a version has no finished run: tokens (2 before, 3 now)',
+      'About the same, without 2 questions of which a version has no finished run: cost',
     ]);
   });
   it('says in how many questions beside numbers that hold every question', () => {

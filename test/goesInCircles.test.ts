@@ -4,6 +4,7 @@ import { mock } from 'agentfootprint/providers';
 import { expect, it } from 'vitest';
 
 import { saved } from '../examples/saved.js';
+import { dataOf } from '../src/dashboard/data.js';
 import { changesText, compareVersions, evaluate, evaluationText } from '../src/index.js';
 import { provider } from './support/paying.js';
 
@@ -40,10 +41,19 @@ it('shows what the stopped runs had taken, whatever the others say', async () =>
   expect(text).toContain('- In 9 runs the agent was stopped before it was done, and nobody knows what the rest would have taken');
 }, 60_000);
 
+it('shows on the page what every stopped or crashed run had taken at least', async () => {
+  const runs = await version((round) => [circles, crash, late, 1, 1][round]!);
+  const { versions: [{ rows }] } = dataOf({ versions: [{ name: 'One', evaluation: await evaluate({ cases, runs, numbers }) }] }) as unknown as { versions: [{ rows: unknown }] };
+  const said = [...JSON.stringify(rows).matchAll(/"sum":"([^"]*)"/g)].map(([, sum]) => sum!.replace(/[\d.]+ s,/, 'S,'));
+  expect(said).toHaveLength(15);
+  // The stopped agent asked for a twentieth look, and did not get it.
+  expect(new Set(said.map((one) => one.replace(/, [^,]*dollars|, cost not known/, '')))).toEqual(new Set(['at least S, at least 21 model calls, 19 tool calls', 'at least S, at least 1 model call, 0 tool calls', 'at least S, at least 4 model calls, 3 tool calls', 'S, 2 model calls, 1 tool call']));
+}, 60_000);
+
 it('does not call it the same when a version repairs a question that crashed before, or breaks one', async () => {
   const [broken, repaired] = [await version((_, id) => (id === 'east' ? crash : 3)), await version((_, id) => (id === 'east' ? 18 : 3))];
   const said = async (before: readonly unknown[], after: readonly unknown[]) => changesText(await compareVersions({ cases, before, after, numbers }));
-  const left = ', without 1 question that a version never finished or was never asked';
+  const left = ', without 1 question of which a version has no finished run';
   for (const text of [await said(broken, repaired), await said(repaired, broken)]) expect(text).toMatch(new RegExp(`About the same${left}: [^\\n]*model calls; tool calls; tokens; cost`));
   const cheaper = await version((_, id) => (id === 'east' ? 18 : 1));
   // Nobody knows what the old version would have taken for the question it never answered, so this is not clear either.
@@ -52,7 +62,7 @@ it('does not call it the same when a version repairs a question that crashed bef
 }, 60_000);
 
 it('says so too when only one version was asked a question, or stopped before it was done', async () => {
-  const left = ', without 1 question that a version never finished or was never asked: ';
+  const left = ', without 1 question of which a version has no finished run: ';
   const [three, more, stopped] = [await version(() => 3), await version((_, id) => (id === 'east' ? 18 : 3)), await version((_, id) => (id === 'east' ? circles : 3))];
   const isEast = (file: unknown): boolean => JSON.stringify(file).includes(cases[0]!.question);
   const said = async (before: readonly unknown[], after: readonly unknown[]) => changesText(await compareVersions({ cases, before, after, numbers }));

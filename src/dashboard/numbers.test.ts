@@ -35,10 +35,12 @@ describe('the table of what every version took', () => {
     const { rows } = numbersIn([{ name: 'A', numbers: version([...eight(2), ['gone', 99]]) }, { name: 'B', numbers: version(eight(4)) }])!;
     expect(rows[1]!.cells[0]).toEqual({ text: '4', word: 'slower in 8 of 9 questions' });
   });
-  it('is not there when nobody counted, and compares with nothing when the first version was not counted', () => {
+  it('is not there when nobody counted, says which version was not, and compares with nothing when that is the first one', () => {
     expect(numbersIn([{ name: 'A', numbers: undefined }])).toBeUndefined();
     const { rows } = numbersIn([{ name: 'A', numbers: undefined }, { name: 'B', numbers: numbers(1) }, { name: 'C', numbers: numbers(9) }])!;
-    expect(rows.map(({ version, cells }) => [version, cells.some(({ word }) => word)])).toEqual([['B', false], ['C', false]]);
+    expect(rows.map(({ version, cells }) => [version, cells.some(({ word }) => word)])).toEqual([['A', false], ['B', false], ['C', false]]);
+    expect(rows.map(({ cells }) => cells[2]!.text)).toEqual(['not counted', '1', '1']);
+    expect(numbersIn([{ name: 'A', numbers: numbers(1) }, { name: 'B', numbers: undefined }])!.rows[1]!.cells.map(({ text }) => text)).toEqual(Array.from({ length: 5 }, () => 'not counted'));
   });
 });
 
@@ -59,6 +61,16 @@ describe('the steps of one run', () => {
     const { sum, steps } = pageTook(runOf({ modelCalls: 3, steps: [{ kind: 'model', helps: 'memory', tokens }, { kind: 'model', helps: 'skill' }] }));
     expect(sum).toBe('1.5 s, 3 model calls, 0 tool calls');
     expect(steps.map(({ what, about }) => [what, about])).toEqual([['model, to shorten a memory', 'read 12,345 tokens, wrote 1,234'], ['model, to choose a skill', 'tokens not known']]);
+  });
+  it('say "at least" when a call may be missing among the steps, or the run did not come to its end', () => {
+    const { seconds: _, modelCalls: __, ...rest } = runOf();
+    expect(pageTook({ ...rest, seconds: 2 }).sum).toBe('2 s, at least 1 model call, 1 tool call');
+    expect(pageTook({ ...rest, atLeast: { seconds: 3, modelCalls: 9, toolCalls: 1 } }).sum).toBe('at least 3 s, at least 9 model calls, 1 tool call');
+    expect(pageTook({ ...rest, atLeast: { modelCalls: 1 } }).sum).toBe('time not known, at least 1 model call, 1 tool call');
+  });
+  it('say what the model thought when that is counted beside what it wrote', () => {
+    const tokens = { input: 1000, output: 100, cacheRead: 0, cacheWrite: 0, thinking: 1500 };
+    expect(pageTook(runOf({ steps: [{ kind: 'model', tokens }] })).steps[0]!.about).toBe('read 1,000 tokens, wrote 100, thought 1,500 beside that');
   });
   it('cut a long input, and write out what could turn the direction of our words', () => {
     const { steps: [first, second] } = pageTook(runOf({ steps: [{ kind: 'tool', tool: 'a\u202eb', input: 'x'.repeat(5000), end: 'worked' }, { kind: 'tool', tool: 'b', input: '\u202e', end: 'worked' }] }));
