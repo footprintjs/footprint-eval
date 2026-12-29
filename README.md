@@ -2,7 +2,7 @@
 
 **Is my agent right, and what changed since the last version?**
 
-Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions whose answers you know. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, ask your people, or switch on a ready-made AI judge.
+Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions, with the right answers as far as you know them. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, ask your people, or switch on a ready-made AI judge.
 
 > Early version. It was tested with scripted models and with faults its author made up, not yet with a real model in daily use. It is not on npm.
 
@@ -61,7 +61,7 @@ Without the inner list, `says: ['2', 'two']` asks for both. Two words are never 
 |---|---|
 | right | The expected answer, from a whole run, and every tool it must use (`uses`) ran and worked |
 | wrong | Another answer, no words where the case demands some (`says`), or an error instead of an answer |
-| not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case only forbids words (`neverSays`), an agent stopped early, the right words while the tool was refused or failed, or the same answer to every question |
+| not tested | The run shows nothing: no run, a cut-off recording, an empty answer where the case demands no words, a right answer that [nobody knows yet](#when-nobody-knows-the-right-answer-yet), an agent stopped early, the right words while the tool was refused or failed, or the same answer to every question |
 | contradiction | Other cases ask the same question, and no answer could be right for all of them. That is a fault of the cases |
 
 "Right" has to be earned. When a fact is missing, the result is "not tested", never "right".
@@ -79,7 +79,11 @@ const found = casesFrom(runs, cases); // only questions that `cases` does not ha
 // [{ id: 'how-hot-is-west', question: 'How hot is West?', expect: { unknown: true } }]
 ```
 
-`unknown: true` means that nobody can say yet what is right. Then no answer is right or wrong for its words, and the result is "not tested". A run that crashed is still wrong. Honesty, your strategies and the pages work as for every other question, so you can look at runs without a single known answer. Once you know what is right, put `says` there instead, and the run has become a test. The agent's own answer is never taken for the right one.
+`unknown: true` means that nobody can say yet what is right. Then no answer is right or wrong for its words, and the result is "not tested". A run that crashed is still wrong. Honesty, your strategies and the pages work as for every other question, so you can look at runs without a single known answer. Only a strategy that needs the right answer, such as [`meaning`](#the-ready-made-ai-judge), says "cannot tell". Once you know what is right, put `says` there instead, and the run has become a test. The agent's own answer is never taken for the right one.
+
+In a [comparison](#compare-two-versions), such a question never counts as broken, also not when the new version crashes on it more often. It says "still wrong" or "cannot tell" there, and the counts beside it show how many runs were wrong.
+
+`npx tsx examples/questions.ts` shows it for free.
 
 ## Bring your own strategy
 
@@ -294,7 +298,7 @@ if (!isOk) {
 console.log(notes.join('\n')); // what does not stop it, and you should know
 ```
 
-After a comparison, every question that broke stops it. After an evaluation, every wrong answer does. In both, so does whatever could not be judged: a question without a run, a run that was cut off or stopped early, a file that cannot be read, or nothing judged at all. The old version is read as closely: a file of it that cannot be read stops the new one, and so does a question that may have been better before, because old runs of it were cut off. A question that was wrong before and still is does not stop a new version. Neither does one whose answer is unknown, unless it crashes more often than before. Such questions alone are never enough for a yes, unless a column that you name has judged them.
+After a comparison, every question that broke stops it. After an evaluation, every wrong answer does. In both, so does whatever could not be judged: a question without a run, a run that was cut off or stopped early, a file that cannot be read, or when not one answer was judged. A run that crashed is no answer, also when honesty warns about it. The old version is read as closely: a file of it that cannot be read stops the new one, and so does a question that may have been better before, because old runs of it were cut off. A question that was wrong before and still is does not stop a new version. Neither does one whose answer is unknown, unless it crashes more often than before. Such questions alone are never enough for a yes, unless a column that you name has judged them.
 
 What else shall count, you say:
 
@@ -304,7 +308,7 @@ await mayRelease(changes, { columns: ['honesty', 'clear'] });
 
 They may not get worse. After an evaluation, they may not object at all. They also have to judge: every answer after an evaluation, and as many answers as before after a comparison. An open question of which such a column judged no answer stops it, and so does a column that broke down. **What your people said belongs to one exact answer**, so when the new version answers in other words, ask them again before you ask for a release.
 
-**It is strict on purpose, and luck excuses nothing.** A real model does not always answer the same, so a version in which nothing changed can be stopped. `(may be chance)` then stands behind the question. With one to three runs of it on both sides that is always so, because so few cannot tell. Run such questions more often, five times or more, and read them yourself before you let the version out. Many questions that all may be chance are hardly chance together.
+**It is strict on purpose, and luck excuses nothing.** A real model does not always answer the same, so a version in which nothing changed can be stopped. `(may be chance)` then stands behind the question. With only one to three runs of it on both sides that is always so, because so few cannot tell. The one exception is a question without any old run that was judged: there is nothing to compare then, so what is bad now is new. Run such questions more often, five times or more, and read them yourself before you let the version out. Many questions that all may be chance are hardly chance together.
 
 `npx tsx examples/release.ts` goes the whole way for free, from saved runs to a yes and a no.
 
@@ -401,6 +405,7 @@ npx tsx examples/strategies.ts
 npx tsx examples/patterns.ts
 npx tsx examples/people.ts
 npx tsx examples/release.ts
+npx tsx examples/questions.ts
 npm run readmes # after every change in src, because the READMEs there are made from the code
 ```
 

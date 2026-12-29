@@ -14,6 +14,8 @@ export interface Ruling {
   /** The same in a sentence. */
   readonly why: string;
   readonly answer?: string;
+  /** Something stopped the agent before it was done. Absent when nothing did, or when nobody knows. */
+  readonly stoppedEarly?: true;
   /** What the run's own record says about the answer. It never changes the result. */
   readonly honesty?: Honesty;
 }
@@ -26,7 +28,7 @@ interface State extends Facts {
 export const sentenceOf = (rule: RuleName): string => rules.find(({ then }) => then === rule)?.label ?? otherwise.label;
 
 const verdict = (because: RuleName) => (scope: TypedScope<State>): Ruling => {
-  const { caseId, runId, answer, honesty, details } = scope.item;
+  const { caseId, runId, answer, honesty, details, facts } = scope.item;
   return {
     caseId,
     ...(runId !== undefined && { runId }),
@@ -34,6 +36,7 @@ const verdict = (because: RuleName) => (scope: TypedScope<State>): Ruling => {
     because,
     why: details[because] || sentenceOf(because),
     ...(answer !== undefined && { answer }),
+    ...(facts.finished === false && { stoppedEarly: true }),
     ...(honesty !== undefined && { honesty }),
   };
 };

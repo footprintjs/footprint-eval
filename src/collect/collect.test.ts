@@ -44,6 +44,8 @@ it.each([
   ['How hot is East?', 'how-hot-is-east'],
   ['¿Cuántos años?', 'cuántos-años'],
   ['暑いですか', '暑いですか'],
+  // These vowel signs belong to the letter before them.
+  ['कितना गर्म है?', 'कितना-गर्म-है'],
   ['?!', 'question'],
   ['Please tell me how hot it was in the East on Monday', 'please-tell-me-how-hot-it-was-in-the'],
   ['x'.repeat(100), 'x'.repeat(40)],

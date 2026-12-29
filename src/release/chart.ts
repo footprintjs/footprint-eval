@@ -7,7 +7,7 @@ import { sentences } from './sentences.js';
 
 /** The rules. All that fit speak, in this order. */
 export const releaseRules: readonly { readonly then: Objection; readonly label: string }[] = [
-  { then: 'nothing-judged', label: 'no answer could be called right or wrong, and no column you asked for said anything' },
+  { then: 'nothing-judged', label: 'no answer could be called right or wrong, and no column you asked for said anything about one' },
   { then: 'broke', label: 'a question is right less often than before' },
   { then: 'crashes', label: 'a question whose right answer nobody knows crashed more often than before' },
   { then: 'wrong', label: 'a question got a wrong answer, and nobody knew that before' },

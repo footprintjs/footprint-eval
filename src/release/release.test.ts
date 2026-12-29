@@ -26,6 +26,9 @@ describe('one version alone', () => {
     const { isOk, why } = await mayRelease(await evaluate({ cases: sites, runs: [...good.slice(1), { no: 'recording' }] }));
     expect(isOk).toBe(false);
     expect(why).toEqual([expect.stringMatching(/^1 question could not be judged in every run: north: /), expect.stringMatching(/^1 file could not be read: file 5: /)]);
+    const mute = structuredClone(good[0]) as { recording: { events: { type: string; payload: Record<string, unknown> }[] } };
+    for (const { type, payload } of mute.recording.events) if (type === 'agentfootprint.agent.turn_start') delete payload['userPrompt'];
+    expect((await mayRelease(await evaluate({ cases: sites, runs: [...good, mute] }))).why).toEqual([`1 file could not be read: file ${String(good.length + 1)}: no question is recorded`]);
   });
   it('is not held back by a second copy of a run', async () => expect((await mayRelease(await evaluate({ cases: sites, runs: [...good, good[0]] }))).isOk).toBe(true));
 });
@@ -33,7 +36,7 @@ describe('one version alone', () => {
 describe('a yes has to be earned', () => {
   it('never says yes when nobody knows a single answer, unless a column you asked for spoke', async () => {
     const found = await evaluate({ cases: open, runs: good, strategies: [short] });
-    expect(await mayRelease(found)).toMatchObject({ isOk: false, why: ['nothing was judged, so nothing speaks for it either'] });
+    expect(await mayRelease(found)).toMatchObject({ isOk: false, why: ['no answer was judged, so nothing speaks for it either'] });
     expect(await mayRelease(found, { columns: ['honesty'] })).toMatchObject({ isOk: true });
     expect(await mayRelease(found, { columns: ['short'] })).toMatchObject({ isOk: false, why: ['short objects to 1 question: moon'] });
   });
@@ -107,9 +110,9 @@ describe('it says no where a yes would hide something', () => {
     expect(await whyOf([...(await answers(first)), ...(await crashes(last))])).toContain('5 questions crashed more often than before: q0 (may be chance), q1');
   });
   it('a question with a known answer that crashes now, and says it once', async () =>
-    expect((await mayRelease(await compareVersions({ cases: sites.slice(0, 1), before: fine(1, 'd'), after: await crash(1) }))).why).toEqual(['nothing was judged, so nothing speaks for it either', '1 question broke: north (may be chance)']));
+    expect((await mayRelease(await compareVersions({ cases: sites.slice(0, 1), before: fine(1, 'd'), after: await crash(1) }))).why).toEqual(['no answer was judged, so nothing speaks for it either', '1 question broke: north (may be chance)']));
   it('crashes and nothing else', async () =>
-    expect((await mayRelease(await compareVersions({ cases: north, before: await crash(2), after: await crash(2) }))).why).toEqual(['nothing was judged, so nothing speaks for it either']));
+    expect((await mayRelease(await compareVersions({ cases: north, before: await crash(2), after: await crash(2) }))).why).toEqual(['no answer was judged, so nothing speaks for it either']));
   it('a run that cannot be judged beside a wrong one', async () => {
     const wrong = again([hides[2]], 'w');
     const found = await compareVersions({ cases: [sites[2]!], before: wrong, after: [...again([hides[2]], 'v'), ...again([toolFailed(good[2])], 'u')] });

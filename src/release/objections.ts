@@ -2,7 +2,7 @@ import type { CaseResult, Verdicts } from '../judge/index.js';
 import { countOf } from '../report/index.js';
 import { comparisonIn, newest, type Asked, type Findings } from './findings.js';
 import { allOf, movesIn, type Moved, type Respect } from './moves.js';
-import { answersIn, columnIn, isOpen, toldIn } from './sides.js';
+import { answersIn, columnIn, isOpen, isSettled, toldIn } from './sides.js';
 
 /** What can speak against a release. */
 export type Objection = 'nothing-judged' | 'broke' | 'crashes' | 'wrong' | 'not-judged' | 'old-not-judged' | 'not-read' | 'column-objects' | 'column-silent';
@@ -18,7 +18,7 @@ const notRead = ({ refused }: Verdicts, whose: string): readonly string[] => ref
 
 /** Questions with an answer that nobody could judge. An unknown answer alone is no objection. A run that broke off is, also beside a wrong one. */
 const notJudged = (cases: readonly CaseResult[]): readonly string[] =>
-  cases.flatMap(({ id, runs }) => runs.filter(({ result, because }) => result !== 'right' && result !== 'wrong' && because !== 'answer-unknown').slice(0, 1).map(({ why }) => `${id}: ${why}`));
+  cases.flatMap(({ id, runs }) => runs.filter((run) => !isSettled(run)).slice(0, 1).map(({ because, why }) => `${id}: ${because === 'answer-unknown' ? 'the agent was stopped before it was done' : why}`));
 
 /** Goes through everything that was found, and sorts out what speaks against it. Luck excuses nothing: it only stands beside the name. */
 export function objectionsTo(found: Findings, { columns }: Required<Asked>): Objections {
@@ -40,7 +40,9 @@ export function objectionsTo(found: Findings, { columns }: Required<Asked>): Obj
       return less.has(one.id) ? [less.get(one.id)!] : [];
     });
   };
-  const asked = now.columns.filter(({ name }) => columns.includes(name)).map(({ name, counts: { good, bad }, failed }) => ({ name, failed, told: good + bad, against: against(name), silent: silentIn(name) }));
+  /** Of how many answers a column said something. The column's own count will not do: honesty also warns about a run that crashed, and that is no answer. */
+  const toldBy = (name: string): number => cases.reduce((sum, one) => sum + allOf(columnIn(name)(one)), 0);
+  const asked = now.columns.filter(({ name }) => columns.includes(name)).map(({ name, failed }) => ({ name, failed, told: toldBy(name), against: against(name), silent: silentIn(name) }));
   // Without an old run that was judged, a question cannot have broken. It is just wrong.
   const [broke, wrong] = [true, false].map((wasJudged) => inThe('answers').filter((one) => isWorse(one) && allOf(one.before) > 0 === wasJudged));
 

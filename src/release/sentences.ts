@@ -5,7 +5,7 @@ const listed = (what: string) => (about: readonly string[]): string => `${countO
 
 /** Every objection as a sentence. */
 export const sentences: Readonly<Record<Objection, (about: readonly string[]) => string>> = {
-  'nothing-judged': () => 'nothing was judged, so nothing speaks for it either',
+  'nothing-judged': () => 'no answer was judged, so nothing speaks for it either',
   'broke': listed('broke'),
   'crashes': listed('crashed more often than before'),
   'wrong': listed('got a wrong answer, or an error instead of one'),

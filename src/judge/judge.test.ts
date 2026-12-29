@@ -48,6 +48,11 @@ describe('one run, judged', () => {
     expect(north).toMatchObject({ result, runs: [{ because }] });
   });
 
+  it('never says that the words are right when nobody knows what is right', async () => {
+    const all: Case[] = [{ id: 'north', question: 'North?', expect: { unknown: true } }, cases[1]!];
+    expect((await judge([{ ...good, stoppedEarly: true }, south], { all })).cases[0]!.runs[0]).toMatchObject({ because: 'answer-unknown', why: 'nobody has said yet what the right answer is' });
+  });
+
   it('stays wrong when the answer is wrong and the tool did not run either', async () => {
     expect((await judge([{ ...good, answer: 'No idea', toolsUsed: [] }, south])).cases[0]).toMatchObject({ result: 'wrong' });
   });

@@ -43,7 +43,7 @@ What every step does:
 
 - **Count what speaks against it**: In what the evaluation or the comparison has found. Nothing is judged again.
 - **What speaks against it?**: Every rule that fits, not only the first.
-- **nothing-judged**: When no answer could be called right or wrong, and no column you asked for said anything.
+- **nothing-judged**: When no answer could be called right or wrong, and no column you asked for said anything about one.
 - **broke**: When a question is right less often than before.
 - **crashes**: When a question whose right answer nobody knows crashed more often than before.
 - **wrong**: When a question got a wrong answer, and nobody knew that before.
@@ -73,10 +73,11 @@ Types: [`Release`](mayRelease.ts), [`Asked`](findings.ts), [`Findings`](findings
 - **`notesOn`** ([notes.ts](notes.ts)): What does not stop a release, and should not stay unsaid either.
 - **`objectionsTo`** ([objections.ts](objections.ts)): Goes through everything that was found, and sorts out what speaks against it.
 - **`sentences`** ([sentences.ts](sentences.ts)): Every objection as a sentence.
+- **`isSettled`** ([sides.ts](sides.ts)): Right, wrong, or an answer whose question nobody has answered yet.
 - **`isOpen`** ([sides.ts](sides.ts)): Does nobody know the right answer to this question yet?
 - **`answersIn`** ([sides.ts](sides.ts)): Right and wrong answers.
 - **`crashesIn`** ([sides.ts](sides.ts)): Answers and crashes, for a question whose right answer nobody knows.
 - **`columnIn`** ([sides.ts](sides.ts)): What one column calls good and bad.
-- **`toldIn`** ([sides.ts](sides.ts)): Answers about which one column said good or bad, and answers about which it did not.
+- **`toldIn`** ([sides.ts](sides.ts)): Answers about which one column said good or bad, and answers about which it had to and did not.
 
 Types: [`Respect`](moves.ts), [`Moved`](moves.ts), [`Objection`](objections.ts), [`Objections`](objections.ts), [`Side`](sides.ts)

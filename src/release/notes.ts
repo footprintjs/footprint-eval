@@ -12,21 +12,24 @@ const unmatched = ({ unmatched: some }: Verdicts, whose: string): readonly strin
 export function notesOn(found: Findings, { columns }: Required<Asked>): readonly string[] {
   const [now, both] = [newest(found), comparisonIn(found)];
   const open = columns.length > 0 ? [] : now.cases.filter((one) => isOpen(one)).map(({ id }) => id);
-  const unknown = questions(open, (one) => `${one ? 'has' : 'have'} no known answer, so nobody looked at what was answered`);
+  const unknown = questions(open, (one) => `${one ? 'has' : 'have'} no known answer, and you named no column, so the words of ${one ? 'its' : 'their'} answers did not count`);
   if (both === undefined) return [...unknown, ...unmatched(now, '')];
 
   const { before } = both;
   const stillWrong = movesIn(both, []).filter(({ way, after }) => (way === 'same' || way === 'better') && after.wrong > 0).map(({ id }) => id);
   const fewer = now.cases.filter((_, at) => idsOf(now, at).length < idsOf(before, at).length).map(({ id }) => id);
-  const twice = now.cases.flatMap((_, at) => idsOf(now, at).filter((id) => idsOf(before, at).includes(id)));
+  const first = now.cases.filter((_, at) => idsOf(before, at).length === 0).map(({ id }) => id);
+  // A run can belong to two cases, and is still one run.
+  const twice = new Set(now.cases.flatMap((_, at) => idsOf(now, at).filter((id) => idsOf(before, at).includes(id))));
   // A column with nothing to say about a question before and after does not stop it when the right answer is known.
   const quiet = (name: string): readonly string[] => now.cases.filter((one, at) => !isOpen(before.cases[at]!, one) && toldIn(name)(one).wrong > 0 && [before.cases[at]!, one].every((side) => toldIn(name)(side).right === 0)).map(({ id }) => id);
   return [
     ...questions(stillWrong, (one) => `${one ? 'goes' : 'go'} wrong at least once, and ${one ? 'was' : 'were'} no better before`),
     ...unknown,
-    ...columns.flatMap((name) => questions(quiet(name), (one) => `${one ? 'was' : 'were'} never judged by ${name}`)),
+    ...columns.flatMap((name) => questions(quiet(name), (one) => `${one ? 'has' : 'have'} no answer about which ${name} said anything, before or now`)),
+    ...questions(first, (one) => `${one ? 'has' : 'have'} no old run, so nothing could be compared there`),
     ...questions(fewer, (one) => `${one ? 'has' : 'have'} fewer runs than before`),
-    ...(twice.length > 0 ? [`${countOf(twice.length, 'run')} stood in both versions, and a run is never worse than itself.`] : []),
+    ...(twice.size > 0 ? [`${countOf(twice.size, 'run')} of the new version ${twice.size === 1 ? 'has' : 'have'} the same id as an old one. A run that is compared with itself shows nothing.`] : []),
     ...unmatched(before, 'old'),
     ...unmatched(now, 'new'),
   ];
