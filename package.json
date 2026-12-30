@@ -1,7 +1,6 @@
 {
   "name": "footprint-eval",
   "version": "0.1.0",
-  "private": true,
   "description": "Judge saved agent runs as right, wrong or not tested, and show where two versions of an agent part ways.",
   "license": "MIT",
   "author": "Sanjay Krishna Anbalagan",
@@ -9,6 +8,11 @@
     "type": "git",
     "url": "git+https://github.com/footprintjs/footprint-eval.git"
   },
+  "homepage": "https://github.com/footprintjs/footprint-eval#readme",
+  "bugs": {
+    "url": "https://github.com/footprintjs/footprint-eval/issues"
+  },
+  "keywords": ["agentfootprint", "ai-agents", "evaluation", "evals", "llm-as-judge", "regression-testing", "footprintjs", "typescript"],
   "type": "module",
   "exports": {
     ".": {
