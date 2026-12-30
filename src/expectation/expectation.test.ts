@@ -10,6 +10,12 @@ it('names every way in which an answer does not fit', () => {
   expect(misfits(expected, 'South is at 41250')).toEqual(['it does not say "North"', 'it says "South"']);
 });
 
+it('a dress of size M is not one of size S because the answer says "It\'s", and $110.00 is 110', () => {
+  const dress = { says: ['S', '110'] };
+  expect(misfits(dress, "It's black, size M, $110.00.")).toEqual(['it does not say "S"']);
+  expect(misfits(dress, "It's black, size S, $110.00.")).toEqual([]);
+});
+
 describe('several wordings of one thing', () => {
   const count = { says: [['2', 'two'], 'Vestmark'] };
   it.each(['Two depots are open in Vestmark.', 'Vestmark: 2'])('one of them is enough: %s', (answer) => expect(misfits(count, answer)).toEqual([]));

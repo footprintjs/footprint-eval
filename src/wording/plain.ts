@@ -1,4 +1,5 @@
 import { laidOut } from './json.js';
+import { joins } from './letters.js';
 
 /** The zero of the other digits people write numbers with: Arabic, Persian, Hindi, Bengali, Gurmukhi, Gujarati, Tamil, Telugu, Kannada, Malayalam, Thai, Lao, full-width. */
 const zeros = [0x0660, 0x06f0, 0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0be6, 0x0c66, 0x0ce6, 0x0d66, 0x0e50, 0x0ed0, 0xff10];
@@ -35,7 +36,10 @@ const separated = (text: string, { oneNumber = false }: Way): string =>
     .replace(/(?<![\d.,])\d{1,3}(?:[,\u00a0\u2009\u202f]\d{3})+(?!,?\d)/g, (number) => number.replace(/\D/g, ''))
     .replace(/(?<=\d{4}),(?=\d)/g, ', ');
 
-/** One spelling for things that mean the same: case, spaces, accents, quotes, bold, hyphens, digits, minus signs, JSON, and the comma in 41,250. */
+/** The noughts in 110.00, which is 110. Not in 41.000, which can be a thousand times more, and not in a version such as 1.0.0 or v2.0. */
+const noughts = new RegExp(String.raw`(?<!${joins}|\d[.,])(\d+)\.0{1,2}(?!\d|[.,]\d)`, 'gv');
+
+/** One spelling for things that mean the same: case, spaces, accents, quotes, bold, hyphens, digits, minus signs, JSON, the comma in 41,250 and the noughts in 110.00. */
 export function spelled(text: string): (way: Way) => string {
   const words = apart(laidOut(text));
   return (way) =>
@@ -52,6 +56,7 @@ export function spelled(text: string): (way: Way) => string {
         .replace(/−|(?<![\p{L}\p{N}])–(?=\d)/gu, '-'),
       way,
     )
+      .replace(noughts, '$1')
       .replace(/\s+/g, ' ')
       .trim();
 }
