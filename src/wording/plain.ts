@@ -36,10 +36,10 @@ const separated = (text: string, { oneNumber = false }: Way): string =>
     .replace(/(?<![\d.,])\d{1,3}(?:[,\u00a0\u2009\u202f]\d{3})+(?!,?\d)/g, (number) => number.replace(/\D/g, ''))
     .replace(/(?<=\d{4}),(?=\d)/g, ', ');
 
-/** The noughts in 110.00, which is 110. Not in 41.000, which can be a thousand times more, and not in a version such as 1.0.0 or v2.0. */
+/** The noughts in 110.00, which is 110. Not in 41.000, which can be a thousand times more, and not in 1.0.0 or v2.0. `USB 2.0` does become `USB 2`. */
 const noughts = new RegExp(String.raw`(?<!${joins}|\d[.,])(\d+)\.0{1,2}(?!\d|[.,]\d)`, 'gv');
 
-/** One spelling for things that mean the same: case, spaces, accents, quotes, bold, hyphens, digits, minus signs, JSON, the comma in 41,250 and the noughts in 110.00. */
+/** One spelling for things that mean the same: case, spaces, accents, quotes, bold, hyphens, digits, minus signs, JSON, the comma in 41,250, the apostrophe in 1'250 and the noughts in 110.00. */
 export function spelled(text: string): (way: Way) => string {
   const words = apart(laidOut(text));
   return (way) =>
@@ -51,6 +51,7 @@ export function spelled(text: string): (way: Way) => string {
         .toLowerCase()
         .replaceAll('’', "'")
         .replace(/[“”]/g, '"')
+        .replace(/(?<=\p{Nd})'(?=\p{Nd}{3}(?!\p{Nd}))/gu, '')
         .replace(/[\u2010\u2011]/g, '-')
         .replace(/\p{Nd}/gu, digit)
         .replace(/−|(?<![\p{L}\p{N}])–(?=\d)/gu, '-'),

@@ -12,10 +12,10 @@ export function edgeBefore(phrase: string): string {
   return matches(phrase, String.raw`^(?:${joins}|[\-.]\d)`) ? `(?<!${joins})` : '';
 }
 
-/** The same for what comes after it: no `5` in `5.1`, no `can` in `can't`, no `L` in `L'Oréal`. */
+/** The same for what comes after it: no `5` in `5.1`, no `costs 5.` in `costs 5.1`, no `can` in `can't`. */
 export function edgeAfter(phrase: string): string {
   if (matches(phrase, String.raw`\d$`)) return String.raw`(?!${joins}|[.,]\d)`;
+  if (matches(phrase, String.raw`\d[.,]$`)) return String.raw`(?!\d)`;
   if (matches(phrase, 'n$')) return `(?!${joins}|'t(?!${joins}))`;
-  if (matches(phrase, `(?<!${joins})${joins}$`)) return `(?!${joins}|'(?!${ending})${joins})`;
   return matches(phrase, `${joins}$`) ? `(?!${joins})` : '';
 }

@@ -1,9 +1,9 @@
-/** An apostrophe inside a word: `it's`, `can't`, `L'Oréal`. */
+/** An apostrophe inside a word: `it's`, `can't`, `O'Reilly`. */
 import { describe, expect, it } from 'vitest';
 
 import { mentions } from './index.js';
 
-describe('a piece of a word with an apostrophe is not a word', () => {
+describe('the end of a short form is not a word', () => {
   it.each([
     // A size, a unit or a grade of one letter is what this is about.
     ["It's black, size M.", 'S'],
@@ -16,8 +16,6 @@ describe('a piece of a word with an apostrophe is not a word', () => {
     ["We've looked.", 've'],
     ["You'll see.", 'll'],
     ["The dress's size is M.", 'S size'],
-    ["L'Oréal has none.", 'L'],
-    ["Ask O'Brien.", 'O'],
     // The word before `n't` is another word.
     ["You can't cancel it.", 'can'],
     ["She won't say.", 'won'],
@@ -42,6 +40,11 @@ describe('a piece of a word with an apostrophe is not a word', () => {
     ["Ask O'Brien.", 'Brien'],
     ["Il y a de l'eau.", 'eau'],
     ["Ask O'Brien.", "O'Brien"],
+    ["Ask O'Reilly.", 'Reilly'],
+    ["Ask Ben'tio.", 'Ben'],
+    // Turkish parts a name or a letter from its ending this way.
+    ["Bedeni S'dir.", 'S'],
+    ["Ankara'da hava sıcak", 'Ankara'],
     ["rock 'n' roll", 'n'],
     ["the students' teacher", 'students'],
     ["the students' teacher", 'teacher'],
