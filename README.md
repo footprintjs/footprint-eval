@@ -4,7 +4,7 @@
 
 Give it saved [AgentFootprint](https://github.com/footprintjs/agentfootprint) runs and questions, with the right answers as far as you know them. It judges the runs, and it shows where two versions of an agent part ways. It reads files only: no agent, no model and no network, so a judgement costs nothing and comes out the same every time. You can also bring your own ways to judge, ask your people, or switch on a ready-made AI judge.
 
-> Early version. Besides scripted models and faults its author made up, it was tried on several hundred answers of two small agents with real models. Nobody uses it every day yet. Until version 1.0, a new version may change what you call.
+> Early version. Besides scripted models and faults its author made up, it was tried on several hundred answers of two small agents with a real model, Claude Haiku 5.5. Nobody uses it every day yet. Until version 1.0, a new version may change what you call.
 
 ## Install
 
@@ -13,6 +13,8 @@ It needs Node 22 or newer, and AgentFootprint 22.3 or a later 22.
 ```bash
 npm install footprint-eval agentfootprint@22 footprintjs@17
 ```
+
+The examples below use `import`. So let your file end in `.mjs` or `.mts`, or put `"type": "module"` into your `package.json`.
 
 ## Save your runs
 

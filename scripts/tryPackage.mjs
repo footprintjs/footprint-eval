@@ -13,7 +13,8 @@ const [archive, folder, agentfootprint = '22', footprintjs = '17'] = process.arg
 if (archive === undefined || folder === undefined) throw new Error('Name the package and a folder that is not there yet');
 const app = resolve(folder);
 const own = createRequire(import.meta.url); // the tools of this repository, so that the app installs only what a user installs
-const run = (...args) => execFileSync(process.execPath, args, { cwd: app, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+const timeout = 60_000; // what hangs is broken too
+const run = (...args) => execFileSync(process.execPath, args, { cwd: app, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout });
 
 mkdirSync(app);
 mkdirSync(join(app, 'examples'));
@@ -47,7 +48,7 @@ for (const file of examples.filter((one) => one !== 'dashboard.ts')) {
 }
 
 // The dashboard serves its page until somebody ends it.
-const board = spawn(process.execPath, [...tsx, 'examples/dashboard.ts'], { cwd: app, stdio: ['ignore', 'pipe', 'inherit'] });
+const board = spawn(process.execPath, [...tsx, 'examples/dashboard.ts'], { cwd: app, stdio: ['ignore', 'pipe', 'inherit'], timeout });
 try {
   let url;
   for await (const line of createInterface({ input: board.stdout })) if ((url = /http:\S+/.exec(line)?.[0]) !== undefined) break;
