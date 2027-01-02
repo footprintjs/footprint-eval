@@ -2,6 +2,15 @@ import { admitCases, type Case } from '../expectation/index.js';
 import { readAll } from '../recording/index.js';
 import type { Table } from './types.js';
 
+/** The names of the versions. They are the columns, so each needs one that can be read. */
+function namesOf(versions: unknown): readonly string[] {
+  if (typeof versions !== 'object' || versions === null || Array.isArray(versions)) throw new TypeError('versions names each version with its runs: { old: [...], new: [...] }');
+  const names = Object.keys(versions);
+  if (names.some((name) => name.trim() === '')) throw new TypeError('a version has no name');
+  if (names.length < 2) throw new TypeError(`A table needs at least two versions, and there ${names.length === 1 ? `is only "${names[0]!}"` : 'is none'}.`);
+  return names;
+}
+
 /**
  * Judges any number of versions on the same questions, and puts them side by side in one table.
  * Each is compared with one of them, the first unless you name another with `against`.
@@ -11,8 +20,7 @@ import type { Table } from './types.js';
  */
 export async function compareMany<Name extends string>(input: { readonly cases: readonly Case[]; readonly versions: Readonly<Record<Name, readonly unknown[]>>; readonly against?: Name }): Promise<Table> {
   const cases = admitCases(input.cases);
-  const names = Object.keys(input.versions) as Name[];
-  if (names.length < 2) throw new TypeError(`A table needs at least two versions, and there ${names.length === 1 ? `is only "${names[0]!}"` : 'is none'}.`);
+  const names = namesOf(input.versions) as readonly Name[];
   const { against = names[0]! } = input;
   if (!names.includes(against)) throw new TypeError(`There is no version "${against}" to compare with. There are: ${names.join(', ')}.`);
   const columns = names.map((name) => ({ name, read: readAll(input.versions[name]) }));

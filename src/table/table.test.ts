@@ -69,10 +69,11 @@ describe('tableText', () => {
   it('puts the columns under each other, and says how to read them', () =>
     expect(tableText(table(5)).split('\n')).toEqual([
       '1 question, 3 versions. How many runs were right:',
-      '                  old      new            other',
-      '0                 0 of 5   5 of 5 fixed   0 of 5',
-      'questions right   0 of 1   1 of 1         0 of 1',
+      '                   old      new            other',
+      '0                  0 of 5   5 of 5 fixed   0 of 5',
+      'right every time   0 of 1   1 of 1         0 of 1',
       '"fixed" and "broke" are against "old". All 2 comparisons share one time in 20: luck alone makes even one such difference in the whole table less often than that, except where "may be chance" stands.',
+      '"right every time" counts the questions of which every run was right. The more runs, the harder that is, and it is not checked for luck.',
     ]));
   it('says when so few runs can show nothing', () => {
     const line = 'Nothing here can be told from luck. That takes at least 5 runs of every question in every version.';
@@ -86,17 +87,19 @@ describe('tableText', () => {
     const mixUp = { at: [2], runs: ['x'], of: 5, field: 'llm.model', here: '"a"', others: '"b"', also: [], cases: ['0'] };
     const { versions } = table(5);
     const text = tableText(table(5, { versions: [versions[0]!, { ...versions[1]!, mixUps: [mixUp], refused: [{ at: 0, why: 'not a saved recording' }], unmatched: ['y'] }, versions[2]!], sameSetUps: [{ versions: ['old', 'other'], notCompared: [] }] }));
-    expect(text.split('\n').slice(5)).toEqual([
+    expect(text.split('\n').slice(6)).toEqual([
       '"new": 1 of 5 files has another set-up: llm.model is "a" there and "b" in the others (file 3). The result of 0 rests on it.',
       expect.stringMatching(/^"old" and "other": Both versions describe the same set-up\./),
       'File 1 of the "new" version was not read: not a saved recording.',
       '1 run of the "new" version asked a question that is in no case.',
     ]);
   });
-  it('lets no name add a line', () => {
+  it('lets no name add a line, or move a column', () => {
     const { cases, versions } = table(5);
-    const named = { cases: [{ ...cases[0]!, id: 'a\nquestions right   9 of 9' }], versions: [{ ...versions[0]!, name: 'old\n"new" is best' }, ...versions.slice(1)] };
-    expect(tableText(table(5, named)).split('\n')).toHaveLength(5);
+    const named = { cases: [{ ...cases[0]!, id: 'a\nright every time   9 of 9' }], versions: [{ ...versions[0]!, name: 'old\n"new" is best' }, ...versions.slice(1)] };
+    const lines = tableText(table(5, named)).split('\n');
+    expect(lines).toHaveLength(6);
+    expect(new Set([lines[1]!.indexOf('new   '), lines[2]!.indexOf('5 of 5'), lines[3]!.indexOf('1 of 1')]).size).toBe(1);
   });
 });
 
@@ -105,6 +108,10 @@ describe('compareMany refuses', () => {
   it('fewer than two versions', async () => {
     await expect(compareMany({ cases, versions: {} })).rejects.toThrow('A table needs at least two versions, and there is none.');
     await expect(compareMany({ cases, versions: { one: [] } })).rejects.toThrow('A table needs at least two versions, and there is only "one".');
+  });
+  it('versions without names', async () => {
+    for (const versions of [undefined, null, [[], []]]) await expect(compareMany({ cases, versions: versions as never })).rejects.toThrow('versions names each version with its runs: { old: [...], new: [...] }');
+    await expect(compareMany({ cases, versions: { '': [], new: [] } })).rejects.toThrow('a version has no name');
   });
   it('a version to compare with that is not there', () => expect(compareMany({ cases, versions: { one: [], two: [] }, against: 'three' as 'one' | 'two' })).rejects.toThrow('There is no version "three" to compare with. There are: one, two.'));
 });

@@ -476,19 +476,21 @@ console.log(tableText(table));
 
 ```text
 3 questions, 4 versions. How many runs were right:
-                  small, old rule   small, new rule   large, old rule   large, new rule
-sent              0 of 6            0 of 6            0 of 6            6 of 6 fixed
-bank              0 of 6            0 of 6            0 of 6            6 of 6 fixed
-parking           6 not tested      6 of 6            6 not tested      6 of 6
-questions right   0 of 3            1 of 3            0 of 3            3 of 3
+                   small, old rule   small, new rule   large, old rule   large, new rule
+sent               0 of 6            0 of 6            0 of 6            6 of 6 fixed
+bank               0 of 6            0 of 6            0 of 6            6 of 6 fixed
+parking            6 not tested      6 of 6            6 not tested      6 of 6
+right every time   0 of 3            1 of 3            0 of 3            3 of 3
 "fixed" and "broke" are against "small, old rule". All 9 comparisons share one time in 20: luck alone makes even one such difference in the whole table less often than that, except where "may be chance" stands.
+"right every time" counts the questions of which every run was right. The more runs, the harder that is, and it is not checked for luck.
 ```
 
 Here neither the larger model nor the new rule helps alone with the first two questions. Only both together do.
 
 - **Each version is compared with one of them**, the first unless you name another: `against: 'large, old rule'`. Names that are whole numbers come first in JavaScript, whatever order you wrote them in, so name the one you mean.
-- **The more there is in the table, the clearer a difference must be.** One time in 20 is shared by all comparisons, which are the questions times the versions without the first. So a difference can be "may be chance" here, and clear in `compareVersions`, which looks at each question alone. When there are too few runs to show anything, the table says how many it takes.
-- **Without "fixed" or "broke"** a version is right as often as the first one, or one of the two has no run that shows anything.
+- **The more there is in the table, the clearer a difference must be.** One time in 20 is shared by all comparisons, which are the questions times all versions but the one they are compared with. So a difference can be "may be chance" here, and clear in `compareVersions`, which looks at each question alone. When there are too few runs to show anything, the table says how many it takes.
+- **Without "fixed" or "broke"** a version is right as often as the one it is compared with, or one of the two has no run that shows anything.
+- **The last row is strict, and no comparison.** One wrong run loses the whole question, and so does a run that shows nothing. A version with 30 runs loses more than one with 2. So compare it only between versions with as many runs, and go by "fixed" and "broke".
 - **Mixed up files** are named here too, and any two versions that describe the same set-up.
 - **It counts right answers only.** Use `compareVersions` with two of them to see where a difference started, and for honesty, your own strategies, time and tokens.
 

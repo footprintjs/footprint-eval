@@ -25,7 +25,7 @@ export interface TableRow {
 /** One column, and what stands in the way of trusting it. */
 export interface TableVersion {
   readonly name: string;
-  /** How many questions it got right in every run that shows something. */
+  /** How many questions it got right in every run. One run that was wrong, or that showed nothing, is enough to lose a question, so more runs make this smaller. */
   readonly right: number;
   /** Files that could not be read, by their place in the list. */
   readonly refused: readonly Refused[];

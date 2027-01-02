@@ -22,6 +22,12 @@ describe('two models times two flowcharts', () => {
     expect(table).toMatchObject({ against: 'small, old', comparisons: 6, runsNeeded: 5, sameSetUps: [], versions: [{ right: 0 }, { right: 1 }, { right: 0 }, { right: 2 }].map((one) => ({ ...one, mixUps: [], refused: [], unmatched: [] })) });
     expect(JSON.parse(JSON.stringify(table))).toEqual(table);
   });
+  it('makes every comparison in the table stricter, the more there are', async () => {
+    const few = Object.fromEntries(Object.entries(versions).map(([name, all]) => [name, all.filter((_, at) => at % 6 !== 0)]));
+    const isClear = async (some: typeof few) => (await compareMany({ cases, versions: some })).cases[0]!.cells[3]!.mayBeChance === false;
+    // Never right and always right, five times each: luck does that 2 times in 252. That is less than 1 in 20 shared by six, and more than shared by eight.
+    expect([await isClear(few), await isClear({ ...few, again: few['small, old']! })]).toEqual([true, false]);
+  });
   it('can be compared with any of them, and agree with a comparison of two', async () => {
     const { cases: rows } = await compareMany({ cases, versions, against: 'large, new' });
     const two = await compareVersions({ cases, before: versions['large, new'], after: versions['small, new'] });
