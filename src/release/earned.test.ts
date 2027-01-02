@@ -7,7 +7,13 @@ import { describe, expect, it } from 'vitest';
 import { saved } from '../../examples/saved.js';
 import { helpful } from '../criteria/index.js';
 import { compareVersions, evaluate, type Case, type Strategy } from '../index.js';
-import { mayRelease, type Asked } from './index.js';
+import { mayRelease as release, type Asked, type Findings } from './index.js';
+
+/** Most agents in this file are built alike, and a comparison says so. That remark has tests of its own. */
+const mayRelease = async (found: Findings, how?: Asked) => {
+  const { notes, ...said } = await release(found, how);
+  return { ...said, notes: notes.filter((note) => !note.startsWith('Both versions describe the same set-up')) };
+};
 
 type Answers = Readonly<Record<string, readonly (string | undefined)[]>>;
 const failing = { ...mock({ replies: [] }), complete: () => Promise.reject(new Error('no power')), stream: undefined } as never;

@@ -6,7 +6,7 @@ May this version go out? Yes or no, with every reason against it.
 
 It only reads what an evaluation or a comparison has found, and judges nothing itself. Every rule that fits speaks, not only the first one. A yes has to be earned: when nothing was judged, or a part of this version could not be judged, the answer is no.
 
-Uses [`chance`](../chance), [`compare`](../compare), [`judge`](../judge), [`report`](../report), [`running`](../running).
+Uses [`chance`](../chance), [`compare`](../compare), [`judge`](../judge), [`mixUp`](../mixUp), [`report`](../report), [`running`](../running).
 
 ## Its steps
 
@@ -19,6 +19,8 @@ step_count --> step_against
 step_against["What speaks against it?"]
 step_against --> step_nothing_judged
 step_nothing_judged["nothing-judged"]
+step_against --> step_mixed_up
+step_mixed_up["mixed-up"]
 step_against --> step_broke
 step_broke["broke"]
 step_against --> step_crashes
@@ -44,6 +46,7 @@ What every step does:
 - **Count what speaks against it**: In what the evaluation or the comparison has found. Nothing is judged again.
 - **What speaks against it?**: Every rule that fits, not only the first.
 - **nothing-judged**: When no answer could be called right or wrong, and no column you asked for said anything about one.
+- **mixed-up**: When a file seems to belong to the other version.
 - **broke**: When a question is right less often than before.
 - **crashes**: When a question whose right answer nobody knows crashed more often than before.
 - **wrong**: When a question got a wrong answer, and nobody knew that before.
@@ -71,6 +74,7 @@ Types: [`Release`](mayRelease.ts), [`Asked`](findings.ts), [`Findings`](findings
 - **`moveOf`** ([moves.ts](moves.ts)): Did it get worse?
 - **`movesIn`** ([moves.ts](moves.ts)): Every question in every respect that counts: answers first, then crashes, then the columns that were named.
 - **`notesOn`** ([notes.ts](notes.ts)): What does not stop a release, and should not stay unsaid either.
+- **`areOther`** ([objections.ts](objections.ts)): Files that describe the other version.
 - **`objectionsTo`** ([objections.ts](objections.ts)): Goes through everything that was found, and sorts out what speaks against it.
 - **`sentences`** ([sentences.ts](sentences.ts)): Every objection as a sentence.
 - **`isSettled`** ([sides.ts](sides.ts)): Right, wrong, or an answer whose question nobody has answered yet.
@@ -80,4 +84,4 @@ Types: [`Release`](mayRelease.ts), [`Asked`](findings.ts), [`Findings`](findings
 - **`columnIn`** ([sides.ts](sides.ts)): What one column calls good and bad.
 - **`toldIn`** ([sides.ts](sides.ts)): Answers about which one column said good or bad, and answers about which it had to and did not.
 
-Types: [`Respect`](moves.ts), [`Moved`](moves.ts), [`Objection`](objections.ts), [`Objections`](objections.ts), [`Side`](sides.ts)
+Types: [`Compared`](findings.ts), [`Respect`](moves.ts), [`Moved`](moves.ts), [`Objection`](objections.ts), [`Objections`](objections.ts), [`Side`](sides.ts)

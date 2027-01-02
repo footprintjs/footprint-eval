@@ -1,8 +1,11 @@
 import type { Changes } from '../compare/index.js';
 import type { Verdicts } from '../judge/index.js';
+import type { SameSetUp, WithMixUps } from '../mixUp/index.js';
 
 /** What `evaluate` or `compareVersions` gave back. */
-export type Findings = Verdicts | Changes;
+export type Findings = (Verdicts & WithMixUps) | (Changes & { readonly before: WithMixUps; readonly after: WithMixUps; readonly sameSetUp?: SameSetUp });
+/** Both versions, side by side. */
+export type Compared = Extract<Findings, Changes>;
 
 /** What shall count besides whether the answers are right. */
 export interface Asked {
@@ -11,9 +14,9 @@ export interface Asked {
 }
 
 /** The new version: the one that shall go out. */
-export const newest = (found: Findings): Verdicts => ('after' in found ? found.after : found);
+export const newest = (found: Findings): Verdicts & WithMixUps => ('after' in found ? found.after : found);
 /** Both versions, when there were two. */
-export const comparisonIn = (found: Findings): Changes | undefined => ('after' in found ? found : undefined);
+export const comparisonIn = (found: Findings): Compared | undefined => ('after' in found ? found : undefined);
 
 /** Refuses what could never stop anything, such as a misspelled column. */
 export function admitAsked(found: Findings, asked: Asked): Required<Asked> {

@@ -10,10 +10,11 @@ A text that holds JSON is compared field by field, unless reading it would lose 
 
 Left out by name, because two runs can agree on them by chance: streamed pieces, call ids, and AgentFootprint's own counts of time, size and money. Some counts are still compared, for example `actual`, `overflowBy` and `projected` in the steps that report a limit, and the `bytes` of something the agent stored. A model's thoughts and their traces are left out too, because it decides anew before each call whether to think.
 
-Uses no other folder. Used by [`compare`](../compare), [`patterns`](../patterns), [`report`](../report).
+Uses no other folder. Used by [`compare`](../compare), [`mixUp`](../mixUp), [`patterns`](../patterns), [`report`](../report).
 
 ## What it offers
 
+- **`keyIn`** ([names.ts](names.ts)): The path of a key.
 - **`named`** ([names.ts](names.ts)): A name out of a file, for example of a tool.
 - **`whereTheyPart`** ([whereTheyPart.ts](whereTheyPart.ts)): Where the new version parts ways with the old one.
 
@@ -24,7 +25,6 @@ Types: [`Step`](steps.ts), [`Comparison`](whereTheyPart.ts), [`Difference`](wher
 - **`fields`** ([fields.ts](fields.ts)): Every field in which two values differ.
 - **`upTo`** ([fields.ts](fields.ts)): A path and everything it lies in: `a.b[0]`, `a.b`, `a` and the whole.
 - **`shape`** ([fields.ts](fields.ts)): A field without its place in a list: `rows[3].text` is `rows[].text`.
-- **`keyIn`** ([names.ts](names.ts)): The path of a key.
 - **`differing`** ([noise.ts](noise.ts)): The fields in which two steps differ, without bookkeeping and thoughts.
 - **`noiseAt`** ([noise.ts](noise.ts)): Tells whether a difference at one step is noise: the old version shows it between its own runs, at this very step.
 - **`newAt`** ([noise.ts](noise.ts)): Tells whether the new run has a value here that no old run had.

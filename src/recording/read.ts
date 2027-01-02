@@ -5,6 +5,9 @@ import type { RecordedEvent, Recording, RefusedWhy, SavedRun } from './types.js'
 /** The marker `persistRecording` writes. Copied, not imported: a file outlives the version that wrote it. */
 export const FORMAT = 'agentfootprint.recording.v1';
 
+/** A `workflow()`, a `graph()` or a single call of a model, which is no agent. */
+const wholeFlowchart = 'a whole flowchart ran and not one agent, and AgentFootprint does not save yet what it was asked and what it answered in the end';
+
 type Bag = Readonly<Record<string, unknown>>;
 const isBag = (value: unknown): value is Bag => typeof value === 'object' && value !== null && !Array.isArray(value);
 const bag = (value: unknown): Bag => (isBag(value) ? value : {});
@@ -23,7 +26,9 @@ export function readRecording(file: unknown): SavedRun | RefusedWhy {
   const of = (type: string): readonly RecordedEvent[] => events.filter((event) => event.type === `agentfootprint.${type}`);
   const [starts, ends] = [of('agent.turn_start'), of('agent.turn_end')];
   const composed = of('composition.enter').some(({ meta }) => (meta?.subflowPath?.length ?? 0) === 0);
-  if (composed || starts.length > 1 || ends.length > 1) return 'more than one agent or turn answered';
+  const alone = of('agent.run_configured').length + starts.length === 0 && of('stream.llm_start').length > 0;
+  if (composed || alone) return wholeFlowchart;
+  if (starts.length > 1 || ends.length > 1) return 'more than one agent or turn answered';
   const question = text(bag(starts[0]?.payload)['userPrompt']);
   if (question === undefined) return 'no question is recorded';
 
@@ -36,6 +41,7 @@ export function readRecording(file: unknown): SavedRun | RefusedWhy {
     failed: of('error.fatal').length > 0,
     stoppedEarly: end['stoppedEarly'] !== undefined,
     toolsUsed: toolsThatWorked(events),
+    ...(isBag(file['producer']) && { madeWith: file['producer'] }),
     recording: file['recording'] as unknown as Recording,
   };
 }

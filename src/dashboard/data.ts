@@ -1,4 +1,5 @@
 import type { Verdicts } from '../judge/index.js';
+import type { WithMixUps } from '../mixUp/index.js';
 import type { WithNumbers } from '../numbers/index.js';
 import { inFull } from '../report/index.js';
 import type { Cell, Verdict } from '../strategy/index.js';
@@ -12,7 +13,7 @@ export interface Version {
   /** What is special about it, in a sentence. */
   readonly about?: string;
   /** What `evaluate` gave back, or the same read from a JSON file. Judge all versions with the same strategies. */
-  readonly evaluation: Verdicts & WithNumbers;
+  readonly evaluation: Verdicts & WithNumbers & WithMixUps;
 }
 
 /** Everything the page shows, and nothing else: no recording and no list of expected answers. A reason may quote one. */

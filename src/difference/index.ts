@@ -7,6 +7,6 @@
  *
  * Left out by name, because two runs can agree on them by chance: streamed pieces, call ids, and AgentFootprint's own counts of time, size and money. Some counts are still compared, for example `actual`, `overflowBy` and `projected` in the steps that report a limit, and the `bytes` of something the agent stored. A model's thoughts and their traces are left out too, because it decides anew before each call whether to think.
  */
-export { named } from './names.js';
+export { keyIn, named } from './names.js';
 export type { Step } from './steps.js';
 export { whereTheyPart, type Comparison, type Difference } from './whereTheyPart.js';
