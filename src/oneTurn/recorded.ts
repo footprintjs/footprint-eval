@@ -1,6 +1,6 @@
 import { buildRecordingEnvelope, recordRun } from 'agentfootprint/observe';
 
-/** What came of it. `file` is missing when nothing of the turn could be saved, and `error` is what the agent threw. */
+/** What came of it. `file` is missing when nothing of the turn could be saved, and `error` is what the agent threw, or why its turn could not be saved. */
 export type Turn = { readonly file?: unknown } & ({ readonly answer: string } | { readonly whyNot: string; readonly error?: unknown });
 
 /** One turn, saved as `persistRecording` would write it. A turn that failed is saved too. */
@@ -21,9 +21,9 @@ export async function recorded(agent: object, turn: () => Promise<unknown>): Pro
       // Named after its first event. When an agent waits for a person, the event for that carries no name, and AgentFootprint would not know which run this is.
       const runId = recorder.toRecording().events[0]?.meta.runId;
       return { file: JSON.parse(JSON.stringify(buildRecordingEnvelope(recorder, { run: { complete: true, ...(runId !== undefined && { runId }) } }))) as unknown, ...said };
-    } catch {
+    } catch (why) {
       // The turns before it are worth keeping, so this is no reason to break.
-      return { whyNot: 'the agent failed, and this turn could not be saved', error };
+      return 'error' in said ? { whyNot: 'the agent failed, and this turn could not be saved', error } : { whyNot: 'this turn could not be saved', error: why };
     }
   } finally {
     recorder.stop();

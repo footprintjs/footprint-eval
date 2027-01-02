@@ -15,6 +15,12 @@ import { costSentence, endSentence, luckSentence, nameOf, planSentence, whatItSa
 const home = await mkdtemp(join(tmpdir(), 'footprint-eval-helpers-'));
 afterAll(() => rm(home, { recursive: true }));
 
+/** A saved run that was asked `q`. */
+const file = (events: readonly object[], failed = false, userPrompt = 'q') => ({
+  format: 'agentfootprint.recording.v1', run: { runId: 'r', complete: true, droppedEvents: 0 },
+  recording: { snapshot: { sharedState: {} }, events: [{ type: 'agentfootprint.agent.turn_start', payload: { userPrompt } }, ...events, failed ? { type: 'agentfootprint.error.fatal' } : { type: 'agentfootprint.agent.turn_end', payload: { finalContent: 'x', durationMs: 1 } }] },
+});
+
 describe('fileName', () => {
   it('leaves a plain name as it is', () => expect(['sent', 'new_rule-2', '4'].map(fileName)).toEqual(['sent', 'new_rule-2', '4']));
   it('never leads out of the folder, and never gives two names one file, also on a computer that takes A and a for one', () => {
@@ -44,9 +50,12 @@ describe('the disk', () => {
   });
   it('leaves the file as it was when the new one cannot be finished', async () => {
     await writeJson(join(home, 'kept.json'), { a: 1 });
-    await mkdir(join(home, 'kept.json.unfinished'));
-    await expect(writeJson(join(home, 'kept.json'), { a: 2 })).rejects.toThrow();
+    await expect(writeJson(join(home, 'kept.json'), { a: 2n })).rejects.toThrow('BigInt');
     expect(await readJson(join(home, 'kept.json'))).toEqual({ a: 1 });
+    // Something else stands under that name. Nothing is left beside it.
+    await mkdir(join(home, 'taken', 'a.json', 'inside'), { recursive: true });
+    await expect(writeJson(join(home, 'taken', 'a.json'), { a: 2 })).rejects.toThrow();
+    expect(await readdir(join(home, 'taken'))).toEqual(['a.json']);
   });
   it('tells a file that is not there from a damaged one', async () => {
     expect(await readJson(join(home, 'nothing.json'))).toBeUndefined();
@@ -71,7 +80,7 @@ it('whatChanged compares questions by their id, and does not take "nothing befor
 it('lookInto gives back the runs of a question in their order, 2 before 10', async () => {
   const [savedIn, cases] = [join(home, 'many'), [{ id: 'a', question: 'A', expect: { unknown: true } }] as const];
   await writePlan(savedIn, undefined, cases);
-  for (const nth of [1, 2, 10]) await writeJson(pathOf(savedIn, { version: 'old', id: 'a', nth }), {});
+  for (const nth of [1, 2, 10]) await writeJson(pathOf(savedIn, { version: 'old', id: 'a', nth }), file([], false, 'A'));
   const { kept, all } = await lookInto({ savedIn, cases, versions: { old: () => { throw new Error('nothing is built'); } } });
   expect([kept.map(({ nth }) => nth), all]).toEqual([[1, 2, 10], 3]);
 });
@@ -79,10 +88,6 @@ it('lookInto gives back the runs of a question in their order, 2 before 10', asy
 describe('purseFor', () => {
   const at = { meta: { runtimeStageId: 'call#1' } };
   const call = (input: number, model = 'm') => [{ type: 'agentfootprint.stream.llm_start', payload: { model, provider: 'anthropic' }, ...at }, { type: 'agentfootprint.stream.llm_end', payload: { usage: { input, output: 1 } }, ...at }];
-  const file = (events: readonly object[], failed = false) => ({
-    format: 'agentfootprint.recording.v1', run: { runId: 'r', complete: true, droppedEvents: 0 },
-    recording: { snapshot: { sharedState: {} }, events: [{ type: 'agentfootprint.agent.turn_start', payload: { userPrompt: 'q' } }, ...events, failed ? { type: 'agentfootprint.error.fatal' } : { type: 'agentfootprint.agent.turn_end', payload: { finalContent: 'x', durationMs: 1 } }] },
-  });
   const prices = { m: { input: 1, output: 0 } };
   it('adds up what the runs cost, every turn of a conversation too', () => {
     const purse = purseFor(prices, 10);
@@ -92,8 +97,9 @@ describe('purseFor', () => {
   });
   it('has no room as soon as a run like the dearest one could pass the limit, and always has room without one', () => {
     const [tight, open] = [purseFor(prices, 3), purseFor(prices)];
-    for (const purse of [tight, open]) purse.count(file(call(2_000_000)));
-    expect([tight.hasRoom(), open.hasRoom()]).toEqual([false, true]);
+    const exact = purseFor(prices, 4);
+    for (const purse of [tight, exact, open]) purse.count(file(call(2_000_000)));
+    expect([tight.hasRoom(), exact.hasRoom(), open.hasRoom()]).toEqual([false, true, true]);
   });
   it('says why a cost is not known, and counts a run that failed like the dearest one', () => {
     const purse = purseFor(prices, 10);
@@ -129,7 +135,7 @@ describe('the sentences', () => {
     expect(nameOf(made[1]!)).toBe('old, "a", run 2');
   });
   it('say what it cost, also when two amounts look alike', () => {
-    expect(costSentence({ spent: 0.01234, dearest: 0.01, limit: Infinity, runs: 3, missing: 0 })).toBe('All 3 runs together cost 0.0123 dollars.');
+    expect(costSentence({ spent: 0.01234, dearest: 0.01, limit: Infinity, runs: 3, missing: 0 })).toBe('All 3 runs in the folder together cost 0.0123 dollars.');
     expect(costSentence({ spent: 0.49996, dearest: 0.01, limit: 0.5, runs: 3, missing: 1 })).toBe('1 run was not made, because another one could pass the limit: 0.49996 of 0.5 dollars are spent, and the dearest run cost 0.01.');
   });
   it('do not repeat a whole page that an error holds', () => expect([whatItSays(new Error('x'.repeat(1000))).length, whatItSays('plain'), whatItSays(undefined)]).toEqual([301, 'plain', 'undefined']));

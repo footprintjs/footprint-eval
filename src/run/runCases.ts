@@ -11,8 +11,8 @@ export async function runCases<Name extends string>(given: RunSettings<Name>): P
   // Loaded only now, so that opening this door loads nothing big.
   const [{ runsChart }, { runChart }, { lookInto }, { jobFor }] = await Promise.all([import('./chart.js'), import('../running/index.js'), import('./look.js'), import('./parts.js')]);
   const found = await lookInto(settings);
-  const { parts, made, told, toMake, trouble } = jobFor(settings, found);
-  const { state: { whyNot } } = await runChart<{ readonly whyNot?: string }>(runsChart(parts, toMake));
+  const { parts, made, told, toMake, trouble, close } = jobFor(settings, found);
+  const { state: { whyNot } } = await runChart<{ readonly whyNot?: string }>(runsChart(parts, toMake)).finally(close);
   if (whyNot !== undefined) throw new InvalidRunError(whyNot);
   if (trouble() !== undefined) throw trouble();
   const filesOf = (name: string): readonly unknown[] => [...found.kept, ...made].filter(({ version }) => version === name).map(({ file }) => file);

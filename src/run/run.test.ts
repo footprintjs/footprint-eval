@@ -135,7 +135,7 @@ describe('it stops', () => {
     expect(await filesIn()).toEqual([]);
   });
   it('when nothing answers, as with a wrong key, and says how to make those runs again', async () => {
-    await expect(run({ old: () => agent('m', breaks) })).rejects.toThrow(/^3 runs in a row failed before any model answered: no power\. .+ delete .+one\.1\.json, .+two\.1\.json, .+three\.1\.json$/);
+    await expect(run({ old: () => agent('m', breaks) })).rejects.toThrow(/^3 runs of old in a row failed before any model answered: no power\. .+ delete .+one\.1\.json, .+two\.1\.json, .+three\.1\.json$/);
     expect(await filesIn()).toHaveLength(3);
   });
   it('but not when an agent fails now and then, or only after a model has answered', async () => {
