@@ -40,11 +40,12 @@ export function purseFor(prices: Prices, limit = Infinity): Purse {
         return undefined;
       }
       unknown++;
-      const why = notKnown.map(({ what }) => what).join('; ') || 'the run failed';
-      reasons.add(why);
-      return runs.some(({ failed }) => failed) ? undefined : why;
+      const why = notKnown.length > 0 ? notKnown.map(({ what }) => what) : ['the run failed'];
+      for (const one of why) reasons.add(one);
+      return runs.some(({ failed }) => failed) ? undefined : why.join('; ');
     },
-    hasRoom: () => spent() + dearest <= limit,
+    // A computer counts 0.1 three times as a hair more than 0.3.
+    hasRoom: () => spent() + dearest <= limit * (1 + 1e-9),
     sum: () => ({ spent: spent(), dearest, known, unknown, ...(reasons.size > 0 && { why: [...reasons].join('; ') }) }),
   };
 }

@@ -124,6 +124,13 @@ describe('purseFor', () => {
     const [broke, cutOff] = [purseFor(prices, 10), { type: 'agentfootprint.stream.llm_start', payload: { model: 'm', provider: 'anthropic' }, meta: { runtimeStageId: 'call#2' } }];
     for (const one of [file(call(2_000_000)), file([...call(5_000_000), cutOff], true)]) broke.count(one);
     expect(broke.sum()).toMatchObject({ spent: 7, dearest: 5, known: 2, unknown: 1 });
+    // Every reason is told once.
+    const same = purseFor(prices, 10);
+    for (const one of [file(call(1, 'other')), file(call(1, 'other')), file(call(1, 'other'), true)]) same.count(one);
+    expect(same.sum().why!.split('; ').filter((one) => one === 'there is no price for other')).toHaveLength(1);
+    // Three times 0.1 dollars are 0.3.
+    const tenths = purseFor(prices, 0.3);
+    for (const hasRoom of [true, true, true, false]) { expect(tenths.hasRoom()).toBe(hasRoom); tenths.count(file(call(100_000))); }
     // In another order it comes to the same.
     const turned = purseFor(prices, 10);
     for (const one of [file([], true), file(call(1, 'other')), file(call(2_000_000))]) turned.count(one);
