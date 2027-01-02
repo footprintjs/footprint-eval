@@ -115,6 +115,7 @@ it('only a few folders use another library, and each only its own', () => {
     ['release', 'footprintjs'],
     ['run', 'footprintjs'],
     ['running', 'footprintjs'],
+    ['table', 'footprintjs'],
     ['talk', 'agentfootprint', 'footprintjs'],
   ]);
 });

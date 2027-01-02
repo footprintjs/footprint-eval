@@ -37,7 +37,7 @@ export function tableText(table: Table): string {
   return linesOf([
     `${countOf(cases.length, 'question')}, ${countOf(versions.length, 'version')}. How many runs were right:`,
     ...aligned(rows),
-    `"fixed" and "broke" are against "${against}". ${comparisons === 1 ? 'Luck alone makes such a difference' : `All ${String(comparisons)} comparisons share the same one time in 20, so luck alone makes even one such difference`} less than once in 20 times, except where "may be chance" stands.`,
+    `"fixed" and "broke" are against "${against}". ${comparisons === 1 ? 'Luck alone makes such a difference less than once in 20 times' : `All ${String(comparisons)} comparisons share one time in 20: luck alone makes even one such difference in the whole table less often than that`}, except where "may be chance" stands.`,
     ...(canTell(table) ? [] : [`Nothing here can be told from luck. That takes at least ${countOf(runsNeeded, 'run')} of every question in every version.`]),
     ...versions.flatMap(({ name, mixUps }) => mixUpRemarks(mixUps).map((line) => `"${name}": ${line}`)),
     ...sameSetUps.flatMap(({ versions: [one, other], ...same }) => sameSetUpLines(same).map((line) => `"${one}" and "${other}": ${line}`)),

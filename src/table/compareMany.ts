@@ -9,7 +9,7 @@ import type { Table } from './types.js';
  *
  * @param input.versions for each version a name and its runs, such as `runs` from `runCases`.
  */
-export async function compareMany<Name extends string>(input: { readonly cases: readonly Case[]; readonly versions: Readonly<Record<Name, readonly unknown[]>>; readonly against?: NoInfer<Name> }): Promise<Table> {
+export async function compareMany<Name extends string>(input: { readonly cases: readonly Case[]; readonly versions: Readonly<Record<Name, readonly unknown[]>>; readonly against?: Name }): Promise<Table> {
   const cases = admitCases(input.cases);
   const names = Object.keys(input.versions) as Name[];
   if (names.length < 2) throw new TypeError(`A table needs at least two versions, and there ${names.length === 1 ? `is only "${names[0]!}"` : 'is none'}.`);
