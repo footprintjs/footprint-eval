@@ -1,5 +1,5 @@
 import { isWeak, known, mayFit } from './fields.js';
-import type { Pair } from './pairs.js';
+import type { Pair, Pairs } from './pairs.js';
 import { majorityOf } from './usual.js';
 
 /** What a version itself says in a field: what most of its files say. When they do not agree, those count that say something else than the other version. So neither the order of the files nor a third kind of them hides anything. */
@@ -20,18 +20,59 @@ function otherIn(pair: Pair): { readonly other: string; readonly seen: ReadonlyS
   return here.some((value) => value !== other && (own !== other || !seen.has(value))) ? { other, seen } : undefined;
 }
 
-/** For every file of a version, whether it describes the other one: wherever a field tells the two apart, it says what the other version says. Nothing for a file of which no field tells it. */
-export function straysIn(pairs: readonly Pair[], files: number): readonly (boolean | undefined)[] {
-  const describes = Array.from({ length: files }, (): boolean | undefined => undefined);
+/** For every file of a version, whether it describes the other one. Nothing for a file of which nobody can tell. */
+export type Strays = readonly (boolean | undefined)[];
+
+/** The files to be named: those that describe the other version, or those that do not when they are fewer. Then `mostlyOther` is set. */
+export function markedIn(strays: Strays): { readonly at: ReadonlySet<number>; readonly mostlyOther: boolean } {
+  const mostlyOther = strays.filter(Boolean).length > strays.filter((one) => one === false).length;
+  return { at: new Set(strays.flatMap((one, at) => (one === !mostlyOther ? [at] : []))), mostlyOther };
+}
+
+function byField(pairs: readonly Pair[]): ReadonlyMap<string, readonly Pair[]> {
+  const fields = new Map<string, Pair[]>();
+  for (const pair of pairs) {
+    const key = `${pair.part} ${pair.path}`;
+    const some = fields.get(key);
+    if (some === undefined) fields.set(key, [pair]);
+    else some.push(pair);
+  }
+  return fields;
+}
+
+/** For every file, whether it says what the other version says in this field. Nothing for a file that no pair tells apart. */
+function tellsIn(pairs: readonly Pair[]): ReadonlyMap<number, boolean> {
+  const tells = new Map<number, boolean>();
   for (const pair of pairs) {
     const told = isWeak(pair) ? undefined : otherIn(pair);
     if (told === undefined) continue;
     pair.mine.said.forEach((value, i) => {
       // A text that the other version says now and then speaks neither for it nor against it.
       if (value === undefined || (value !== told.other && mayFit(pair) && told.seen.has(value))) return;
-      const at = pair.mine.at[i]!;
-      describes[at] = describes[at] !== false && value === told.other;
+      tells.set(pair.mine.at[i]!, value === told.other);
     });
+  }
+  return tells;
+}
+
+/** The same for a field that was compared in all files, when it stands question by question too. What the files of the same question show goes first. */
+function tellsAgain(tells: ReadonlyMap<number, boolean>, pairs: readonly Pair[]): ReadonlyMap<number, boolean> {
+  const [both, again] = [new Map(tells), tellsIn(pairs)];
+  for (const { mine, theirs } of pairs) for (const [i, at] of mine.at.entries()) {
+    if (again.has(at)) both.set(at, again.get(at)!);
+    // What the other version says to this very question is no sign against it.
+    else if (both.get(at) === false && theirs.said.includes(mine.said[i])) both.delete(at);
+  }
+  return both;
+}
+
+/** For every file of a version, whether it describes the other one: wherever a field tells the two apart, it says what the other version says. Nothing for a file of which no field tells it. */
+export function straysIn({ pairs, again }: Pick<Pairs, 'pairs' | 'again'>, files: number): Strays {
+  const describes = Array.from({ length: files }, (): boolean | undefined => undefined);
+  const [fields, further] = [byField(pairs), byField(again)];
+  for (const [field, some] of fields) {
+    const tells = tellsIn(some);
+    for (const [at, one] of further.has(field) ? tellsAgain(tells, further.get(field)!) : tells) describes[at] = describes[at] !== false && one;
   }
   return describes;
 }
