@@ -35,6 +35,7 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   collect: ['expectation', 'recording'],
   dashboard: ['change', 'judge', 'mixUp', 'numbers', 'page', 'people', 'report', 'strategy'],
   talk: ['money', 'oneTurn', 'recording', 'running'],
+  table: ['chance', 'change', 'expectation', 'judge', 'mixUp', 'recording', 'report', 'running'],
   run: ['chance', 'expectation', 'mixUp', 'numbers', 'oneTurn', 'recording', 'report', 'running'],
   release: ['chance', 'compare', 'judge', 'mixUp', 'report', 'running'],
   facade: ['compare', 'expectation', 'judge', 'mixUp', 'numbers', 'ownNumbers', 'recording', 'report', 'running', 'strategy'],

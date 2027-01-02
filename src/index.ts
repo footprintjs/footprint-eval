@@ -12,5 +12,6 @@ export type { Measure, NumberChange, Numbers, Price, PricedStep, Prices, RunNumb
 export type { OwnNumber, OwnNumberChange, WithOwnNumbers } from './ownNumbers/index.js';
 export type { Pattern } from './repeats/index.js';
 export { mayRelease, type Asked, type Findings, type Release } from './release/index.js';
+export { compareMany, tableText, type SameSetUps, type Table, type TableCell, type TableRow, type TableVersion } from './table/index.js';
 export type { ModelStep, RecordedEvent, Recording, Refused, RefusedWhy, Tokens, ToolStep } from './recording/index.js';
 export { InvalidStrategyError, type Cell, type Look, type NumberKind, type Opinion, type Strategy, type Verdict } from './strategy/index.js';
