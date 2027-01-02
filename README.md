@@ -33,6 +33,8 @@ recorder.stop();
 
 An agent built with AgentFootprint's `redact` option saves its question as `[REDACTED]`. Such a run matches no case, and the report counts it as one that asked a question in no case.
 
+**You want to compare two versions?** [`runCases`](#ask-all-questions-to-all-versions) asks every question and saves every run for you.
+
 ## Judge one version
 
 ```ts
@@ -386,6 +388,48 @@ The honesty check cannot see that fault, because the tool says it looked everywh
 
 **Noise is measured, not guessed.** A case that broke is compared with the old runs that were right, and a case that was fixed with the old runs that were wrong. A field that differs between two of those, at the same step, proves nothing. With only one such run the comparison says that it cannot know. When a real change may hide in such a field, the report names the field. A tool that returns JSON as text is compared field by field.
 
+### Ask all questions to all versions
+
+Somebody has to make those runs: a new agent for each, every question, both versions, five times. `runCases` does it, and saves each run as a file:
+
+```ts
+import { changesText, compareVersions } from 'footprint-eval';
+import { runCases } from 'footprint-eval/run';
+
+const { runs } = await runCases({
+  cases,
+  versions: { old: () => buildAgent(oldRule), new: () => buildAgent(newRule) }, // any number of versions
+  times: 5,
+  atMost: 100, // never more runs than this
+  savedIn: 'runs', // a folder that is only for them
+});
+const changes = await compareVersions({ cases, before: runs.old, after: runs.new });
+```
+
+- **It spends what your agents spend.** So it has a door of its own, says before the start how many runs there will be, and refuses more than `atMost`. It also says when `times` is too small to tell any difference from luck.
+- **Every run gets a new agent** and a conversation of its own. Your function is called once for each, and an agent that comes back twice is refused. What your agents share outside themselves, such as a database, stays shared.
+- **One run after the other, and the versions take turns** for every question. So a slow minute meets all of them, and runs do not slow each other down.
+- **A run that fails is saved** like the others and counts as wrong. It is not made again. When three in a row fail before any model has answered, it stops, because that looks like a wrong key.
+- **Started again with `goOn: true`**, it keeps the runs that are there and makes only those that are missing. Without it, it refuses a folder that holds runs: no file says what a tool does inside, so old runs could pass for new ones without a word.
+- **It never mixes.** It refuses when a question changed under the same `id`. It stops after one run when a version is built otherwise than in the runs that are there, and keeps that run apart. A system text with the date in it is such a change too, on the next day.
+- **With `prices` and a `limit` in dollars** it stops before a run that could pass the limit, if that run costs no more than the dearest one so far. All runs in the folder count. Nobody knows the cost of a run before it is over, so set a hard limit at your provider too.
+- **A case with `after`** is asked in its conversation, and the whole conversation is one file. When the agent fails on the way to the question, that counts as a failed run of the question.
+- It asks an agent built with `Agent.create`. A whole flowchart, such as `workflow()`, [cannot be judged yet](#what-it-cannot-do).
+
+`npx tsx examples/run.ts` asks three questions to one agent with two rules for choosing a note, for free:
+
+```text
+3 questions, 2 versions, 5 times each. 30 runs to make.
+30 new runs.
+
+3 cases: 2 fixed, 1 cannot tell
+cannot tell parking (0 of 0 right before and 5 not tested, 5 of 5 now): first difference at step 1 of 17, agent.run_configured memories[0].retrieval: "newest" -> "same-words"
+fixed       sent (0 of 5 right before, 5 of 5 now): first difference at step 1 of 17, agent.run_configured memories[0].retrieval: "newest" -> "same-words"
+fixed       bank (0 of 5 right before, 5 of 5 now): first difference at step 1 of 17, agent.run_configured memories[0].retrieval: "newest" -> "same-words"
+```
+
+The old rule always takes the newest note, so the agent gives every question the same answer. One of them happens to be right, and that shows nothing: it is "not tested".
+
 ### Was it the version you meant?
 
 One file of the old version among those of the new one makes the whole comparison wrong. Every run writes down how its agent was built, so footprint-eval looks:
@@ -483,6 +527,7 @@ The evaluation, the comparison, the release check, the AI judge, the count of wh
 | [`mixUp`](src/mixUp) | Was it the version you meant? |
 | [`money`](src/money) | A limit in dollars for everything that calls a paid model. |
 | [`numbers`](src/numbers) | What did the runs take: how long, how many calls, how many tokens, how many dollars? |
+| [`oneTurn`](src/oneTurn) | Lets an agent answer once, and gives back the recording as AgentFootprint would save it. |
 | [`page`](src/page) | One HTML page in one file. |
 | [`patterns`](src/patterns) | Which ways do runs take, and which left the usual one? |
 | [`people`](src/people) | What do your people say? |
@@ -490,6 +535,7 @@ The evaluation, the comparison, the release check, the AI judge, the count of wh
 | [`release`](src/release) | May this version go out? |
 | [`repeats`](src/repeats) | Which things come up more than once, and where? |
 | [`report`](src/report) | The results as plain text, with the cases that need a person first. |
+| [`run`](src/run) | Asks every version every question, as often as you say, and saves each run as a file. |
 | [`running`](src/running) | Runs one footprintjs flowchart, and gives back what it ended with and its story, one sentence for every step. |
 | [`strategy`](src/strategy) | One way to judge a run that you bring yourself: a fixed rule, an AI judge, or a list of a person's verdicts. |
 | [`talk`](src/talk) | Somebody talks to your agent, turn by turn, and every turn is saved as a run. |

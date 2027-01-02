@@ -10,6 +10,7 @@ import { lookOnce } from '../src/judge/looks.js';
 import { patternsChart } from '../src/patterns/chart.js';
 import { settleChart } from '../src/people/chart.js';
 import { releaseChart } from '../src/release/chart.js';
+import { oneRun, runsChart } from '../src/run/chart.js';
 import { talkChart } from '../src/talk/chart.js';
 
 const [cases, none] = [[{ id: 'a', question: 'q', expect: { says: ['b'] } }], { runs: [], refused: [] }];
@@ -32,5 +33,6 @@ export const flowcharts: Readonly<Record<string, Readonly<Record<string, Runnabl
   patterns: { 'Find patterns': patternsChart([]) },
   release: { 'May it go out?': releaseChart(undefined, { columns: [] }) },
   people: { 'What do people say?': settleChart([]) },
+  run: { 'All questions to all versions': runsChart({ look: untouched, begin: untouched, make: untouched, end: untouched }), 'One run': oneRun(untouched)({ version: 'a', id: 'a', asks: ['q'], nth: 1 }) },
   talk: { 'One talk': talkChart({ atMost: 1, next: untouched, answerTo: untouched }) },
 };

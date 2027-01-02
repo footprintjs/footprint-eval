@@ -8,12 +8,13 @@ Every saved run tells how its agent was built: the models, the memories, the sys
 
 It finds a mix-up of files, and not a wrong name. What a tool does inside is in no file, and neither is what you meant by a name that you gave.
 
-Uses [`difference`](../difference), [`recording`](../recording). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`release`](../release), [`report`](../report).
+Uses [`difference`](../difference), [`recording`](../recording). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`release`](../release), [`report`](../report), [`run`](../run).
 
 ## What it offers
 
 - **`mixUpsBetween`** ([find.ts](find.ts)): Finds such files in two versions at once, and tells when both versions describe one and the same set-up.
 - **`mixUpsIn`** ([find.ts](find.ts)): Finds the files of one version that describe another set-up than most of the others.
+- **`otherSetUp`** ([find.ts](find.ts)): Does this run describe another set-up than most of the runs before it?
 
 Types: [`Read`](find.ts), [`RestsOn`](odd.ts), [`MixUp`](types.ts), [`SameSetUp`](types.ts), [`WithMixUps`](types.ts)
 

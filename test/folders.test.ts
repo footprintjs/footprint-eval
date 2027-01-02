@@ -19,6 +19,7 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   recording: [],
   honesty: [],
   running: [],
+  oneTurn: [],
   expectation: ['wording'],
   strategy: ['expectation', 'recording'],
   mixUp: ['difference', 'recording'],
@@ -32,7 +33,8 @@ const mayUse: Readonly<Record<string, readonly string[]>> = {
   people: ['criteria', 'judge', 'page', 'recording', 'report', 'running', 'strategy'],
   collect: ['expectation', 'recording'],
   dashboard: ['change', 'judge', 'mixUp', 'numbers', 'page', 'people', 'report', 'strategy'],
-  talk: ['money', 'recording', 'running'],
+  talk: ['money', 'oneTurn', 'recording', 'running'],
+  run: ['chance', 'expectation', 'mixUp', 'numbers', 'oneTurn', 'recording', 'report', 'running'],
   release: ['chance', 'compare', 'judge', 'mixUp', 'report', 'running'],
   facade: ['compare', 'expectation', 'judge', 'mixUp', 'numbers', 'recording', 'report', 'running', 'strategy'],
 };
@@ -104,17 +106,19 @@ it('only a few folders use another library, and each only its own', () => {
     ['honesty', 'agentfootprint'],
     ['judge', 'footprintjs'],
     ['money', 'agentfootprint'],
+    // It lets your agent answer, and records what it does.
+    ['oneTurn', 'agentfootprint'],
     ['patterns', 'footprintjs'],
     ['people', 'footprintjs', 'react', 'react-dom'],
     ['release', 'footprintjs'],
+    ['run', 'footprintjs'],
     ['running', 'footprintjs'],
-    // It runs your agent, and records what it does.
     ['talk', 'agentfootprint', 'footprintjs'],
   ]);
 });
 
-it.each(['aiJudge', 'talk'])('nobody gets %s without asking at its own door, because it can spend money', (paid) => {
-  const others = [join(src, 'index.ts'), ...folders.filter((folder) => folder !== paid).flatMap(filesOf)];
+it.each<[string, ...string[]]>([['aiJudge'], ['talk'], ['run'], ['oneTurn', 'run', 'talk']])('nobody gets %s without asking at its own door, because it can spend money', (paid, ...may) => {
+  const others = [join(src, 'index.ts'), ...folders.filter((folder) => folder !== paid && !may.includes(folder)).flatMap(filesOf)];
   expect(others.filter((path) => importsOf(path).some((one) => isOwn(one) && folderOf(target(path, one)) === paid))).toEqual([]);
 });
 
@@ -129,7 +133,7 @@ describe('opening a door loads nothing big', () => {
     }
     return new Set([...seen].filter((name) => !name.startsWith(src) && !name.startsWith('node:')));
   }
-  it.each(['index.ts', 'dashboard/index.ts', 'aiJudge/index.ts', 'patterns/index.ts', 'people/index.ts', 'talk/index.ts'])('%s', (door) => expect([...loadedWith(join(src, door))]).toEqual([]));
+  it.each(['index.ts', 'dashboard/index.ts', 'aiJudge/index.ts', 'patterns/index.ts', 'people/index.ts', 'run/index.ts', 'talk/index.ts'])('%s', (door) => expect([...loadedWith(join(src, door))]).toEqual([]));
   it('and what is needed comes with the first run', () => {
     expect([...loadedWith(join(src, 'judge/index.ts'))]).toEqual(['footprintjs']);
     expect([...loadedWith(join(src, 'honesty/index.ts'))]).toEqual(['agentfootprint/observe']);

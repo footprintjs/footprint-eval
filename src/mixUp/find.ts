@@ -22,6 +22,12 @@ export function mixUpsIn(read: Read, cases: readonly RestsOn[]): readonly MixUp[
   return oddOnes(files, usualOf(files.setUps), cases);
 }
 
+/** Does this run describe another set-up than most of the runs before it? Nothing when it does not. */
+export function otherSetUp(before: readonly SavedRun[], run: SavedRun): Pick<MixUp, 'field' | 'here' | 'others' | 'also'> | undefined {
+  const [odd] = oddOnes({ setUps: [setUpOf(run)], ids: [run.id], places: [0] }, usualOf(before.map(setUpOf)), []);
+  return odd && { field: odd.field, here: odd.here, others: odd.others, also: odd.also };
+}
+
 /** Every field about which both versions say something. */
 function bothSay(one: Usual, other: Usual): readonly Apart[] {
   const all = new Map([...one.fields, ...other.fields].map(({ part, path }) => [`${part} ${path}`, { part, path }]));

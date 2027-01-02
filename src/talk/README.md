@@ -6,7 +6,7 @@ Somebody talks to your agent, turn by turn, and every turn is saved as a run. It
 
 It judges nothing. What comes out are recordings like all others, in which every question knows what was asked before it. It ends after `atMost` turns at the latest, and waits as long as your agent and the person take for each.
 
-Uses [`money`](../money), [`recording`](../recording), [`running`](../running).
+Uses [`money`](../money), [`oneTurn`](../oneTurn), [`recording`](../recording), [`running`](../running).
 
 ## Its steps
 
@@ -50,10 +50,9 @@ Types: [`PretendedUser`](pretendedUser.ts), [`PretendedUserSettings`](pretendedU
 ## What works inside
 
 - **`talkChart`** ([chart.ts](chart.ts)): A talk between a person and an agent, as a flowchart that goes round once for every turn.
-- **`recorded`** ([recorded.ts](recorded.ts)): One turn, saved as `persistRecording` would write it.
 - **`instructionsOf`** ([words.ts](words.ts)): What the model is told that plays the person.
 - **`messageOf`** ([words.ts](words.ts)): Only this leaves the computer besides the instructions: what was said so far.
 - **`replyForm`** ([words.ts](words.ts)): The same demand as a form, for the providers that can hold a model to one.
 - **`readNext`** ([words.ts](words.ts)): Reads the reply strictly.
 
-Types: [`TalkParts`](chart.ts), [`TalkState`](chart.ts), [`Turn`](recorded.ts)
+Types: [`TalkParts`](chart.ts), [`TalkState`](chart.ts)

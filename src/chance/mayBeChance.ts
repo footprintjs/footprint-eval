@@ -35,5 +35,12 @@ export function chanceOf(before: Count, after: Count): number {
  */
 export const mayBeChance = (before: Count, after: Count, among = 1): boolean => isOften(chanceOf(before, after), among);
 
+/** How often every question has to be asked in both versions before any difference can be told from luck. Even then only one that could not be larger: never right before, and always right now. */
+export function runsNeeded(among = 1): number {
+  let times = 1;
+  while (mayBeChance({ right: 0, wrong: times }, { right: times, wrong: 0 }, among)) times++;
+  return times;
+}
+
 /** Is this more than one time in 20, shared out among all the things you look at? */
 export const isOften = (chance: number, among: number): boolean => chance > (0.05 / among) * (1 + rounding);

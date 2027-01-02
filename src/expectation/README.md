@@ -6,7 +6,7 @@ The questions, and what a right answer to each of them is, as plain data. One th
 
 It says how an answer misses, which cases contradict each other, and which lists could not judge anything.
 
-Uses [`wording`](../wording). Used by [`collect`](../collect), [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`strategy`](../strategy).
+Uses [`wording`](../wording). Used by [`collect`](../collect), [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`run`](../run), [`strategy`](../strategy).
 
 ## What it offers
 

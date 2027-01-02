@@ -17,16 +17,16 @@ export async function talk({ agent, person, atMost = 10, ...rest }: { readonly a
   if (!has(person, 'next')) throw new InvalidTalkError('person is who talks to the agent, such as script([...])');
   if (!Number.isInteger(atMost) || atMost < 1 || atMost > 100) throw new InvalidTalkError('atMost is a whole number of turns, from 1 to 100');
   // Loaded only now, so that opening this door loads nothing big.
-  const [{ talkChart }, { runChart }, { recorded }] = await Promise.all([import('./chart.js'), import('../running/index.js'), import('./recorded.js')]);
+  const [{ talkChart }, { runChart }, { recorded }] = await Promise.all([import('./chart.js'), import('../running/index.js'), import('../oneTurn/index.js')]);
   const runs: unknown[] = [];
   let isFirst = true;
   // Without a name, the files of an agent that shortens its conversations could not be put together, and its memory would not find the turns before.
   const identity = { conversationId: `talk-${crypto.randomUUID()}` };
   const answerTo = async (question: string) => {
-    const { file, ...answer } = await recorded(agent, () => (isFirst ? agent.run({ message: question, identity }) : agent.followUp(question)));
+    const turn = await recorded(agent, () => (isFirst ? agent.run({ message: question, identity }) : agent.followUp(question)));
     isFirst = false;
-    if (file !== undefined) runs.push(file);
-    return answer;
+    if (turn.file !== undefined) runs.push(turn.file);
+    return 'answer' in turn ? { answer: turn.answer } : { whyNot: turn.whyNot };
   };
   const { state: { said, ended, why }, tell } = await runChart<Pick<Talk, 'said' | 'ended' | 'why'>>(talkChart({ atMost, next: async (so) => person.next(so), answerTo }));
   return { runs, said, ended, ...(why !== undefined && { why }), steps: tell('') };

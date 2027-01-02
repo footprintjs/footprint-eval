@@ -33,7 +33,8 @@ export function withBefore(runs: readonly SavedRun[]): readonly SavedRun[] {
   const nameOf = (talk: string, number: number): string => `${String(number)} ${talk}`;
   for (const { run, turn, talk } of placed) if (talk !== undefined && turn !== undefined && turn.is !== 'says nothing' && hasEnded(run)) at.set(nameOf(talk, turn.number), [...(at.get(nameOf(talk, turn.number)) ?? []), run]);
   return placed.map(({ run, turn, talk }) => {
-    if (turn === undefined) return run;
+    // A file that holds the whole conversation has said it already.
+    if (turn === undefined || run.before !== undefined) return run;
     const elsewhere = (number: number): readonly SavedRun[] => (talk === undefined ? [] : (at.get(nameOf(talk, number)) ?? []));
     // A first turn that was reminded of something, or two questions with one number: then a turn before it was not counted.
     const isTooLow = (turn.number === 1 && turn.wasReminded) || (turn.is === 'may be too low' && elsewhere(turn.number).some(({ question }) => question !== run.question));

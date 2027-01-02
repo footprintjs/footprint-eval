@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SavedRun } from '../recording/index.js';
-import { mixUpsBetween, mixUpsIn } from './index.js';
+import { mixUpsBetween, mixUpsIn, otherSetUp } from './index.js';
 
 /** A file that says with which model and which memory its agent was built. */
 const run = (id: string, model: string, memory = 'm', more: object = {}): SavedRun => ({
@@ -50,5 +50,17 @@ describe('between two versions', () => {
     expect(mixUpsBetween(files('old', []), files('new', ['a']), none)).not.toHaveProperty('sameSetUp');
     const mute = { runs: [{ ...run('x', 'a'), recording: { events: [] } }], refused: [] };
     expect(mixUpsBetween(mute, mute, none)).not.toHaveProperty('sameSetUp');
+  });
+});
+
+describe('one more run', () => {
+  const before = files('r', ['a', 'a', 'b', 'a']).runs;
+  it('is told from most of those before it', () => {
+    expect(otherSetUp(before, run('x', 'a'))).toBeUndefined();
+    expect(otherSetUp(before, run('x', 'c', 'n'))).toEqual({ field: 'llm.model', here: '"c"', others: '"a"', also: ['memories[0].retrieval'] });
+  });
+  it('is compared with a single one too, and with none there is nothing to say', () => {
+    expect(otherSetUp(before.slice(0, 1), run('x', 'c'))).toMatchObject({ field: 'llm.model' });
+    expect(otherSetUp([], run('x', 'c'))).toBeUndefined();
   });
 });

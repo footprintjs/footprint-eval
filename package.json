@@ -35,6 +35,10 @@
       "types": "./dist/aiJudge/index.d.ts",
       "default": "./dist/aiJudge/index.js"
     },
+    "./run": {
+      "types": "./dist/run/index.d.ts",
+      "default": "./dist/run/index.js"
+    },
     "./talk": {
       "types": "./dist/talk/index.d.ts",
       "default": "./dist/talk/index.js"
