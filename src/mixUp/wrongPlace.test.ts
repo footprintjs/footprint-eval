@@ -9,6 +9,8 @@ interface Built {
   readonly models: string;
   readonly texts: string;
 }
+/** The same, with whole texts. */
+type Written = Pick<Built, 'models'> & { readonly texts: string | readonly string[] };
 const fileOf = (id: string, model: string, text: string, question: number): SavedRun => ({
   id, question: String(question), ownWords: true, whole: true, failed: false, stoppedEarly: false, toolsUsed: [],
   recording: { events: [
@@ -18,7 +20,7 @@ const fileOf = (id: string, model: string, text: string, question: number): Save
   ] },
 });
 /** So many files for every question, in their order. Those in `wrong` are built like `other`. */
-const version = (built: Built, times: number, other = built, wrong: readonly number[] = []): Read => ({
+const version = (built: Written, times: number, other = built, wrong: readonly number[] = []): Read => ({
   runs: Array.from({ length: 3 * times }, (_, at) => { const [question, { models, texts }] = [Math.floor(at / times), wrong.includes(at) ? other : built]; return fileOf(String(at), models[question]!, texts[question]!, question); }),
   refused: [],
 });
@@ -104,6 +106,10 @@ describe('files in the wrong place in both versions at once', () => {
     expect(passed.length).toBeGreaterThan(0);
     // Then both versions say both texts to one question, as they would if the text changed by itself.
     expect(passed.filter(({ both: [was, is], question, other }) => question !== other || was.models[question] !== is.models[question])).toEqual([]);
+  });
+  it('a file that looks like most of the others is named for what sets it apart from those with the same question, and not for a date', () => {
+    const [was, is] = [{ models: 'aaa', texts: ['l', 'm', 'n'].map((text) => `${text} on 1 May`) }, { models: 'aaB', texts: ['g', 'h', 'n'].map((text) => `${text} on 2 May`) }];
+    expect(mixUpsBetween(version(was, 5), version(is, 5, was, [10]), { before: [], after: [] }).after.filter(({ otherVersion }) => otherVersion !== undefined)).toEqual([expect.objectContaining({ at: [10], field: 'llm.model', here: '"a"', others: '"B"' })]);
   });
   it('a file that the first look names is not lost in the second', () =>
     expect(isNothing(named(version({ models: 'aaB', texts: 'ggg' }, 1), version({ models: 'aaa', texts: 'lll' }, 1, { models: 'aaB', texts: 'ggg' }, [0])))).toBe(false));
