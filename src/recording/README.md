@@ -8,7 +8,7 @@ AgentFootprint adds its honesty line below the answer. It is taken off again, wi
 
 A file it cannot judge is named with its reason, never skipped in silence. Each run is one agent answering one question. A file may also hold a whole conversation: then its last question is judged. What was asked before in the same conversation comes from the file itself, or from the other files of that conversation, by the numbers of their turns. Never by the order or the names of the files. Where those numbers cannot be trusted, what was asked before is not known.
 
-Uses no other folder. Used by [`aiJudge`](../aiJudge), [`collect`](../collect), [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`mixUp`](../mixUp), [`numbers`](../numbers), [`patterns`](../patterns), [`people`](../people), [`run`](../run), [`strategy`](../strategy), [`talk`](../talk).
+Uses no other folder. Used by [`aiJudge`](../aiJudge), [`collect`](../collect), [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`mixUp`](../mixUp), [`numbers`](../numbers), [`patterns`](../patterns), [`people`](../people), [`run`](../run), [`strategy`](../strategy), [`table`](../table), [`talk`](../talk).
 
 ## What it offers
 

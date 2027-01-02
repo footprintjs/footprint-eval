@@ -20,9 +20,12 @@ export interface MixUp {
   readonly otherVersion?: 'these' | 'the others';
 }
 
-/** Both versions describe the same set-up. `notCompared` names the fields of which that is not known: they change from file to file, or with the day, or are hidden. */
+/** Both versions describe the same set-up. */
 export interface SameSetUp {
+  /** Fields of which that is not known: they change from file to file, or with the day, or are hidden, or only one version has them in its files. */
   readonly notCompared: readonly string[];
+  /** The cases for which it is so, when for another one the two clearly differ. Absent when it is so for all. */
+  readonly onlyFor?: readonly string[];
 }
 
 /** What an evaluation or one side of a comparison holds about it. Absent in one that an older version of this library made. */

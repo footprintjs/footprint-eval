@@ -470,8 +470,10 @@ One file of the old version among those of the new one makes the whole compariso
 - **It says so in every report**, and there beside each case whose result rests on such a file. The page names the cases in a remark on the version, five at most. In the data it stands in `mixUps`, for each version.
 - **It compares** the models, the memories, the system text with what `.steering()`, `.instruction()` and `.fact()` add, the tools with their descriptions, the temperature, the step limit, the steps of the flowchart and the versions of AgentFootprint and footprintjs. What a skill or a memory adds to one answer is not compared.
 - **A version that holds files of both set-ups is mixed**, in whatever order they come. In `mayRelease` that is a reason against a release. When most files of a version describe the other one, the few that differ are named.
-- **Another set-up is not always a mistake.** What fits the question, and is the same in both versions, is no difference. A file that describes neither version is only a note. So are numbers and dates in the system text (names of months and days in English), and another version of AgentFootprint, because they change while nobody changes your agent. What changes from file to file in both versions is not compared.
-- **Two versions that describe the same set-up** are named too (`sameSetUp`), with what could not be compared. That is right when you changed the code of a tool, as in the example above, and a mistake when you meant to compare two models.
+- **The system text and the tools are compared question by question**, because an instruction or a tool may be there for some questions only. The model, the memories, the temperature and the limits are compared across all files.
+- **Only noted, and no reason against a release:** a file that describes neither version, while the others are as they should be. Numbers and dates in the system text (names of months and days in English), and another version of AgentFootprint or footprintjs, because they change while nobody changes your agent. A text that is found both ways in both versions, such as "Good morning" and "Good evening".
+- **A text that changes by itself can still stop a release**, when only one of the two versions has it both ways: a name, a greeting, a day in another language, or the date in the description of a tool. Then the reason says which text it is.
+- **Two versions that describe the same set-up** are named too (`sameSetUp`), with what could not be compared. That is right when you changed the code of a tool, as in the example above, and a mistake when you meant to compare two models. When it is so for some questions only, those are named. That is right for an instruction with a condition, and a mistake when old files were kept for these questions. Nobody can tell from the files which of the two it is.
 - **It notices a mix-up, and not a wrong name.** No file says what a tool does inside, or that you gave a part the name of another one. So give every version of a part its own name.
 
 ## Stop a release
@@ -571,6 +573,7 @@ The evaluation, the comparison, the release check, the AI judge, the count of wh
 | [`run`](src/run) | Asks every version every question, as often as you say, and saves each run as a file. |
 | [`running`](src/running) | Runs one footprintjs flowchart, and gives back what it ended with and its story, one sentence for every step. |
 | [`strategy`](src/strategy) | One way to judge a run that you bring yourself: a fixed rule, an AI judge, or a list of a person's verdicts. |
+| [`table`](src/table) | Many versions of an agent in one table: the questions are the rows, the versions are the columns, and every cell says how many runs were right. |
 | [`talk`](src/talk) | Somebody talks to your agent, turn by turn, and every turn is saved as a run. |
 | [`wording`](src/wording) | Does a text contain this phrase or number? |
 
