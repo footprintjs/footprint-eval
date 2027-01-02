@@ -198,12 +198,17 @@ describe('what it tells', () => {
     expect([await filesIn('old'), await filesIn('new')]).toEqual([[], []]);
     expect(await run({ old: () => agent(), new: () => agent() }, { goOn: true })).toMatchObject({ made: 6, failed: 0, found: 0 });
   });
-  it('names those of an earlier start and single ones too, and not those that a model had answered', async () => {
-    const wrong = { old: () => agent('m', breaks) };
-    for (const goOn of [false, true]) await expect(run(wrong, { times: 2, goOn })).rejects.toThrow(goOn ? /one\.1\.json, .+two\.1\.json, .+three\.1\.json, .+one\.2\.json, .+two\.2\.json, .+three\.2\.json$/ : /one\.1\.json, .+two\.1\.json, .+three\.1\.json$/);
-    savedIn = `${savedIn}-other`;
-    const once = (asked: string) => (asked === one.question ? breaks() : 'x');
-    await expect(run({ old: () => agent('m', once), new: () => agent('m', breaks) })).rejects.toThrow(/^3 runs of new .+old.one\.1\.json, .+new.one\.1\.json, .+new.two\.1\.json, .+new.three\.1\.json$/);
+  it('names exactly the runs that no model answered: also single ones, and those of an earlier start or of other questions', async () => {
+    const mine = (...names: string[]): string[] => names.map((name) => join(savedIn, name));
+    const namedBy = async (...given: Parameters<typeof run>): Promise<string[]> => (await run(...given).then(() => '', (error: Error) => error.message)).split(' delete ')[1]?.split(', ') ?? [];
+    // `old` answers two questions, and breaks off at the third one after its model had answered.
+    let asked = 0;
+    const once = (question: string) => { if (question === one.question) return breaks(); if (question !== three.question) return 'x'; if (++asked % 2 === 0) breaks(); return { content: '', toolCalls: [{ id: '1', name: 'no such tool', args: {} }] }; };
+    const old = { old: () => agent('m', once) };
+    expect(await run(old)).toMatchObject({ made: 3, failed: 2 });
+    const now = { ...old, new: () => agent('m', breaks) };
+    expect(await namedBy(now, { goOn: true })).toEqual(mine('old/one.1.json', 'new/one.1.json', 'new/two.1.json', 'new/three.1.json'));
+    expect((await namedBy(now, { goOn: true, cases: [two, three], times: 3 })).sort()).toEqual(mine('new/one.1.json', 'new/three.1.json', 'new/three.2.json', 'new/two.1.json', 'new/two.2.json', 'new/two.3.json', 'old/one.1.json'));
   });
   it('says what an agent failed with that came to no question', async () => {
     const early = () => Object.assign(agent(), { run: () => Promise.reject(new Error('no such plan')) });

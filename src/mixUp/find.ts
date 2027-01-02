@@ -6,7 +6,7 @@ import { sameOnlyFor, sameSetUpIn } from './same.js';
 import { setUpOf } from './setUp.js';
 import type { Strays } from './strays.js';
 import type { MixUp, SameSetUp } from './types.js';
-import { inWrongPlace } from './wrongPlace.js';
+import { looksAt } from './wrongPlace.js';
 
 /** The files of one version, as they were read. */
 export interface Read {
@@ -49,9 +49,9 @@ export function mixUpsBetween(old: Read, now: Read, cases: { readonly before: re
     const askedTwice = placesIn(files).size < files.questions.length;
     return oddOnes(files, rowsOf(files), mine, { strays, byQuestion: (row) => settled.has(row.path) || (askedTwice && split.has(row.path)) });
   };
-  const wrong = inWrongPlace(were, are, both);
-  const [before, after] = [side(were, wrong.before, cases.before), side(are, wrong.after, cases.after)];
-  const isMixed = [...before, ...after].some(({ otherVersion }) => otherVersion !== undefined);
-  const sameSetUp = sameSetUpIn(pairs, [were, are]) ?? (isMixed ? undefined : sameInPart(pairs, [were, are], cases.after));
+  const looks = looksAt(were, are, both).map((look) => ({ before: side(were, look.before, cases.before), after: side(are, look.after, cases.after) }));
+  const mixed = looks.find(({ before, after }) => [...before, ...after].some(({ otherVersion }) => otherVersion !== undefined));
+  const { before, after } = mixed ?? looks[0]!;
+  const sameSetUp = sameSetUpIn(pairs, [were, are]) ?? (mixed ? undefined : sameInPart(pairs, [were, are], cases.after));
   return { before, after, ...(sameSetUp && { sameSetUp }) };
 }

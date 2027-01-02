@@ -79,7 +79,7 @@ export function makerFor({ versions, savedIn }: Pick<RunSettings, 'versions' | '
     const silent = isSilent(file) ? (inARow.get(version) ?? 0) + 1 : 0;
     inARow.set(version, silent);
     // All that failed like this, of the other versions and from earlier starts too. Otherwise they would count as wrong for good.
-    const stop = silent < tooMany ? undefined : new InvalidRunError(`${String(tooMany)} runs of ${version} in a row failed before any model answered: ${whatItSays(error)}. That looks like a key, a connection or the name of a model, and not like your agent. Every run that failed like this is saved. To make them again, delete ${[...known, ...mine].filter((one) => isSilent(one.file)).map((one) => one.path).join(', ')}`, { cause: error });
+    const stop = silent < tooMany ? undefined : new InvalidRunError(`${String(tooMany)} runs of ${version} in a row failed before any model answered: ${whatItSays(error)}. That looks like a key, a connection or the name of a model, and not like your agent. Every run of these versions that failed like this is saved. To make them again, delete ${[...known, ...mine].filter((one) => isSilent(one.file)).map((one) => one.path).join(', ')}`, { cause: error });
     return { ...wanted, file, hasFailed, ...(hasFailed && { error }), ...(stop && { stop }) };
   };
 }
