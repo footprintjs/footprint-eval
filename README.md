@@ -414,6 +414,7 @@ const changes = await compareVersions({ cases, before: runs.old, after: runs.new
 - **It never mixes.** It refuses when a question changed under the same `id`. It stops after one run when a version is built otherwise than in the runs that are there, and keeps that run apart. A system text with the date in it is such a change too, on the next day.
 - **With `prices` and a `limit` in dollars** it stops before a run that could pass the limit, if that run costs no more than the dearest one so far. All runs in the folder count. Nobody knows the cost of a run before it is over, so set a hard limit at your provider too.
 - **A case with `after`** is asked in its conversation, and the whole conversation is one file. When the agent fails on the way to the question, that counts as a failed run of the question.
+- **An agent that hides its conversation** with AgentFootprint's `redact` is refused after one run, because nobody could say which question its files answer. Your questions stand readable in `plan.json`, in the same folder.
 - It asks an agent built with `Agent.create`. A whole flowchart, such as `workflow()`, [cannot be judged yet](#what-it-cannot-do).
 
 `npx tsx examples/run.ts` asks three questions to one agent with two rules for choosing a note, for free:

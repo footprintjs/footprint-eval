@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { Agent, LLMCall, askHuman, defineTool } from 'agentfootprint';
 import { InMemoryStore, MEMORY_STRATEGIES, MEMORY_TYPES, defineMemory } from 'agentfootprint/memory';
 import { mock, type LLMRequest } from 'agentfootprint/providers';
+import { conversationRedaction } from 'agentfootprint/security';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { compareVersions, evaluate, type Case } from '../index.js';
@@ -127,6 +128,11 @@ describe('it stops', () => {
   it('when a version cannot be judged at all', async () => {
     const call = () => LLMCall.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, reply: 'x' }), model: 'm' }).system('x').build();
     await expect(run({ old: () => agent(), chart: call } as never)).rejects.toThrow('The runs of chart cannot be judged: a whole flowchart ran');
+  });
+  it.each<[string, readonly string[] | undefined]>([['one question', undefined], ['a conversation', ['My number is 5551234']]])('when an agent hides what it was asked, after one run and before that is saved anywhere: %s', async (_, after) => {
+    const hides = () => Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, reply: 'x' }), model: 'm', redact: conversationRedaction() } as never).system('x').build();
+    await expect(run({ old: hides }, { cases: [{ id: 'a', question: 'And now?', ...(after && { after }), expect: { says: ['x'] } }] })).rejects.toThrow('old, "a", run 1 cannot be judged, because its file does not say what was asked. So it was not saved');
+    expect(await filesIn()).toEqual([]);
   });
   it('when nothing answers, as with a wrong key, and says how to make those runs again', async () => {
     await expect(run({ old: () => agent('m', breaks) })).rejects.toThrow(/^3 runs in a row failed before any model answered: no power\. .+ delete .+one\.1\.json, .+two\.1\.json, .+three\.1\.json$/);

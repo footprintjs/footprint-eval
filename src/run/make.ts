@@ -1,3 +1,4 @@
+import { asksIt } from '../expectation/index.js';
 import { otherSetUp } from '../mixUp/index.js';
 import { readRecording, recordingsIn, type Recording, type SavedRun } from '../recording/index.js';
 import { askAgent } from './ask.js';
@@ -17,6 +18,12 @@ export interface Made extends Kept {
 const tooMany = 3;
 const runsIn = (kept: readonly Kept[], version: string): readonly SavedRun[] => kept.flatMap((one) => { const run = one.version === version ? readRecording(one.file) : 'another version'; return typeof run === 'string' ? [] : [run]; });
 const hasModelAnswered = (file: unknown): boolean => recordingsIn(file).some((one) => (one as { readonly recording?: Recording }).recording?.events.some(({ type }) => type === 'agentfootprint.stream.llm_end') === true);
+
+/** Does the file say what was asked? An agent that hides its conversation leaves files that belong to no question, and every further run would be paid for in vain. */
+function saysWhatWasAsked({ asks }: Wanted, file: unknown): boolean {
+  const run = readRecording(file);
+  return typeof run === 'string' || asksIt({ question: asks.at(-1)!, after: asks.slice(0, -1) }, { ...run, before: run.before ?? [] }) === 'yes';
+}
 
 /** Makes one run after the other, and saves each before the next begins. It throws when it makes no sense to go on. */
 export function makerFor({ versions, savedIn }: Pick<RunSettings, 'versions' | 'savedIn'>, kept: readonly Kept[]): (wanted: Wanted) => Promise<Made> {
@@ -45,6 +52,7 @@ export function makerFor({ versions, savedIn }: Pick<RunSettings, 'versions' | '
   return async (wanted) => {
     const { file, hasFailed, error } = await askAgent(await build(wanted), wanted.asks);
     if (file === undefined) throw new InvalidRunError(`${nameOf(wanted)}: nothing could be saved${hasFailed ? `: ${whatItSays(error)}` : ''}`, { cause: error });
+    if (!saysWhatWasAsked(wanted, file)) throw new InvalidRunError(`${nameOf(wanted)} cannot be judged, because its file does not say what was asked. So it was not saved. An agent that hides its conversation with \`redact\` cannot be asked here`);
     if (!begun.has(wanted.version)) {
       const why = whyNot(wanted, file);
       const aside = asidePathOf(savedIn, wanted, Date.now());
