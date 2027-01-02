@@ -4,6 +4,7 @@ import { mock } from 'agentfootprint/providers';
 import { describe, expect, it } from 'vitest';
 
 import { saved } from '../../examples/saved.js';
+import { ownSteps } from '../../test/support/wholeFlowcharts.js';
 import { readAll, readRecording } from './index.js';
 
 const provider = (...replies: object[]) => mock({ thinkingMs: 0, chunkDelayMs: 0, replies: replies as never });
@@ -54,12 +55,17 @@ describe('a saved run, as AgentFootprint writes it', () => {
 });
 
 describe('what it will not judge', () => {
-  const whole = 'a whole flowchart ran and not one agent, and AgentFootprint does not save yet what it was asked and what it answered in the end';
-  it('a whole flowchart, and it says what is missing', async () => {
+  const whole = 'a whole flowchart ran and not one agent, and this file does not say what it answered in the end. AgentFootprint saves that since 22.6.0';
+  /** As AgentFootprint saved it before 22.6.0. */
+  const older = async (chart: Parameters<typeof saved>[0]) => {
+    const file = (await saved(chart, 'q')) as { recording: { events: { type: string }[] } };
+    return { ...file, recording: { ...file.recording, events: file.recording.events.filter(({ type }) => type !== 'agentfootprint.runner.outcome') } };
+  };
+  it('a whole flowchart in an older file, and it says what is missing', async () => {
     const two = Sequence.create({ name: 'S' }).step('one', says('one') as never).step('two', says('two') as never).build();
-    expect(readRecording(await saved(two, 'q'))).toBe(whole);
+    expect(readRecording(await older(two))).toBe(whole);
     const one = Sequence.create({ name: 'S' }).step('one', says('one') as never).build();
-    expect(readRecording(await saved(one, 'q'))).toBe(whole);
+    expect(readRecording(await older(one))).toBe(whole);
   });
 
   it('but a long run that lost its first events is one without a question, because nobody knows what started it', async () => {
@@ -84,9 +90,11 @@ describe('what it will not judge', () => {
     expect(readRecording(file)).toBe('more than one agent or turn answered');
   });
 
-  it('a run without an agent', async () => {
+  it('a run without an agent in an older file', async () => {
     const call = LLMCall.create({ provider: provider({ content: 'x' }), model: 's' }).system('x').build();
-    expect(readRecording(await saved(call, 'q'))).toBe(whole);
+    expect(readRecording(await older(call))).toBe(whole);
+    // Nothing in it says that it was a flowchart.
+    expect(readRecording(await older(ownSteps('x')))).toBe('no question is recorded');
   });
 
   it('an agent whose question is missing is not taken for a flowchart', async () => {

@@ -30,7 +30,7 @@ function everSaid(pairs: readonly Pair[]): ReadonlyMap<string, { readonly mine: 
 export function sameSetUpIn(pairs: readonly Pair[], versions: readonly Files[]): SameSetUp | undefined {
   const all = pairs.map((pair) => ({ pair, is: comparedIn(pair) }));
   if (all.some(({ is }) => is === 'different') || !all.some(({ pair, is }) => is === 'same' && !isWeak(pair))) return undefined;
-  const hidden = versions.flatMap(({ setUps }) => setUps.flatMap((setUp) => Object.values(setUp).flatMap((fields) => [...fields].filter(([, value]) => isHidden(value)).map(([path]) => path))));
+  const hidden = versions.flatMap(({ setUps }) => setUps.flatMap((setUp) => Object.values(setUp).flatMap((fields) => [...(fields ?? [])].filter(([, value]) => isHidden(value)).map(([path]) => path))));
   const ever = everSaid(pairs);
   // A question that only one version was asked. When the other one says the same thing to its own questions, nothing is open.
   const isSaidElsewhere = ({ path, mine, theirs }: Pair): boolean => (mine.at.length === 0 ? theirs.said.every((one) => ever.get(path)!.mine.has(one)) : theirs.at.length === 0 && mine.said.every((one) => ever.get(path)!.theirs.has(one)));

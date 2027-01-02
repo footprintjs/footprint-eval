@@ -1,7 +1,7 @@
 import { shape } from './fields.js';
 import { differing, newAt, noiseAt } from './noise.js';
 import { short } from './short.js';
-import { kind, lastCallOf, stepsOf, type NamedStep, type Step } from './steps.js';
+import { isSameKind, kind, lastCallOf, stepsOf, type NamedStep, type Step } from './steps.js';
 
 /** The first real difference between two versions. */
 export interface Difference {
@@ -34,7 +34,7 @@ const placeOf = (step: NamedStep, path: string): string => `${step.name} ${shape
 
 /** The first step at which two runs do different things, or the end of the shorter one. */
 function forkOf(one: readonly Step[], other: readonly Step[]): number {
-  const at = one.findIndex((step, i) => step.type !== other[i]?.type);
+  const at = one.findIndex((step, i) => !isSameKind(step, other[i]));
   return at === -1 ? one.length : at;
 }
 

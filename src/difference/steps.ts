@@ -4,6 +4,8 @@ import { named } from './names.js';
 export interface Step {
   readonly type: string;
   readonly payload?: unknown;
+  /** Which agent of a whole flowchart took it. Absent for an agent alone, and for what the flowchart does itself. */
+  readonly at?: string;
 }
 
 /** A step with a name a person can recognise: `stream.tool_end (read_site)`. */
@@ -24,8 +26,12 @@ interface Known {
  */
 const comeAndGo = new Set(['stream.token', 'stream.thinking_delta', 'stream.thinking_end', 'agent.thinking_omitted'].map((name) => `agentfootprint.${name}`));
 
-/** What kind of step this is, without the name of the program that wrote it. */
-export const kind = ({ type }: Step): string => named(type.replace(/^agentfootprint\./, ''));
+const placed = (name: string, { at }: Step): string => (at === undefined ? name : `${name} in ${named(at)}`);
+const plain = ({ type }: Step): string => named(type.replace(/^agentfootprint\./, ''));
+/** What kind of step this is and whose, without the name of the program that wrote it. */
+export const kind = (step: Step): string => placed(plain(step), step);
+/** Do two runs take the same kind of step here, and by the same agent? */
+export const isSameKind = (one: Step, other: Step | undefined): boolean => one.type === other?.type && one.at === other.at;
 
 /** The place of the model's last call. What comes after it is the answer, or follows from the answer. */
 export const lastCallOf = (steps: readonly Step[]): number => steps.map(({ type }) => type).lastIndexOf('agentfootprint.stream.llm_end');
@@ -39,18 +45,18 @@ export function stepsOf(events: readonly Step[]): readonly NamedStep[] {
       const { toolCallId, toolName, slot } = (step.payload ?? {}) as Known;
       if (toolName !== undefined) tools.set(toolCallId, toolName);
       const about = toolName ?? (toolCallId === undefined ? undefined : tools.get(toolCallId)) ?? slot;
-      return { ...step, name: typeof about === 'string' ? `${kind(step)} (${named(about)})` : kind(step) };
+      return { ...step, name: placed(typeof about === 'string' ? `${plain(step)} (${named(about)})` : plain(step), step) };
     });
 }
 
 /**
- * AgentFootprint's own counts of time, size and money, and its own call ids. They follow from a change and never cause one,
+ * AgentFootprint's own counts of time, size and money, and its own ids of calls and of the agents inside a whole flowchart. They follow from a change and never cause one,
  * and two runs can agree on a size by chance, so running twice does not always show it as noise. Only its own fields: what
  * a tool returns lies deeper, under `result`, and a `latencyMs` in there is a value like any other. `actual`, `overflowBy` and
  * `projected`, in the steps that report a limit, are not among them and are still compared.
  */
 const bookkeeping =
-  /^(\w*(Ms|Chars|Tokens)|(cumulative\.)?(tokensInput|tokensOutput|estimatedUsd)|usage\..+|budget\..+|sourceBreakdown\..+\.chars|(history\[\d+\]\.(toolCalls\[\d+\]\.)?)?(callOccurrenceKey(\[\d+\])?|toolCallId))$/;
+  /^(\w*(Ms|Chars|Tokens)|(cumulative\.)?(tokensInput|tokensOutput|estimatedUsd)|usage\..+|budget\..+|sourceBreakdown\..+\.chars|subagentRunId|(history\[\d+\]\.(toolCalls\[\d+\]\.)?)?(callOccurrenceKey(\[\d+\])?|toolCallId))$/;
 
 /**
  * What a thought leaves behind in other steps:

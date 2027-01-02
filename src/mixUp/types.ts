@@ -35,11 +35,17 @@ export interface WithMixUps {
   readonly mixUps?: readonly MixUp[];
 }
 
-/** What is known of how an agent was built: for each part of a file its fields, and what stands there. A part that is missing is not known, as after a crash. */
+/** What is known of how an agent or a whole flowchart was built: for each part of a file its fields, and what stands there. A part that is missing is not known, as after a crash. */
 export type SetUp = Readonly<Partial<Record<Part, ReadonlyMap<string, string>>>>;
 /** In this order the first difference is looked for, the most telling part first. */
 export const parts = ['start', 'first call', 'steps', 'limit', 'made with'] as const;
-export type Part = (typeof parts)[number];
+type OfOne = (typeof parts)[number];
+/** Inside a whole flowchart every agent has a part of its own, because one that was not asked this time says nothing about itself. */
+export type Part = OfOne | `${OfOne} in ${string}`;
+/** Where in a whole flowchart something stands. Nothing is added for an agent alone. */
+export const inPlace = <Name extends string>(name: Name, at: string): Name | `${Name} in ${string}` => (at === '' ? name : `${name} in ${at}`);
+/** Is this that part or that field, wherever it stands? */
+export const isCalled = (wanted: string, name: string): boolean => name === wanted || name.startsWith(`${wanted} in `);
 
 /** In place of a field that is not there. Everything else is JSON, so no text of a file can be mistaken for it. */
 export const nothing = 'nothing';

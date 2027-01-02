@@ -58,10 +58,11 @@ describe('the guide', () => {
     // Alone, because its lines stand one below the other.
     await import('../examples/run.js');
     await import('../examples/table.js');
+    await import('../examples/flowcharts.js');
     const printed = log.mock.calls.map(([text]) => String(text)).join('\n');
     log.mockRestore();
-    expect(shown).toHaveLength(4);
+    expect(shown).toHaveLength(5);
     for (const text of shown) expect(printed).toContain(text);
-    // Four whole examples run here. On a busy computer that takes longer than the usual 5 seconds.
+    // Five whole examples run here. On a busy computer that takes longer than the usual 5 seconds.
   }, 60_000);
 });

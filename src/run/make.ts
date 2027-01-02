@@ -26,10 +26,10 @@ const tooMany = 3;
 const runsIn = (kept: readonly Built[], version: string): readonly SavedRun[] => kept.flatMap((one) => { const run = one.version === version ? readRecording(one.file) : 'another version'; return typeof run === 'string' ? [] : [run]; });
 const hasModelAnswered = (file: unknown): boolean => recordingsIn(file).some((one) => (one as { readonly recording?: Recording }).recording?.events.some(({ type }) => type === 'agentfootprint.stream.llm_end') === true);
 
-/** Did this run fail before any model answered? */
+/** Did this run fail before any model answered? Your own steps without a model fail for another reason than a wrong key. */
 function isSilent(file: unknown): boolean {
   const run = readRecording(file);
-  return typeof run !== 'string' && run.failed && !hasModelAnswered(file);
+  return typeof run !== 'string' && run.failed && run.flowchart?.models?.length !== 0 && !hasModelAnswered(file);
 }
 
 /** Makes one run after the other, and saves each before the next begins. It throws when it makes no sense to go on. `known`: every run of these versions that is there already, whatever it was asked. */
@@ -41,9 +41,9 @@ export function makerFor({ versions, savedIn }: Pick<RunSettings, 'versions' | '
 
   async function build({ version, asks }: Wanted): Promise<AgentToAsk> {
     const agent = await Promise.resolve().then(versions[version]).catch((error: unknown) => { throw new InvalidRunError(`${version} could not build its agent: ${whatItSays(error)}`, { cause: error }); });
-    if (typeof (agent as Partial<AgentToAsk> | null)?.run !== 'function') throw new InvalidRunError(`${version} gives back no agent of AgentFootprint, as Agent.create(…).build() makes it`);
+    if (typeof (agent as Partial<AgentToAsk> | null)?.run !== 'function') throw new InvalidRunError(`${version} gives back no agent or flowchart of AgentFootprint, as Agent.create(…).build() or workflow(…) makes it`);
     if (seen.has(agent)) throw new InvalidRunError(`${version} gave back an agent that was asked already, and it remembers that. Build a new one each time: () => buildAgent(rule)`);
-    if (asks.length > 1 && typeof agent.followUp !== 'function') throw new InvalidRunError(`${version} cannot hold a conversation, because its agent has no followUp, and a case has an "after"`);
+    if (asks.length > 1 && typeof agent.followUp !== 'function') throw new InvalidRunError(`${version} cannot hold a conversation, because what it builds has no followUp, and a case has an "after". A single agent has one, and a whole flowchart has none`);
     seen.add(agent);
     return agent;
   }

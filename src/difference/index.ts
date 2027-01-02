@@ -5,7 +5,7 @@
  *
  * A text that holds JSON is compared field by field, unless reading it would lose something. Names out of a file are quoted unless they are plain.
  *
- * Left out by name, because two runs can agree on them by chance: streamed pieces, call ids, and AgentFootprint's own counts of time, size and money. Some counts are still compared, for example `actual`, `overflowBy` and `projected` in the steps that report a limit, and the `bytes` of something the agent stored. A model's thoughts and their traces are left out too, because it decides anew before each call whether to think.
+ * Left out by name, because two runs can agree on them by chance: streamed pieces, ids of calls and runs, and AgentFootprint's own counts of time, size and money. Some counts are still compared, for example `actual`, `overflowBy` and `projected` in the steps that report a limit, and the `bytes` of something the agent stored. A model's thoughts and their traces are left out too, because it decides anew before each call whether to think.
  */
 export { keyIn, named } from './names.js';
 export type { Step } from './steps.js';

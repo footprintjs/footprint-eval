@@ -3,7 +3,7 @@
  * Run it after a build: npm pack --ignore-scripts, then
  * node scripts/tryPackage.mjs <the package> <a folder that is not there yet> [version of agentfootprint] [version of footprintjs]
  */
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
@@ -43,8 +43,15 @@ run(own.resolve('typescript/bin/tsc'), '-p', '.');
 console.log('The types of the examples are right');
 
 const tsx = ['--import', own.resolve('tsx')];
+// AgentFootprint saves what a whole flowchart answered since 22.6.0. With an older one that example must say so, and not judge.
+const [major, minor] = JSON.parse(readFileSync(join(app, 'node_modules/agentfootprint/package.json'), 'utf8')).version.split('.').map(Number);
+const isOlder = major === 22 && minor < 6;
 for (const file of examples.filter((one) => one !== 'dashboard.ts')) {
-  console.log(`${file} ran and wrote ${run(...tsx, join('examples', file)).split('\n').length - 1} lines`);
+  if (isOlder && file === 'flowcharts.ts') {
+    const { status, stderr } = spawnSync(process.execPath, [...tsx, join('examples', file)], { cwd: app, encoding: 'utf8', timeout });
+    if (status === 0 || !stderr.includes('AgentFootprint saves that since 22.6.0')) throw new Error(`${file} does not say which AgentFootprint it needs: ${stderr}`);
+    console.log(`${file} says that it needs a newer AgentFootprint`);
+  } else console.log(`${file} ran and wrote ${run(...tsx, join('examples', file)).split('\n').length - 1} lines`);
 }
 
 // The dashboard serves its page until somebody ends it.

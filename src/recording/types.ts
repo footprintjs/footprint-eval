@@ -24,10 +24,39 @@ export interface SavedRun {
   readonly stoppedEarly: boolean;
   /** Tools that ran and worked, each name once. A refused or failed one is not here. */
   readonly toolsUsed: readonly string[];
+  /** Which flowchart ran, when it was a whole one and not one agent. */
+  readonly flowchart?: Flowchart;
   /** Which versions of AgentFootprint and footprintjs made the file, by name. Absent when the file does not say it. */
   readonly madeWith?: Readonly<Record<string, unknown>>;
   /** The recording itself, for the checks that need all of it. Never written into an evaluation's own record. */
   readonly recording: Recording;
+}
+
+/** A model that is set for an agent or a call inside a flowchart. Not every one of them has to be asked. */
+export interface ModelAt {
+  /** Its place, for example `step-1`, `shop/step-2` or `merge`. A dot when the whole flowchart is this one call. */
+  readonly at: string;
+  readonly model: string;
+  readonly provider?: string;
+  /** Other models that it may take instead. */
+  readonly modelOverrides?: unknown;
+}
+
+/** A `workflow()`, a `graph()`, a flowchart of your own or a single call of a model. What a file hides is absent. */
+export interface Flowchart {
+  readonly id?: string;
+  readonly name?: string;
+  /** Yours, when you gave it one. Otherwise that of AgentFootprint. */
+  readonly version?: string;
+  /** A fingerprint of its steps and how they hang together, and not of what they do. `digestOf` says how it was made, and only two of one kind can be compared. */
+  readonly digest?: string;
+  readonly digestOf?: string;
+  /** In the order of the flowchart. Empty when it has no agent and no call of a model. */
+  readonly models?: readonly ModelAt[];
+  /** From the question to the end. */
+  readonly milliseconds?: number;
+  /** False when it failed or waits for a person. */
+  readonly hasEnded: boolean;
 }
 
 export interface Recording {
@@ -58,4 +87,6 @@ export type RefusedWhy =
   | 'the same run was given twice'
   | 'another run has the same id'
   | 'more than one agent or turn answered'
-  | 'a whole flowchart ran and not one agent, and AgentFootprint does not save yet what it was asked and what it answered in the end';
+  | 'a whole flowchart ran and not one agent, and this file does not say what it answered in the end. AgentFootprint saves that since 22.6.0'
+  | 'the flowchart ended in several places at once, so it gave no one answer'
+  | 'what the flowchart gave back is no text, so there is no answer to judge';

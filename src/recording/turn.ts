@@ -1,4 +1,5 @@
 import { bag, isBag, type Bag } from './bag.js';
+import { flowchartIn } from './outcome.js';
 import type { Recording } from './types.js';
 
 /** Which turn of its conversation a run says it is, and what that is worth. */
@@ -20,8 +21,9 @@ const isNothing = (value: unknown): boolean => Array.isArray(value) && value.len
 /** Only a memory of whole messages stores something in every turn. One of facts, of a summary or of your own may find nothing worth keeping. */
 const storesEveryTurn = ({ type, strategy }: Bag): boolean => type === 'episodic' && strategy !== undefined && strategy !== 'extract';
 
-/** Nothing when the file does not say it. */
+/** Nothing when the file does not say it. What a whole flowchart holds is yours, whatever its names are, and says nothing about a conversation. */
 export function turnOf({ snapshot, events }: Recording): Turn | undefined {
+  if (flowchartIn(events) !== undefined) return undefined;
   const state = bag(bag(snapshot)['sharedState']);
   const { turnNumber: number, honestyLayers } = state;
   if (typeof number !== 'number' || !Number.isInteger(number) || number < 1) return undefined;

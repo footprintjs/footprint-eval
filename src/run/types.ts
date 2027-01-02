@@ -1,7 +1,7 @@
 import type { Case } from '../expectation/index.js';
 import type { Prices } from '../numbers/index.js';
 
-/** An agent of AgentFootprint. Only a case with `after` needs `followUp`. */
+/** An agent of AgentFootprint, or a whole flowchart such as `workflow()` or `graph()`. Only a case with `after` needs `followUp`, and only an agent has it. */
 export interface AgentToAsk {
   run(input: { message: string; identity?: { conversationId: string } }): Promise<unknown>;
   followUp?(message: string): Promise<unknown>;
@@ -10,7 +10,7 @@ export interface AgentToAsk {
 /** What to ask, whom, and how often. */
 export interface RunSettings<Name extends string = string> {
   readonly cases: readonly Case[];
-  /** For each version a function that builds a new agent. It is called once for every run. */
+  /** For each version a function that builds a new agent or a new flowchart. It is called once for every run. */
   readonly versions: Readonly<Record<Name, () => AgentToAsk | Promise<AgentToAsk>>>;
   /** How often every version is asked every question. */
   readonly times: number;

@@ -3,12 +3,13 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { Agent, LLMCall, askHuman, defineTool } from 'agentfootprint';
+import { Agent, askHuman, defineTool } from 'agentfootprint';
 import { InMemoryStore, MEMORY_STRATEGIES, MEMORY_TYPES, defineMemory } from 'agentfootprint/memory';
 import { mock, type LLMRequest } from 'agentfootprint/providers';
 import { conversationRedaction } from 'agentfootprint/security';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { agentThat, callThat, inARow, net, ownSteps } from '../../test/support/wholeFlowcharts.js';
 import { compareVersions, evaluate, type Case } from '../index.js';
 import { recordingsIn } from '../recording/index.js';
 import { InvalidRunError, runCases, type RunSettings } from './index.js';
@@ -126,8 +127,8 @@ describe('it stops', () => {
     await expect(run({ old: () => one })).rejects.toThrow('old gave back an agent that was asked already');
   });
   it('when a version cannot be judged at all', async () => {
-    const call = () => LLMCall.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, reply: 'x' }), model: 'm' }).system('x').build();
-    await expect(run({ old: () => agent(), chart: call } as never)).rejects.toThrow('The runs of chart cannot be judged: a whole flowchart ran');
+    await expect(run({ old: () => agent(), net: () => net({ a: agentThat('x'), b: agentThat('y') }) })).rejects.toThrow('The runs of net cannot be judged: the flowchart ended in several places at once, so it gave no one answer. So this one was not saved');
+    expect(await readdir(join(savedIn, 'net')).catch(() => [])).toEqual([]);
   });
   it.each<[string, readonly string[] | undefined]>([['one question', undefined], ['a conversation', ['My number is 5551234']]])('when an agent hides what it was asked, after one run and before that is saved anywhere: %s', async (_, after) => {
     const hides = () => Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, reply: 'x' }), model: 'm', redact: conversationRedaction() } as never).system('x').build();
@@ -146,8 +147,8 @@ describe('it stops', () => {
     expect(await run({ old: later }, { times: 2, savedIn: join(savedIn, 'other') })).toMatchObject({ made: 6, failed: 6 });
   });
   it.each<[string, object, string]>([
-    ['no agent', { old: () => ({}) }, 'old gives back no agent of AgentFootprint'],
-    ['nothing', { old: () => undefined }, 'old gives back no agent of AgentFootprint'],
+    ['no agent', { old: () => ({}) }, 'old gives back no agent or flowchart of AgentFootprint'],
+    ['nothing', { old: () => undefined }, 'old gives back no agent or flowchart of AgentFootprint'],
   ])('when a version gives back %s', async (_, versions, why) => { await expect(run(versions as never)).rejects.toThrow(why); });
 });
 
@@ -186,8 +187,7 @@ describe('a question with others before it', () => {
     expect(new Set(names.flat()).size).toBe(2);
   });
   it('is refused for something that holds no conversation', async () => {
-    const call = () => LLMCall.create({ provider: mock({ reply: 'x' }), model: 'm' }).system('x').build();
-    await expect(run({ old: call } as never, { cases: later })).rejects.toThrow('old cannot hold a conversation, because its agent has no followUp, and a case has an "after"');
+    await expect(run({ old: () => inARow(callThat('x')) }, { cases: later })).rejects.toThrow('old cannot hold a conversation, because what it builds has no followUp, and a case has an "after". A single agent has one, and a whole flowchart has none');
   });
   it('counts as failed when the agent failed before it came to that question', async () => {
     const second: Answer = (asked) => (asked.length === 2 ? breaks(asked) : counts(asked));
@@ -232,4 +232,24 @@ it.each<[Partial<RunSettings>, string]>([
   const refused = run({ old: () => agent() }, wrong as never);
   await expect(refused).rejects.toThrow(InvalidRunError);
   await expect(refused).rejects.toThrow(why);
+});
+
+describe('a whole flowchart', () => {
+  const row = (says = 'Yes: one, two, three', system?: string) => () => inARow(agentThat('First.', { ...(system !== undefined && { system }) }), callThat(says));
+  it('is asked like an agent, and its runs are kept and gone on with', async () => {
+    const versions = { old: row('No.'), new: row() };
+    const { runs, ...result } = await run(versions, { times: 2 });
+    expect(result).toMatchObject({ made: 12, failed: 0 });
+    expect(await resultsOf(runs.new)).toEqual([['not tested', 2], ['not tested', 2], ['not tested', 2]]);
+    expect(await run(versions, { times: 3, goOn: true })).toMatchObject({ made: 6, found: 12 });
+  });
+  it('is not mixed with runs of another build, also when only an agent inside it changed', async () => {
+    await run({ old: row() }, { times: 1 });
+    await expect(run({ old: row(undefined, 'Be long.') }, { times: 2, goOn: true })).rejects.toThrow('old is built otherwise than in the 3 runs that are there already: systemText in step-1 is "Be long." now, and was "Be short."');
+  });
+  it('without a model that always fails is no wrong key: every run is made, and counts as wrong', async () => {
+    const { runs, ...result } = await run({ old: () => ownSteps('') }, { times: 2 });
+    expect(result).toMatchObject({ made: 6, failed: 6 });
+    expect(await resultsOf(runs.old)).toEqual([['wrong', 2], ['wrong', 2], ['wrong', 2]]);
+  });
 });

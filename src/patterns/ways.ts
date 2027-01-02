@@ -25,7 +25,7 @@ export const noTool = 'no tool';
 /** The tools of one run in order. Tools asked for together are one step: the model had seen no result of either, so their order says nothing. */
 export function wayOf(calls: readonly ToolCall[]): string {
   const steps = new Map<number, string[]>();
-  for (const { tool, end, reply } of calls) steps.set(reply, [...(steps.get(reply) ?? []), `${named(tool)}${end === 'worked' ? '' : ` (${end})`}`]);
+  for (const { tool, end, reply, at } of calls) steps.set(reply, [...(steps.get(reply) ?? []), `${named(tool)}${at === undefined ? '' : ` in ${named(at)}`}${end === 'worked' ? '' : ` (${end})`}`]);
   return calls.length === 0 ? noTool : [...steps.values()].map((tools) => tools.sort().join(' + ')).join(', ');
 }
 
