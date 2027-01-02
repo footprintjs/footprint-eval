@@ -1,4 +1,4 @@
-import { clearShift, wayOf } from '../chance/index.js';
+import { clearShift, wayOf, type Numbered } from '../chance/index.js';
 import type { CaseResult } from '../judge/index.js';
 import type { NumberKind, Strategy } from '../strategy/index.js';
 import { byQuestion, counting, usualOf, type Question } from './byQuestion.js';
@@ -27,6 +27,15 @@ interface Asked {
 const isSame = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
 const wayFrom = (before: number, after: number): 'more' | 'less' | 'same' => (isSame(before, after) ? 'same' : after > before ? 'more' : 'less');
 
+/** In how many questions it went this way. */
+const countWay = (questions: readonly Numbered[], way: 'more' | 'less'): number => questions.filter((one) => wayOf(one) === way).length;
+
+/** The way that luck would rarely go. Not when more questions went the other way: one whose numbers lie near zero counts a lot, and must not speak for all of them. */
+function clearWay(questions: readonly Numbered[], among: number): 'more' | 'less' | undefined {
+  const way = clearShift(questions, among);
+  return way === undefined || countWay(questions, way) < countWay(questions, way === 'more' ? 'less' : 'more') ? undefined : way;
+}
+
 /** The same question, if every run without the number had gone against this way. */
 function against({ before, after }: Asked, way: 'more' | 'less') {
   const far = way === 'more' ? Number.MAX_VALUE : -Number.MAX_VALUE;
@@ -42,14 +51,14 @@ function changeOf(kind: NumberKind & { readonly name: string }, before: readonly
   const all = new Set([...first.keys(), ...now.keys()]).size;
   const [old, late] = [usualOf(told.map((one) => one.before)), usualOf(told.map((one) => one.after))];
   // Clear is what the questions say, each compared with itself. Without that, only the averages can say which is higher.
-  const clear = clearShift(told, among);
+  const clear = clearWay(told, among);
   const change = clear ?? wayFrom(old, late);
   const shown = { ...kind, before: old, after: late, change, ...(all > told.length && { leftOut: all - told.length }) };
   if (change === 'same') return shown;
   // A question of which neither version has the number says nothing, not even against it.
   const open = asked.filter((one) => one.before.values.length + one.after.values.length > 0);
-  const holds = clear !== undefined && clearShift(open.map((one) => against(one, clear)), among) === clear;
-  return { ...shown, questions: { thisWay: told.filter((one) => wayOf(one) === change).length, of: all }, mayBeChance: !holds };
+  const holds = clear !== undefined && clearWay(open.map((one) => against(one, clear)), among) === clear;
+  return { ...shown, questions: { thisWay: countWay(told, change), of: all }, mayBeChance: !holds };
 }
 
 /** What the new version has more or less of, for every strategy that counts something. `beside`: how many other numbers are compared at the same time. */

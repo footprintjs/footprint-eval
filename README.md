@@ -193,7 +193,7 @@ The report shows what is usual, how far it goes, on how many runs that rests, an
 - **It changes no verdict, and no result.** In `mayRelease` only the verdict counts. When there is no good or bad, give back `'cannot tell'` beside the number.
 - **A run without the number is "not known"**, never 0. That is so when you leave it out, when it is not a finite number, and when the run has no answer to look at. In a comparison each of those runs is taken as if it had gone against the change. So a version that crashes in its bad runs does not look better.
 - **Every question counts the same.** The average is taken for each question first. A comparison leaves out questions of which a version has no number, and says how many.
-- **The same check for luck** as for time and tokens, and all numbers that are compared share the one time in 20. So the more you compare, the clearer a difference must be.
+- **The same check for luck** as for time and tokens, and all numbers that are compared share the one time in 20. So the more you compare, the clearer a difference must be. Nothing is called clear when more questions went the other way.
 - `number` in the strategy is only for the words of the report. Without `better` it says "higher" and "lower".
 
 In the data it stands in `ownNumbers`, of each version and of the comparison. The dashboard does not show it yet. `npx tsx examples/ownNumber.ts` shows the whole way, for free.
