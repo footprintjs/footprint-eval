@@ -17,12 +17,15 @@ export interface Plan {
   readonly cases: readonly Question[];
 }
 
-const isPlan = (value: unknown): value is Plan => isBag(value) && value['format'] === FORMAT && Array.isArray(value['cases']);
+const isText = (value: unknown): value is string => typeof value === 'string';
+const isQuestion = (value: unknown): value is Question => isBag(value) && isText(value['id']) && isText(value['question']) && (value['after'] === undefined || (Array.isArray(value['after']) && value['after'].every(isText)));
+const isPlan = (value: unknown): value is Plan => isBag(value) && value['format'] === FORMAT && Array.isArray(value['cases']) && value['cases'].every(isQuestion);
 
 /** Reads the plan of a folder. Nothing when it has none. */
 export async function readPlan(savedIn: string): Promise<Plan | undefined> {
-  const plan = await readJson(join(savedIn, PLAN));
-  if (plan !== undefined && !isPlan(plan)) throw new InvalidRunError(`${join(savedIn, PLAN)} is not what this version of footprint-eval writes. Take another folder`);
+  const path = join(savedIn, PLAN);
+  const plan = await readJson(path).catch((error: unknown) => { if (error instanceof InvalidRunError) return 'damaged'; throw error; });
+  if (plan !== undefined && !isPlan(plan)) throw new InvalidRunError(`${path} is damaged, or another version of footprint-eval wrote it. Delete it and start again with goOn: true. Every run says itself what it was asked`);
   return plan;
 }
 

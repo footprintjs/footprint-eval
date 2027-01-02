@@ -4,7 +4,7 @@ import type { Wanted } from './types.js';
 
 export interface RunParts {
   /** Looks into the folder. It says what is missing there, or why nothing may be made. */
-  readonly look: () => { readonly missing: readonly Wanted[] } | { readonly whyNot: string };
+  readonly look: () => Promise<{ readonly missing: readonly Wanted[] } | { readonly whyNot: string }>;
   /** Says how many runs there will be, and writes down the questions. */
   readonly begin: () => Promise<void>;
   /** Makes one run and saves it, if there is money for it and nothing stands in the way. */
@@ -26,8 +26,8 @@ export const oneRun = (make: RunParts['make']) => (wanted: Wanted) =>
 export function runsChart({ look, begin, make, end }: RunParts, toMake = 1) {
   return flowChart<State>(
     'Look into the folder',
-    (scope) => {
-      const seen = look();
+    async (scope) => {
+      const seen = await look();
       scope.missing = 'missing' in seen ? seen.missing : [];
       scope.mayStart = 'missing' in seen;
       if ('whyNot' in seen) scope.whyNot = seen.whyNot;
