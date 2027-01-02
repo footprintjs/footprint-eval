@@ -10,7 +10,7 @@ Numbers and dates in the system text, and the version of AgentFootprint, can cha
 
 It finds a mix-up of files, and not a wrong name. What a tool does inside is in no file, and neither is what you meant by a name that you gave.
 
-Uses [`difference`](../difference), [`recording`](../recording). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`release`](../release), [`report`](../report), [`run`](../run).
+Uses [`difference`](../difference), [`recording`](../recording). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`release`](../release), [`report`](../report), [`run`](../run), [`table`](../table).
 
 ## What it offers
 

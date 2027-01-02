@@ -463,6 +463,41 @@ fixed       bank (0 of 5 right before, 5 of 5 now): first difference at step 1 o
 
 The old rule always takes the newest note, so the agent gives every question the same answer. One of them happens to be right, and that shows nothing: it is "not tested".
 
+### More than two versions in one table
+
+Two models times two rules are four versions. `compareMany` puts any number of them side by side, for example the `runs` that `runCases` gives back:
+
+```ts
+import { compareMany, tableText } from 'footprint-eval';
+
+const table = await compareMany({ cases, versions: runs }); // runs: { 'small, old rule': [...], 'small, new rule': [...], ... }
+console.log(tableText(table));
+```
+
+`npx tsx examples/table.ts` does it with two pretended models, for free:
+
+```text
+3 questions, 4 versions. How many runs were right:
+                   small, old rule   small, new rule   large, old rule   large, new rule
+sent               0 of 6            0 of 6            0 of 6            6 of 6 fixed
+bank               0 of 6            0 of 6            0 of 6            6 of 6 fixed
+parking            6 not tested      6 of 6            6 not tested      6 of 6
+right every time   0 of 3            1 of 3            0 of 3            3 of 3
+"fixed" and "broke" are against "small, old rule". All 9 comparisons share one time in 20: luck alone makes even one such difference in the whole table less often than that, except where "may be chance" stands.
+"right every time" counts the questions of which every run was right. The more runs, the harder that is, and it is not checked for luck.
+```
+
+Here neither the larger model nor the new rule helps alone with the first two questions. Only both together do.
+
+- **Each version is compared with one of them**, the first unless you name another: `against: 'large, old rule'`. Names that are whole numbers come first in JavaScript, whatever order you wrote them in, so name the one you mean.
+- **The more there is in the table, the clearer a difference must be.** One time in 20 is shared by all comparisons, which are the questions times all versions but the one they are compared with. So a difference can be "may be chance" here, and clear in `compareVersions`, which looks at each question alone. When there are too few runs to show anything, the table says how many it takes.
+- **Without "fixed" or "broke"** a version is right as often as the one it is compared with, or one of the two has no run that shows anything.
+- **The last row is strict, and no comparison.** One wrong run loses the whole question, and so does a run that shows nothing. A version with 30 runs loses more than one with 2. So compare it only between versions with as many runs, and go by "fixed" and "broke".
+- **Mixed up files** are named here too, and any two versions that describe the same set-up.
+- **It counts right answers only.** Use `compareVersions` with two of them to see where a difference started, and for honesty, your own strategies, time and tokens.
+
+The same table as plain data is what `compareMany` gives back: `cases` are the rows, each with one of `cells` for every version.
+
 ### Was it the version you meant?
 
 One file of the old version among those of the new one makes the whole comparison wrong. Every run writes down how its agent was built, so footprint-eval looks:
@@ -576,6 +611,7 @@ The evaluation, the comparison, the release check, the AI judge, the count of wh
 | [`run`](src/run) | Asks every version every question, as often as you say, and saves each run as a file. |
 | [`running`](src/running) | Runs one footprintjs flowchart, and gives back what it ended with and its story, one sentence for every step. |
 | [`strategy`](src/strategy) | One way to judge a run that you bring yourself: a fixed rule, an AI judge, or a list of a person's verdicts. |
+| [`table`](src/table) | Many versions of an agent in one table: the questions are the rows, the versions are the columns, and every cell says how many runs were right. |
 | [`talk`](src/talk) | Somebody talks to your agent, turn by turn, and every turn is saved as a run. |
 | [`wording`](src/wording) | Does a text contain this phrase or number? |
 

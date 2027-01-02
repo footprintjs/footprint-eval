@@ -8,7 +8,7 @@ It takes the right and wrong runs of two versions and asks how often luck alone 
 
 For numbers such as seconds it asks something else: how many runs of the new version lie in the higher half of their own question? A question is only compared with itself, so a slow question does not look like a slow version.
 
-Uses no other folder. Used by [`compare`](../compare), [`numbers`](../numbers), [`ownNumbers`](../ownNumbers), [`release`](../release), [`run`](../run).
+Uses no other folder. Used by [`compare`](../compare), [`numbers`](../numbers), [`ownNumbers`](../ownNumbers), [`release`](../release), [`run`](../run), [`table`](../table).
 
 ## What it offers
 

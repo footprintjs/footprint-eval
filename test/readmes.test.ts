@@ -57,10 +57,11 @@ describe('the guide', () => {
     await Promise.all([import('../examples/patterns.js'), import('../examples/compare.js')]);
     // Alone, because its lines stand one below the other.
     await import('../examples/run.js');
+    await import('../examples/table.js');
     const printed = log.mock.calls.map(([text]) => String(text)).join('\n');
     log.mockRestore();
-    expect(shown).toHaveLength(3);
+    expect(shown).toHaveLength(4);
     for (const text of shown) expect(printed).toContain(text);
-    // Three whole examples run here. On a busy computer that takes longer than the usual 5 seconds.
+    // Four whole examples run here. On a busy computer that takes longer than the usual 5 seconds.
   }, 60_000);
 });

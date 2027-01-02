@@ -6,7 +6,7 @@ What happened to one case between two versions: it broke, it was fixed, or neith
 
 Shares are compared, not the worst run, so more runs on one side do not make a version look worse. The comparison and the dashboard both go by this one table, so they never call different cases broken.
 
-Uses [`judge`](../judge). Used by [`compare`](../compare), [`dashboard`](../dashboard).
+Uses [`judge`](../judge). Used by [`compare`](../compare), [`dashboard`](../dashboard), [`table`](../table).
 
 ## What it offers
 

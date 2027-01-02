@@ -33,6 +33,6 @@ function rule(name: string, score: (note: Note, question: string) => number): Me
 export const newest = rule('newest', ({ day }) => day);
 export const sameWords = rule('same-words', ({ text }, question) => shared(text, question));
 
-/** A pretended model that can only read out the note it was given. */
-const provider = mock({ thinkingMs: 0, chunkDelayMs: 0, respond: (request) => notes.find(({ text }) => JSON.stringify(request).includes(text))?.text ?? 'I do not know.' });
-export const buildAgent = (memory: MemoryDefinition) => Agent.create({ provider, model: 'pretended' }).system('You answer for the shop.').memory(memory).build();
+/** A pretended model that can only read out the note it was given. The small one stops after four words. */
+const provider = (words: number) => mock({ thinkingMs: 0, chunkDelayMs: 0, respond: (request) => notes.find(({ text }) => JSON.stringify(request).includes(text))?.text.split(' ').slice(0, words).join(' ') ?? 'I do not know.' });
+export const buildAgent = (memory: MemoryDefinition, model: 'large' | 'small' = 'large') => Agent.create({ provider: provider(model === 'small' ? 4 : 100), model: `pretended-${model}` }).system('You answer for the shop.').memory(memory).build();

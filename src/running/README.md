@@ -4,7 +4,7 @@
 
 Runs one footprintjs flowchart, and gives back what it ended with and its story, one sentence for every step.
 
-Uses no other folder. Used by [`aiJudge`](../aiJudge), [`facade`](../facade), [`patterns`](../patterns), [`people`](../people), [`release`](../release), [`run`](../run), [`talk`](../talk).
+Uses no other folder. Used by [`aiJudge`](../aiJudge), [`facade`](../facade), [`patterns`](../patterns), [`people`](../people), [`release`](../release), [`run`](../run), [`table`](../table), [`talk`](../talk).
 
 ## What it offers
 
