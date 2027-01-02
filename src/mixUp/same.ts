@@ -1,19 +1,47 @@
-import { isWeak, known, type Files, type Pair } from './fields.js';
+import { isWeak, known, type Files } from './fields.js';
+import { placesIn, type Pair, type Side } from './pairs.js';
 import { isHidden, type SameSetUp } from './types.js';
 import { majorityOf } from './usual.js';
 
-/**
- * Do both versions describe one and the same set-up? Only when no file of either says anything else.
- * `settled`: in how many other fields the two agree already, question by question.
- * A field that changes from file to file in both versions, or is hidden, is not known. One that stands still in one version and changes in the other is a difference.
- */
-export function sameSetUpIn(pairs: readonly Pair[], settled: number, versions: readonly Files[]): SameSetUp | undefined {
-  const both = pairs.map((pair) => ({ pair, mine: known(pair.mine), theirs: known(pair.theirs) })).filter(({ mine, theirs }) => mine.length > 0 && theirs.length > 0);
-  const open = new Set(versions.flatMap(({ setUps }) => setUps.flatMap((setUp) => Object.values(setUp).flatMap((fields) => [...fields].filter(([, value]) => isHidden(value)).map(([path]) => path)))));
-  for (const { pair, mine, theirs } of both) {
-    if (new Set([...mine, ...theirs]).size === 1) continue;
-    if (!isWeak(pair) && (majorityOf(mine) !== undefined || majorityOf(theirs) !== undefined)) return undefined;
-    open.add(pair.path);
-  }
-  return both.length + settled === 0 ? undefined : { notCompared: [...open] };
+type Compared = 'same' | 'different' | 'not known';
+
+/** One field, in files that can be compared. A text that changes from file to file in both versions is not known. A model that does is a difference. */
+function comparedIn(pair: Pair): Compared {
+  const [mine, theirs] = [known(pair.mine.said), known(pair.theirs.said)];
+  if (mine.length === 0 || theirs.length === 0) return 'not known';
+  if (new Set([...mine, ...theirs]).size === 1) return 'same';
+  if (isWeak(pair)) return 'not known';
+  return pair.question !== undefined && majorityOf(mine) === undefined && majorityOf(theirs) === undefined ? 'not known' : 'different';
+}
+
+/** Is this said only to a question that the other version was not asked, and is it what that version says to others? Then nothing is open. */
+function isSaidElsewhere({ path, mine, theirs }: Pair, pairs: readonly Pair[]): boolean {
+  const [one, other] = mine.at.length === 0 ? [theirs, 'mine' as const] : [mine, 'theirs' as const];
+  if ((mine.at.length === 0) === (theirs.at.length === 0)) return false;
+  const there = new Set<string | undefined>(pairs.filter((pair) => pair.path === path).flatMap((pair) => known(pair[other].said)));
+  return one.said.every((value) => there.has(value));
+}
+
+/** Do both versions describe one and the same set-up? Only when no file of either says anything else. What is not known is named. */
+export function sameSetUpIn(pairs: readonly Pair[], versions: readonly Files[]): SameSetUp | undefined {
+  const all = pairs.map((pair) => ({ pair, is: comparedIn(pair) }));
+  if (all.some(({ is }) => is === 'different') || !all.some(({ pair, is }) => is === 'same' && !isWeak(pair))) return undefined;
+  const hidden = versions.flatMap(({ setUps }) => setUps.flatMap((setUp) => Object.values(setUp).flatMap((fields) => [...fields].filter(([, value]) => isHidden(value)).map(([path]) => path))));
+  const open = all.filter(({ pair, is }) => is === 'not known' && !isSaidElsewhere(pair, pairs)).map(({ pair }) => pair.path);
+  return { notCompared: [...new Set([...hidden, ...open])] };
+}
+
+/** The questions for which both versions describe the same set-up, when for another question they clearly do not. Nobody can tell whether the change is only meant for some questions, or whether these are files of one version. */
+export function sameOnlyFor(pairs: readonly Pair[], mine: Files, theirs: Files): readonly string[] {
+  const strong = pairs.filter((pair) => !isWeak(pair));
+  const isApart = (pair: Pair): boolean => { const [one, other] = [majorityOf(known(pair.mine.said)), majorityOf(known(pair.theirs.said))]; return one !== undefined && other !== undefined && one !== other; };
+  // A model that is another one in all files is another one for every question.
+  if (strong.some((pair) => pair.question === undefined && comparedIn(pair) === 'different' && !known(pair.mine.said).some((value) => pair.theirs.said.includes(value)))) return [];
+  const [here, there] = [placesIn(mine), placesIn(theirs)];
+  const only = ({ said }: Side, at: readonly number[]): Side => ({ at, said: at.map((one) => said[one]) });
+  const shared = [...here.keys()].filter((question) => there.has(question)).map((question) => {
+    const some = strong.flatMap((pair): readonly Pair[] => (pair.question === undefined ? [{ ...pair, question, mine: only(pair.mine, here.get(question)!), theirs: only(pair.theirs, there.get(question)!) }] : pair.question === question ? [pair] : []));
+    return { question, isSame: some.length > 0 && some.every((pair) => comparedIn(pair) === 'same'), isApart: some.some(isApart) };
+  });
+  return shared.some((one) => one.isApart) ? shared.filter(({ isSame }) => isSame).map(({ question }) => question) : [];
 }

@@ -71,6 +71,55 @@ describe('one old file among the new ones', () => {
       [await built(today, [['north', 3, 1], ['south', 3, 1], ['north', 2, 2], ['south', 2, 2]]), await built(today, [['north', 5, 2], ['south', 5, 2]])],
     ]) expect((await mayRelease(await compareVersions({ cases, before: before!, after: after! }))).why).toEqual([]);
   });
+  describe('when the text fits the question', () => {
+    /** One file for each: the question, the model and the system text. */
+    const files = (many: readonly (readonly [id: 'north' | 'south', model: 'a' | 'b', text: string])[]) => Promise.all(many.map(([id, model, text]) => {
+      const { question } = cases.find((one) => one.id === id)!;
+      return saved(Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, reply: facts[question]! }), model }).system(text).build(), question);
+    }));
+    type One = Parameters<typeof files>[0][number];
+    const five = (...one: One): readonly One[] => Array.from({ length: 5 }, () => one);
+    const look = async (before: readonly One[], after: readonly One[]) => {
+      const changes = await compareVersions({ cases, before: await files(before), after: await files(after) });
+      const { isOk, why, notes } = await mayRelease(changes);
+      return { isOk, why, notes, text: changesText(changes), same: changes.sameSetUp };
+    };
+    const guess = [...five('north', 'a', 'Guess. North.'), ...five('south', 'a', 'Guess. South.')];
+    const see = [...five('north', 'a', 'Look. North.'), ...five('south', 'a', 'Look. South.')];
+
+    it('an old file is named beside the files of its question, and stops the release', async () => {
+      const { isOk, why, text, same } = await look(guess, [...see.slice(0, 9), guess[9]!]);
+      expect([isOk, same, why]).toEqual([false, undefined, [expect.stringContaining('1 of 10 files of the new version has the set-up of the old version: systemText is "Guess. South." there and "Look. South." in the others (file 10).')]]);
+      expect(text).toMatch(/south .*1 of 5 runs of the new version has another set-up/);
+    });
+    it('a prompt that was changed for every question is another set-up', async () => expect(await look(guess, see)).toMatchObject({ isOk: true, why: [], notes: [], same: undefined }));
+    it('a question with old files only is named, and not taken for an old version, because the change may be meant for the others', async () => {
+      const { isOk, same, notes } = await look(guess, [...see.slice(0, 5), ...guess.slice(5)]);
+      expect([isOk, same]).toEqual([true, { notCompared: [], onlyFor: ['south'] }]);
+      expect(notes).toEqual([expect.stringMatching(/^For south both versions describe the same set-up, and for other questions they do not\./)]);
+    });
+    it('also when the model was changed too', async () => {
+      const now = see.map(([id, , text]): One => [id, 'b', text]);
+      for (const at of [4, 9]) expect((await look(guess, [...now.slice(0, at), guess[at]!, ...now.slice(at + 1)])).why).toEqual([expect.stringMatching(new RegExp(`the set-up of the old version: llm\\.model is "a" there and "b" in the others \\(file ${String(at + 1)}\\)\\. Also different: .*systemText`))]);
+    });
+    it('old files of one question beside new ones of a question that is new', async () => {
+      const { why, same } = await look(guess.slice(5), [...guess.slice(5), ...see.slice(0, 5).map(([id, , text]): One => [id, 'b', text])]);
+      expect([why.filter((one) => one.includes('5 of 10 files of the new version have the set-up of the old version: llm.model')).length, same]).toEqual([1, undefined]);
+    });
+    it('swapped files are not called the same set-up', async () => {
+      const [one, other] = [[guess[0]!, see[0]!, guess[5]!, see[5]!].map(([id, , text], at): One => [id, at % 2 === 0 ? 'a' : 'b', text]), [see[0]!, guess[0]!, see[5]!, guess[5]!].map(([id, , text], at): One => [id, at % 2 === 0 ? 'b' : 'a', text])];
+      expect((await look(one, other)).same).toBeUndefined();
+      expect((await look([one[0]!, one[3]!], [other[0]!, other[3]!])).same).toBeUndefined();
+    });
+    it('a greeting that changes by itself in both versions does not stop a release', async () => {
+      const greets = (mornings: number): readonly One[] => Array.from({ length: 10 }, (_, at): One => [at % 2 === 0 ? 'north' : 'south', 'a', at < mornings ? 'Good morning.' : 'Good evening.']);
+      expect((await look(greets(6), greets(4))).why).toEqual([]);
+    });
+    it('nine old files and one of another kind stop it, because the nine are of the old version', async () => {
+      const { why } = await look(guess, [...guess.slice(0, 9), ['south', 'b', 'Guess. South.']]);
+      expect(why).toEqual([expect.stringContaining('1 of 10 files of the new version differs from the old version, and the others do not: llm.model is "b" there and "a" in the others (file 10).')]);
+    });
+  });
   it('is named when one version is judged alone, in the report and on the page', async () => {
     const evaluation = await evaluate({ cases, runs: mixed });
     const text = evaluationText(evaluation);

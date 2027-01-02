@@ -70,10 +70,22 @@ describe('between two versions', () => {
     const asked = (id: string, first: string) => ({ ...run(id, 'a', 'm', { for: first }), before: [{ question: first }] });
     expect(mixUpsBetween({ runs: [asked('1', 'x'), asked('2', 'y')], refused: [] }, { runs: [asked('3', 'y'), asked('4', 'x')], refused: [] }, none).sameSetUp).toEqual({ notCompared: [] });
   });
+  describe('with a system text', () => {
+    const told = (id: string, question: string, system: string): SavedRun => ({ ...run(id, 'a', 'm', {}, question), recording: { events: [{ type: 'agentfootprint.context.injected', payload: { slot: 'system-prompt', source: 'base', rawContent: system } }, { type: 'agentfootprint.stream.llm_start', payload: {} }] } });
+    const all = (name: string, asked: string, system: (question: string, at: number) => string) => ({ runs: [...asked].map((question, at) => told(name + String(at), question, system(question, at))), refused: [] });
+    it('does not compare a file with those of other questions, when questions were asked more than once', () =>
+      expect(mixUpsBetween(all('old', 'nnns', (q) => `Guess ${q}`), all('new', 'nnns', (q) => `Look ${q}`), none)).toEqual({ before: [], after: [] }));
+    it('but does so when each was asked once', () =>
+      expect(mixUpsBetween(all('old', 'nsew', () => 'Guess'), all('new', 'nsew', (_, at) => (at === 2 ? 'Think' : 'Look')), none).after).toEqual([expect.objectContaining({ at: [2], field: 'systemText', here: '"Think"', others: '"Look"' })]));
+  });
+  it('says of a question with old files only that they are in the wrong place, and not that both versions are the same there', () => {
+    const asked = (name: string, models: string) => ({ runs: [...models].map((model, at) => run(name + String(at), model, 'm', {}, 'nnss'[at])), refused: [] });
+    const cases = [{ id: 'north', runs: [{ runId: 'new0' }] }];
+    const { after, sameSetUp } = mixUpsBetween(asked('old', 'aaaa'), asked('new', 'aabb'), { before: [], after: cases });
+    expect([after.map(({ at, otherVersion }) => [at, otherVersion]), sameSetUp]).toEqual([[[[0, 1], 'these']], undefined]);
+  });
   it('says when both describe the same, and what it could not compare', () => {
     expect(mixUpsBetween(files('old', ['a', 'a']), files('new', ['a', 'a', 'a']), none)).toEqual({ before: [], after: [], sameSetUp: { notCompared: [] } });
-    const daily = (name: string) => ({ runs: ['1', '2', '3'].map((at) => run(name + at, 'a', 'm', { at: name + at })), refused: [] });
-    expect(mixUpsBetween(daily('old'), daily('new'), none).sameSetUp).toEqual({ notCompared: ['at'] });
     const hides = { runs: [run('1', 'a', '[REDACTED]'), run('2', 'a', '[REDACTED]')], refused: [] };
     expect(mixUpsBetween(hides, hides, none).sameSetUp).toEqual({ notCompared: ['memories[0].retrieval'] });
   });
