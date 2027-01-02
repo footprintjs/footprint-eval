@@ -231,7 +231,7 @@ describe('what a column says about a run without a whole answer excuses nothing'
     const why = async (after: readonly unknown[]) => (await mayRelease(await compareVersions({ cases: [known('a')], before, after }), honesty)).why;
     const maybe = [expect.stringContaining('a (may be chance) in honesty')];
     expect(await why(await looked(1))).toEqual(maybe);
-    expect(await why([...(await looked(1)), ...(await looked(1, { content: '', ends: 'limit' }))])).toEqual(maybe);
+    expect(await why([...(await looked(1)), ...(await looked(1, { content: '', ends: 'limit' }))])).toEqual([expect.stringContaining('maxIterations is 10 there and 1 in the others'), ...maybe]);
   });
   it('but an old one hides nothing, because no column could have said anything about it', async () => {
     expect(await asked({ cases: [known('a')], before: { a: ['bad', ''] }, after: { a: ['bad'] } }, { columns })).toMatchObject({ isOk: true, why: [] });

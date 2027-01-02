@@ -74,7 +74,7 @@ Types: [`Release`](mayRelease.ts), [`Asked`](findings.ts), [`Findings`](findings
 - **`moveOf`** ([moves.ts](moves.ts)): Did it get worse?
 - **`movesIn`** ([moves.ts](moves.ts)): Every question in every respect that counts: answers first, then crashes, then the columns that were named.
 - **`notesOn`** ([notes.ts](notes.ts)): What does not stop a release, and should not stay unsaid either.
-- **`areOther`** ([objections.ts](objections.ts)): Files that describe the other version.
+- **`areOther`** ([objections.ts](objections.ts)): Does this version hold files of both?
 - **`objectionsTo`** ([objections.ts](objections.ts)): Goes through everything that was found, and sorts out what speaks against it.
 - **`sentences`** ([sentences.ts](sentences.ts)): Every objection as a sentence.
 - **`isSettled`** ([sides.ts](sides.ts)): Right, wrong, or an answer whose question nobody has answered yet.

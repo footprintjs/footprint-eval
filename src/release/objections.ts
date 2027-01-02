@@ -17,8 +17,8 @@ const named = ({ id, mayBeChance }: Pick<Moved, 'id' | 'mayBeChance'>): string =
 /** A second copy of a run takes nothing away. */
 const notRead = ({ refused }: Verdicts, whose: string): readonly string[] => refused.filter(({ why }) => why !== 'the same run was given twice').map(({ at, why }) => `file ${String(at + 1)}${whose}: ${why}`);
 
-/** Files that describe the other version. Then it is not this version that was judged. */
-export const areOther = ({ isOtherVersion }: MixUp): boolean => isOtherVersion === true;
+/** Does this version hold files of both? Then it is not this version alone that was judged. */
+export const areOther = ({ otherVersion }: MixUp): boolean => otherVersion !== undefined;
 const mixedUp = ({ mixUps = [] }: WithMixUps, whose: string): readonly string[] => mixUps.filter(areOther).map((one) => mixUpLine(one, whose));
 
 /** Questions with an answer that nobody could judge. An unknown answer alone is no objection. A run that broke off is, also beside a wrong one. */

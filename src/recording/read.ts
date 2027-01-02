@@ -28,7 +28,8 @@ export function readRecording(file: unknown): SavedRun | RefusedWhy {
   const of = (type: string): readonly RecordedEvent[] => events.filter((event) => event.type === `agentfootprint.${type}`);
   const [starts, ends] = [of('agent.turn_start'), of('agent.turn_end')];
   const composed = of('composition.enter').some(({ meta }) => (meta?.subflowPath?.length ?? 0) === 0);
-  const alone = of('agent.run_configured').length + starts.length === 0 && of('stream.llm_start').length > 0;
+  // A long run loses its first events. Then nobody knows what started it.
+  const alone = run['droppedEvents'] === 0 && of('agent.run_configured').length + starts.length === 0 && of('stream.llm_start').length > 0;
   if (composed || alone) return wholeFlowchart;
   if (starts.length > 1 || ends.length > 1) return 'more than one agent or turn answered';
   const question = text(bag(starts[0]?.payload)['userPrompt']);
