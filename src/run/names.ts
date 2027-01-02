@@ -15,8 +15,10 @@ export function fileName(name: string): string {
 
 /** Where a run is saved: `runs/old/sent.1.json`. */
 export const pathOf = (savedIn: string, { version, id, nth }: Pick<Wanted, 'version' | 'id' | 'nth'>): string => join(savedIn, fileName(version), `${fileName(id)}.${String(nth)}.json`);
-/** Where a run goes that must not be mixed with the others: `runs/old/set-aside/sent.1.json`. No later run takes its place. */
-export const asidePathOf = (savedIn: string, { version, id, nth }: Pick<Wanted, 'version' | 'id' | 'nth'>, at: number): string => join(savedIn, fileName(version), 'set-aside', `${fileName(id)}.${String(nth)}.${String(at)}.json`);
+/** The folder of a version for runs that must not be mixed with the others. */
+export const ASIDE = 'set-aside';
+/** Where such a run goes: `runs/old/set-aside/sent.1.1798876983925.json`. `at` is the time, so no later run takes its place. */
+export const asidePathOf = (savedIn: string, { version, id, nth }: Pick<Wanted, 'version' | 'id' | 'nth'>, at: number): string => join(savedIn, fileName(version), ASIDE, `${fileName(id)}.${String(nth)}.${String(at)}.json`);
 /** How many runs of a question a folder can hold is not known before, so they are found by their names. */
 export function nthOf(file: string, id: string): number | undefined {
   const [start, end] = [`${fileName(id)}.`, '.json'];
