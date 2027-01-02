@@ -1,6 +1,6 @@
 {
   "name": "footprint-eval",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Judge saved agent runs as right, wrong or not tested, and show where two versions of an agent part ways.",
   "license": "MIT",
   "author": "Sanjay Krishna Anbalagan",
