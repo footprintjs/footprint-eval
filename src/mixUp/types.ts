@@ -12,6 +12,8 @@ export interface MixUp {
   readonly here: string;
   /** What stands there in most of the others, or `different things`. */
   readonly others: string;
+  /** `others` are only those that were asked the same question, because this field may fit the question. */
+  readonly sameQuestion?: true;
   /** Further fields that differ. */
   readonly also: readonly string[];
   /** The cases whose result rests on one of these files. */
@@ -22,7 +24,7 @@ export interface MixUp {
 
 /** Both versions describe the same set-up. */
 export interface SameSetUp {
-  /** Fields of which that is not known: they change from file to file, or with the day, or are hidden, or only one version has them in its files. */
+  /** Fields of which that is not known: they can change by themselves, as with the day, or are hidden, or only one version says something there. */
   readonly notCompared: readonly string[];
   /** The cases for which it is so, when for another one the two clearly differ. Absent when it is so for all. */
   readonly onlyFor?: readonly string[];

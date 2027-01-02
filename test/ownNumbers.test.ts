@@ -39,6 +39,13 @@ describe('a number of your own', () => {
     // All five answers are longer now. Luck does that 2 times in 252: less than 1 in 20 shared by six, and more than shared by seven.
     expect([await isClear([length], false), await isClear([length], true), await isClear([length, { ...length, name: 'again' }], true)]).toEqual([true, true, false]);
   });
+  it('and those of the library share it with yours', async () => {
+    const one = [cases.find(({ id }) => id === 'east')!];
+    /** The same five answers, of runs that took this long. */
+    const slow = (runs: readonly unknown[], ms: number) => runs.map((run) => JSON.stringify(run)).filter((text) => text.includes(`"userPrompt":"${one[0]!.question}"`)).map((text, at): unknown => JSON.parse(text, (key, value: unknown) => (key === 'durationMs' ? ms + at : value)));
+    const isClear = async (strategies: readonly Strategy[]) => (await compareVersions({ cases: one, before: slow(good, 1000), after: slow(good, 2000), strategies, numbers: true })).numbers!.find(({ what }) => what === 'seconds')!.mayBeChance === false;
+    expect([await isClear([length]), await isClear([length, { ...length, name: 'again' }])]).toEqual([true, false]);
+  });
   it('changes no result, no column and no release', async () => {
     const [counts, says] = [await compareVersions({ cases, before: good, after: hides, strategies: [length] }), await compareVersions({ cases, before: good, after: hides, strategies: [silent] })];
     const withoutNumbers = (one: typeof counts): unknown => JSON.parse(JSON.stringify(one, (key, value: unknown) => (key === 'number' || key === 'ownNumbers' ? undefined : value)));

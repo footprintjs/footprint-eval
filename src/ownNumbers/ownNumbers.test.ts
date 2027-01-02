@@ -21,16 +21,23 @@ describe('byQuestion', () => {
     const twice = { ...caseOf('a', [4, undefined]), id: 'b' };
     expect([...byQuestion([caseOf('a', [2, 3]), twice], 'n').values()]).toEqual([{ values: [3, 3], missing: 0 }]);
   });
+  it('counts it once also when only one of the two cases says what came before', () => {
+    const late = { ...caseOf('a', [1, 2], { after: ['x'] }), id: 'late' };
+    const any = caseOf('a', [1, 2, 5]);
+    for (const cases of [[late, any], [any, late]]) expect(Object.fromEntries(byQuestion(cases, 'n'))).toEqual({ '["a?","x"]': { values: [1, 2], missing: 0 }, '["a?"]': { values: [5], missing: 0 } });
+  });
   it('counts the runs without the number, and no case that nobody asked', () => {
     const nobody = { ...caseOf('b', []), runs: [{ caseId: 'b', cells: [] }] } as never;
     expect([...byQuestion([caseOf('a', [1, undefined, undefined]), nobody], 'n').values()]).toEqual([{ values: [1], missing: 2 }]);
   });
 });
 it('usualOf lets every question count the same, however often it was asked', () => expect(usualOf([[10, 10, 10, 10], [0]])).toBe(5));
+it('and takes numbers whose sum is too large', () => expect(usualOf([[1e308, 1e308]])).toBe(1e308));
 
 describe('ownNumbers', () => {
   it('says what is usual, how far it goes, and on how many runs it rests', () =>
     expect(ownNumbers([caseOf('a', [1, 3]), caseOf('b', [0, 0, undefined])], n({ unit: 'points', better: 'more' }))).toEqual([{ name: 'n', unit: 'points', better: 'more', usual: 1, least: 0, most: 3, runs: 4, notKnown: 1 }]));
+  it('lets every question count the same', () => expect(ownNumbers([caseOf('a', [10, 10, 10]), caseOf('b', [0])], n({}))[0]!.usual).toBe(5));
   it('never takes a number that is not known for 0', () => expect(ownNumbers([caseOf('a', [undefined, undefined])], n({}))).toEqual([{ name: 'n', runs: 0, notKnown: 2 }]));
   it('is there when a run has one, also when the strategy does not say what it counts, and not otherwise', () => {
     expect(ownNumbers([caseOf('a', [undefined, 2])], n())).toEqual([{ name: 'n', usual: 2, least: 2, most: 2, runs: 1, notKnown: 1 }]);
@@ -74,6 +81,17 @@ describe('ownChanges', () => {
   });
   it('is not turned round by one run far away from all others', () =>
     expect(change([caseOf('a', [1, 1, 1, 1, 900]), caseOf('b', five(1))], [caseOf('a', five(2)), caseOf('b', five(2))])).toMatchObject({ change: 'more', mayBeChance: false, questions: { thisWay: 2, of: 2 } }));
+  it('is not clear when more questions went the other way, however much one of them counts', () => {
+    const letters = [...'bcdef'];
+    const [old, now] = [[caseOf('a', five(-0.01)), ...letters.map((id) => caseOf(id, five(100)))], [caseOf('a', five(0.01)), ...letters.map((id) => caseOf(id, five(95)))]];
+    expect(change(old, now)).toMatchObject({ change: 'less', mayBeChance: true, questions: { thisWay: 5, of: 6 } });
+    // As many as the other way are enough.
+    expect(change([caseOf('a', five(-0.01)), caseOf('b', five(100))], [caseOf('a', five(0.01)), caseOf('b', five(95))])).toMatchObject({ change: 'more', questions: { thisWay: 1, of: 2 } });
+  });
+  it('shares it in the check for missing numbers too', () => {
+    const [old, now] = [[caseOf('a', five(1))], [caseOf('a', [2, 2, 2, 2, 2, 2, undefined])]];
+    expect([0, 6].map((beside) => change(old, now, beside).mayBeChance)).toEqual([false, true]);
+  });
   it('is not known when no question has the number in both', () => {
     expect(change([caseOf('a', five(1))], [caseOf('a', five(undefined))])).toEqual({ name: 'n', better: 'more', change: 'not known' });
     expect(change([caseOf('a', five(1))], [caseOf('b', five(1))])).toEqual({ name: 'n', better: 'more', change: 'not known' });

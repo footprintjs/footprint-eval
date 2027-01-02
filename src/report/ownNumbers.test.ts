@@ -10,6 +10,7 @@ describe('ownNumberText', () => {
   it.each<[string, OwnNumber]>([
     ['1.8 points on average, from 0 to 3, in 15 runs', number],
     ['1.8 points on average, from 0 to 3, in 15 runs, and not known in 2 runs', { ...number, notKnown: 2 }],
+    ['99.97 points on average, from 99.96 to 100, in 15 runs', { ...number, usual: 99.97, least: 99.96, most: 100 }],
     ['Always 3 points, in 1 run', { ...number, usual: 3, least: 3, runs: 1 }],
     ['Its number is not known in 4 runs', { name: 'n', runs: 0, notKnown: 4 }],
     ['Its number is not known, because there is no run', { name: 'n', runs: 0, notKnown: 0 }],
@@ -26,6 +27,7 @@ describe('ownShiftLines', () => {
     ['n: clearly higher, 1 points before and 2 points now', silent],
     ['n: clearly lower, 2 points before and 1 points now', { ...silent, change: 'less', before: 2, after: 1 }],
     ['n: better, but that may be chance, 1 points before and 2 points now', { ...change, mayBeChance: true }],
+    ['n: better in 2 of 3 questions, but that may be chance, 9 points before and 2 points now', { ...change, before: 9, mayBeChance: true }],
     ['n: clearly better in 2 of 3 questions, 9 points before and 2 points now', { ...change, before: 9 }],
     ['n: clearly better, 1 points before and 2 points now, without 1 question of which a version has no number', { ...change, leftOut: 1 }],
     ['n: clearly better, 1.0001 points before and 1.0002 points now', { ...change, before: 1.0001, after: 1.0002 }],

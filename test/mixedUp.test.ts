@@ -47,7 +47,7 @@ describe('one old file among the new ones', () => {
   it('stops a release whatever the order of the files, also when half or most of them are old ones', async () => {
     for (const after of [[...old.slice(0, 5), ...now.slice(5)], [...now.slice(5), ...old.slice(0, 5)], [...old.slice(0, 8), ...now.slice(8)]]) {
       const { isOk, why } = await mayRelease(await compareVersions({ cases, before: old, after }));
-      expect([isOk, why.filter((one) => one.includes('the old version: llm.model') || one.includes('the others do not: llm.model'))]).toEqual([false, [expect.any(String)]]);
+      expect([isOk, why.filter((one) => one.includes('the old version: llm.model') || one.includes('while most do not: llm.model'))]).toEqual([false, [expect.any(String)]]);
     }
   });
   it('is only a note when it describes neither version, whichever of the two it is in', async () => {
@@ -89,7 +89,7 @@ describe('one old file among the new ones', () => {
 
     it('an old file is named beside the files of its question, and stops the release', async () => {
       const { isOk, why, text, same } = await look(guess, [...see.slice(0, 9), guess[9]!]);
-      expect([isOk, same, why]).toEqual([false, undefined, [expect.stringContaining('1 of 10 files of the new version has the set-up of the old version: systemText is "Guess. South." there and "Look. South." in the others (file 10).')]]);
+      expect([isOk, same, why]).toEqual([false, undefined, [expect.stringContaining('1 of 10 files of the new version has the set-up of the old version: systemText is "Guess. South." there and "Look. South." in the others that were asked the same (file 10).')]]);
       expect(text).toMatch(/south .*1 of 5 runs of the new version has another set-up/);
     });
     it('a prompt that was changed for every question is another set-up', async () => expect(await look(guess, see)).toMatchObject({ isOk: true, why: [], notes: [], same: undefined }));
@@ -106,6 +106,32 @@ describe('one old file among the new ones', () => {
       const { why, same } = await look(guess.slice(5), [...guess.slice(5), ...see.slice(0, 5).map(([id, , text]): One => [id, 'b', text])]);
       expect([why.filter((one) => one.includes('5 of 10 files of the new version have the set-up of the old version: llm.model')).length, same]).toEqual([1, undefined]);
     });
+    it('a prompt that is one for all questions tells old files apart, also when they are all files of a question', async () => {
+      const [old, now] = [[...five('north', 'a', 'Guess.'), ...five('south', 'a', 'Guess.')], [...five('north', 'a', 'Look.'), ...five('south', 'a', 'Guess.')]];
+      expect((await look(old, now)).why).toEqual([expect.stringContaining('5 of 10 files of the new version have the set-up of the old version: systemText is "Guess." there and "Look." in the others (files 6, 7, 8, 9 and 10).')]);
+    });
+    it('files that are the same in both versions are not blamed for one that is not', async () => {
+      const { why, text } = await look([...five('north', 'a', 'Guess.'), ...five('south', 'a', 'For South.')], [...five('north', 'a', 'Guess.'), ['north', 'a', 'Look.'], ...five('south', 'a', 'For South.')]);
+      expect(why).toEqual([expect.stringContaining('1 of 11 files of the new version differs from the old version, while most do not: systemText is "Look." there and "Guess." in the others that were asked the same (file 6).')]);
+      expect(text).not.toMatch(/south .*another set-up/);
+    });
+    it('files that differ, and have none beside them to compare with, are not said to be like the other version', async () => {
+      const { why } = await look(guess, [...guess.slice(0, 5), ...guess.slice(0, 2), ['north', 'a', 'Look. North.'], ...see.slice(5)]);
+      expect(why).toEqual([expect.stringContaining('1 of 13 files of the new version differs from the old version, while most do not: systemText is "Look. North." there')]);
+    });
+    it('a text or a model that the new version chooses by the question for the first time looks like a mix-up, and an instruction does not', async () => {
+      const plain = [...five('north', 'a', 'Guess.'), ...five('south', 'a', 'Guess.')];
+      for (const changed of [five('south', 'a', 'For South.'), five('south', 'b', 'Guess.')]) expect((await look(plain, [...plain.slice(0, 5), ...changed])).why).toEqual([expect.stringContaining('5 of 10 files of the new version have the set-up of the old version')]);
+    });
+    it('files that are swapped half and half are only a note', async () => {
+      const half = (['north', 'south'] as const).flatMap((id) => (['a', 'b'] as const).flatMap((model) => [1, 2, 3].map((): One => [id, model, 'Guess.'])));
+      const { why, notes } = await look(half, half);
+      expect([why, notes.filter((one) => one.includes('6 of 12 files'))]).toEqual([[], [expect.any(String), expect.any(String)]]);
+    });
+    it('another model for one question only is no mix-up, when the model was chosen by the question before', async () => {
+      const chosen = (big: 'a' | 'b'): readonly One[] => [...five('north', 'a', 'Guess.'), ...five('south', big === 'a' ? 'big-1' as 'a' : 'big-2' as 'a', 'Guess.')];
+      expect(await look(chosen('a'), chosen('b'))).toMatchObject({ why: [], same: { onlyFor: ['north'] } });
+    });
     it('swapped files are not called the same set-up', async () => {
       const [one, other] = [[guess[0]!, see[0]!, guess[5]!, see[5]!].map(([id, , text], at): One => [id, at % 2 === 0 ? 'a' : 'b', text]), [see[0]!, guess[0]!, see[5]!, guess[5]!].map(([id, , text], at): One => [id, at % 2 === 0 ? 'b' : 'a', text])];
       expect((await look(one, other)).same).toBeUndefined();
@@ -117,7 +143,7 @@ describe('one old file among the new ones', () => {
     });
     it('nine old files and one of another kind stop it, because the nine are of the old version', async () => {
       const { why } = await look(guess, [...guess.slice(0, 9), ['south', 'b', 'Guess. South.']]);
-      expect(why).toEqual([expect.stringContaining('1 of 10 files of the new version differs from the old version, and the others do not: llm.model is "b" there and "a" in the others (file 10).')]);
+      expect(why).toEqual([expect.stringContaining('1 of 10 files of the new version differs from the old version, while most do not: llm.model is "b" there and "a" in the others (file 10).')]);
     });
   });
   it('is named when one version is judged alone, in the report and on the page', async () => {
