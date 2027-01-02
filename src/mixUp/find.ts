@@ -1,5 +1,5 @@
 import type { Refused, SavedRun } from '../recording/index.js';
-import { mayFit, rowsOf, type Files } from './fields.js';
+import { rowsOf, type Files } from './fields.js';
 import { oddOnes, type RestsOn } from './odd.js';
 import { pairsOf, placesIn, turned, type Pair } from './pairs.js';
 import { sameOnlyFor, sameSetUpIn } from './same.js';
@@ -37,10 +37,11 @@ function sameInPart(pairs: readonly Pair[], [were, are]: readonly [Files, Files]
 export function mixUpsBetween(old: Read, now: Read, cases: { readonly before: readonly RestsOn[]; readonly after: readonly RestsOn[] }): { readonly before: readonly MixUp[]; readonly after: readonly MixUp[]; readonly sameSetUp?: SameSetUp } {
   const [were, are] = [filesOf(old), filesOf(now)];
   const { pairs, settled } = pairsOf(were, are);
+  const split = new Set(pairs.flatMap(({ path, question }) => (question === undefined ? [] : [path])));
   const side = (files: Files, some: readonly Pair[], mine: readonly RestsOn[]): readonly MixUp[] => {
     // When no question was asked twice, a file has no other beside it. Then it is compared with all.
     const askedTwice = placesIn(files).size < files.questions.length;
-    return oddOnes(files, rowsOf(files), mine, { strays: straysIn(some, files.setUps.length), byQuestion: (row) => settled.has(row.path) || (askedTwice && mayFit(row)) });
+    return oddOnes(files, rowsOf(files), mine, { strays: straysIn(some, files.setUps.length), byQuestion: (row) => settled.has(row.path) || (askedTwice && split.has(row.path)) });
   };
   const [before, after] = [side(were, pairs, cases.before), side(are, pairs.map(turned), cases.after)];
   const isMixed = [...before, ...after].some(({ otherVersion }) => otherVersion !== undefined);

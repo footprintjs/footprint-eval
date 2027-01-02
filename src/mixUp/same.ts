@@ -14,12 +14,16 @@ function comparedIn(pair: Pair): Compared {
   return pair.question !== undefined && majorityOf(mine) === undefined && majorityOf(theirs) === undefined ? 'not known' : 'different';
 }
 
-/** Is this said only to a question that the other version was not asked, and is it what that version says to others? Then nothing is open. */
-function isSaidElsewhere({ path, mine, theirs }: Pair, pairs: readonly Pair[]): boolean {
-  const [one, other] = mine.at.length === 0 ? [theirs, 'mine' as const] : [mine, 'theirs' as const];
-  if ((mine.at.length === 0) === (theirs.at.length === 0)) return false;
-  const there = new Set<string | undefined>(pairs.filter((pair) => pair.path === path).flatMap((pair) => known(pair[other].said)));
-  return one.said.every((value) => there.has(value));
+/** For every field, what each version ever says there. */
+function everSaid(pairs: readonly Pair[]): ReadonlyMap<string, { readonly mine: ReadonlySet<unknown>; readonly theirs: ReadonlySet<unknown> }> {
+  const all = new Map<string, { readonly mine: Set<unknown>; readonly theirs: Set<unknown> }>();
+  for (const { path, mine, theirs } of pairs) {
+    const ever = all.get(path) ?? { mine: new Set(), theirs: new Set() };
+    for (const one of known(mine.said)) ever.mine.add(one);
+    for (const one of known(theirs.said)) ever.theirs.add(one);
+    all.set(path, ever);
+  }
+  return all;
 }
 
 /** Do both versions describe one and the same set-up? Only when no file of either says anything else. What is not known is named. */
@@ -27,7 +31,10 @@ export function sameSetUpIn(pairs: readonly Pair[], versions: readonly Files[]):
   const all = pairs.map((pair) => ({ pair, is: comparedIn(pair) }));
   if (all.some(({ is }) => is === 'different') || !all.some(({ pair, is }) => is === 'same' && !isWeak(pair))) return undefined;
   const hidden = versions.flatMap(({ setUps }) => setUps.flatMap((setUp) => Object.values(setUp).flatMap((fields) => [...fields].filter(([, value]) => isHidden(value)).map(([path]) => path))));
-  const open = all.filter(({ pair, is }) => is === 'not known' && !isSaidElsewhere(pair, pairs)).map(({ pair }) => pair.path);
+  const ever = everSaid(pairs);
+  // A question that only one version was asked. When the other one says the same thing to its own questions, nothing is open.
+  const isSaidElsewhere = ({ path, mine, theirs }: Pair): boolean => (mine.at.length === 0 ? theirs.said.every((one) => ever.get(path)!.mine.has(one)) : theirs.at.length === 0 && mine.said.every((one) => ever.get(path)!.theirs.has(one)));
+  const open = all.filter(({ pair, is }) => is === 'not known' && !isSaidElsewhere(pair)).map(({ pair }) => pair.path);
   return { notCompared: [...new Set([...hidden, ...open])] };
 }
 
