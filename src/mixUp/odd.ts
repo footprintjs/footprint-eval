@@ -1,4 +1,4 @@
-import { isWeak, known, type Files, type Row } from './fields.js';
+import { isWeak, type Files, type Row, type Said } from './fields.js';
 import { shown } from './shown.js';
 import type { MixUp } from './types.js';
 import { usualOf } from './usual.js';
@@ -23,30 +23,57 @@ interface Group {
   readonly isMarked: boolean;
 }
 
-/**
- * Finds the files that say something else than the others of their version. Those that differ in the same way are named together.
- * `strays`: which files describe the other version. They are named, or, when they are more than half, all files that are not among them.
- */
-export function oddOnes({ setUps, ids, places }: Files, rows: readonly Row[], cases: readonly RestsOn[], strays: readonly boolean[] = []): readonly MixUp[] {
+interface Beside {
+  /** Nothing when they do not agree. */
+  readonly usual: string | undefined;
+  readonly rest: ReadonlySet<string>;
+}
+
+/** What the files beside one file say: those that were asked the same, when `questions` is given. */
+function besidesIn(said: Said, counts: (at: number) => boolean, questions?: readonly string[]): (at: number) => Beside {
+  const all: string[] = [];
+  const groups = new Map<string, string[]>();
+  for (const [at, value] of said.entries()) {
+    if (value === undefined || !counts(at)) continue;
+    all.push(value);
+    if (questions) groups.set(questions[at]!, [...(groups.get(questions[at]!) ?? []), value]);
+  }
+  const summed = new Map<readonly string[], Beside>();
+  return (at) => {
+    const some = questions === undefined ? all : groups.get(questions[at]!) ?? [];
+    const known = summed.get(some) ?? { usual: usualOf(some), rest: new Set(some) };
+    summed.set(some, known);
+    return known;
+  };
+}
+
+interface Compared {
+  /** Which fields are compared only with files that were asked the same. */
+  readonly byQuestion?: (row: Row) => boolean;
+  /** Which files describe the other version. They are named, or, when they are more than half, all files that are not among them. */
+  readonly strays?: readonly boolean[];
+}
+
+/** Finds the files that say something else than the others of their version. Those that differ in the same way are named together. */
+export function oddOnes({ setUps, questions, ids, places }: Files, rows: readonly Row[], cases: readonly RestsOn[], { byQuestion = () => false, strays = [] }: Compared = {}): readonly MixUp[] {
   const [count, all] = [strays.filter(Boolean).length, setUps.length];
   const mostlyOther = count * 2 > all;
   const isMarked = (at: number): boolean => count > 0 && strays[at] === !mostlyOther;
-  const fields = rows.map((row) => {
-    const rest = row.said.filter((_, at) => !isMarked(at));
-    return { ...row, weak: isWeak(row), usual: usualOf(known(rest)), rest: new Set(rest) };
-  });
+  const fields = rows.map((row) => ({ ...row, weak: isWeak(row), besides: besidesIn(row.said, (at) => !isMarked(at), byQuestion(row) ? questions : undefined) }));
   const groups = new Map<string, Group>();
   for (let at = 0; at < all; at++) {
-    const differs = fields.flatMap(({ path, said, usual, rest, weak }): readonly Differs[] => {
+    const differs = fields.flatMap(({ path, said, besides, weak }): readonly Differs[] => {
       const here = said[at];
-      if (here === undefined || here === usual) return [];
+      if (here === undefined) return [];
+      const { usual, rest } = besides(at);
+      if (here === usual) return [];
       if (usual !== undefined) return [{ path, here, others: usual, weak }];
       return isMarked(at) && !weak && !rest.has(here) ? [{ path, here, weak }] : [];
     });
     const telling = differs.filter(({ weak }) => !weak);
     const [first] = telling.length > 0 ? telling : differs;
     if (first === undefined) continue;
-    const key = JSON.stringify([isMarked(at), telling.length > 0 ? telling : differs]);
+    const key = JSON.stringify([isMarked(at), first, (telling.length > 0 ? telling : differs).map(({ path }) => path)]);
     const group = groups.get(key) ?? { first, also: new Set<string>(), members: [], isMarked: isMarked(at) };
     for (const { path } of differs) if (path !== first.path) group.also.add(path);
     group.members.push(at);

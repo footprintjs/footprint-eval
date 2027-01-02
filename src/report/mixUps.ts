@@ -27,7 +27,7 @@ export const mixUpLines = (mixUps: readonly MixUp[] = [], whose = ''): readonly 
 
 /** Said when two versions cannot be told apart by what their files describe. */
 export const sameSetUpLines = (same: SameSetUp | undefined): readonly string[] =>
-  same === undefined ? [] : [`Both versions describe the same set-up${same.notCompared.length > 0 ? `, apart from what was not compared, because it can change from file to file or is hidden (${some(same.notCompared)})` : ''}. If you changed something that a run does not write down, such as the code of a tool, this is no mistake.`];
+  same === undefined ? [] : same.onlyFor !== undefined ? [`For ${some(same.onlyFor)} both versions describe the same set-up, and for other questions they do not. That is no mistake if your change is only meant for some questions, like an instruction with a condition. If it is meant for all, these files are from one version.`] : [`Both versions describe the same set-up${same.notCompared.length > 0 ? `, apart from what was not compared, because it can change from file to file or is hidden (${some(same.notCompared)})` : ''}. If you changed something that a run does not write down, such as the code of a tool, this is no mistake.`];
 
 /** How many runs of a case come from such files, or nothing when none does. */
 export function restsOn({ runs }: CaseResult, mixUps: readonly MixUp[] = [], whose = ''): readonly string[] {
