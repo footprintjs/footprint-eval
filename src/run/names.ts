@@ -25,3 +25,5 @@ export function nthOf(file: string, id: string): number | undefined {
   const nth = file.startsWith(start) && file.endsWith(end) ? file.slice(start.length, -end.length) : '';
   return /^[1-9]\d{0,8}$/.test(nth) ? Number(nth) : undefined;
 }
+/** Is this file named as `pathOf` names a run, whatever it was asked? */
+export const isNamedAsRun = (file: string): boolean => /^[a-z0-9][a-z0-9_-]*\.[1-9]\d{0,8}\.json$/.test(file);

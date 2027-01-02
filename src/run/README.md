@@ -67,6 +67,7 @@ Types: [`AgentToAsk`](types.ts), [`RunResult`](types.ts), [`RunSettings`](types.
 - **`isThere`** ([disk.ts](disk.ts)): Is there anything under this name?
 - **`namesIn`** ([disk.ts](disk.ts)): What stands in a folder, without hidden names, such as those that a computer puts there itself.
 - **`readJson`** ([disk.ts](disk.ts)): Reads a file that this library wrote.
+- **`unfinishedName`** ([disk.ts](disk.ts)): The name of a file while it is written: hidden, so nobody takes it for a run, and another one each time, so two programs never write into one.
 - **`writeJson`** ([disk.ts](disk.ts)): Writes a file whole or not at all: a program that is stopped in the middle leaves no half file under its name, and only a hidden one beside it.
 - **`MARK`** ([lock.ts](lock.ts)): The mark of whoever makes runs in a folder.
 - **`holdFolder`** ([lock.ts](lock.ts)): Keeps a folder for this call alone, until what it gives back is called.
@@ -78,6 +79,7 @@ Types: [`AgentToAsk`](types.ts), [`RunResult`](types.ts), [`RunSettings`](types.
 - **`ASIDE`** ([names.ts](names.ts)): The folder of a version for runs that must not be mixed with the others.
 - **`asidePathOf`** ([names.ts](names.ts)): Where such a run goes: `runs/old/set-aside/sent.1.1798876983925.json`.
 - **`nthOf`** ([names.ts](names.ts)): How many runs of a question a folder can hold is not known before, so they are found by their names.
+- **`isNamedAsRun`** ([names.ts](names.ts)): Is this file named as `pathOf` names a run, whatever it was asked?
 - **`inTurns`** ([order.ts](order.ts)): Every run that is wanted, in the order in which they are made.
 - **`jobFor`** ([parts.ts](parts.ts)): Puts the steps together for these settings and this folder.
 - **`PLAN`** ([plan.ts](plan.ts)): The file in which a folder keeps what was asked.
@@ -91,7 +93,7 @@ Types: [`AgentToAsk`](types.ts), [`RunResult`](types.ts), [`RunSettings`](types.
 - **`aboutThem`** ([words.ts](words.ts)): When they were made, and how many of them failed: `, made on 2 Jan 2027, 14:05, of which 3 failed`.
 - **`planSentence`** ([words.ts](words.ts)): What will be done, before anything is.
 - **`luckSentence`** ([words.ts](words.ts)): Said when so few runs cannot tell any difference from luck.
-- **`costSentence`** ([words.ts](words.ts)): What everything in the folder cost together, whatever it was asked.
+- **`costSentence`** ([words.ts](words.ts)): What everything in the folder cost together, whatever it was asked, and of how many runs nobody knows it.
 - **`endSentence`** ([words.ts](words.ts)): What came of it.
 
-Types: [`Answered`](ask.ts), [`RunParts`](chart.ts), [`Names`](disk.ts), [`Beside`](look.ts), [`Found`](look.ts), [`Made`](make.ts), [`Built`](make.ts), [`Job`](parts.ts), [`Plan`](plan.ts), [`Purse`](purse.ts), [`Wanted`](types.ts), [`Kept`](types.ts)
+Types: [`Answered`](ask.ts), [`RunParts`](chart.ts), [`Names`](disk.ts), [`Beside`](look.ts), [`Found`](look.ts), [`Made`](make.ts), [`Built`](make.ts), [`Job`](parts.ts), [`Plan`](plan.ts), [`Purse`](purse.ts), [`Sum`](purse.ts), [`Wanted`](types.ts), [`Kept`](types.ts)

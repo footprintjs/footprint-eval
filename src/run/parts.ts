@@ -1,4 +1,4 @@
-import { linesOf } from '../report/index.js';
+import { countOf, linesOf } from '../report/index.js';
 import type { RunParts } from './chart.js';
 import { readJson } from './disk.js';
 import { InvalidRunError } from './error.js';
@@ -40,8 +40,8 @@ export function jobFor(settings: Required<Pick<RunSettings, 'tell'>> & RunSettin
   const noCost = (file: unknown): string | undefined => { const why = purse?.count(file); return limit === undefined || why === undefined ? undefined : `The limit cannot be kept, because the cost of a run is not known: ${why}`; };
 
   async function whyNot(): Promise<string | undefined> {
-    if (found.all > 0 && goOn !== true) return `${savedIn} holds ${String(found.all)} runs already${aboutThem(found.kept)}. With goOn: true they are kept, and only the missing ones are made. To make all of them anew, take another folder`;
-    if (toMake > atMost) return `${String(toMake)} runs are to be made, and atMost allows ${String(atMost)}`;
+    if (found.all > 0 && goOn !== true) return `${savedIn} holds ${countOf(found.all, 'run')} already${aboutThem(found.kept)}. With goOn: true they are kept, and only the missing ones are made. To make all of them anew, take another folder`;
+    if (toMake > atMost) return `${countOf(toMake, 'run')} ${toMake === 1 ? 'is' : 'are'} to be made, and atMost allows ${String(atMost)}`;
     const why = found.kept.map(({ file }) => noCost(file)).find((one) => one !== undefined);
     if (why !== undefined) return why;
     // What was asked otherwise was paid for too, and was made by these versions or by others.
@@ -79,6 +79,7 @@ export function jobFor(settings: Required<Pick<RunSettings, 'tell'>> & RunSettin
       try {
         const run = await make(wanted);
         made.push(run);
+        if (run.stop !== undefined) throw run.stop;
         const why = noCost(run.file);
         if (why !== undefined) throw new InvalidRunError(why);
         return run.hasFailed ? 'failed' : 'made';
@@ -91,7 +92,7 @@ export function jobFor(settings: Required<Pick<RunSettings, 'tell'>> & RunSettin
     end: () => {
       if (trouble === undefined || made.length > 0) tell(endSentence(made, found.kept));
       if (purse === undefined || trouble !== undefined) return;
-      tell(costSentence({ spent: purse.spent(), dearest: purse.dearest(), limit: limit ?? Infinity, runs: found.kept.length + found.beside.length + made.length, missing: toMake - made.length }));
+      tell(costSentence({ ...purse.sum(), limit: limit ?? Infinity, runs: found.kept.length + found.beside.length + made.length, missing: toMake - made.length }));
     },
   };
   return { parts, made, told, toMake, trouble: () => trouble, close: () => close() };

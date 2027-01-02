@@ -5,7 +5,7 @@ import { inFull, linesOf } from '../report/index.js';
 import { isAbout } from './about.js';
 import { namesIn, readJson } from './disk.js';
 import { InvalidRunError } from './error.js';
-import { ASIDE, fileName, nthOf, pathOf } from './names.js';
+import { ASIDE, fileName, isNamedAsRun, nthOf, pathOf } from './names.js';
 import { readPlan, whatChanged, type Plan } from './plan.js';
 import type { Kept, RunSettings, Wanted } from './types.js';
 
@@ -56,8 +56,8 @@ export async function lookInto({ savedIn, cases, versions }: Pick<RunSettings, '
   const wanted = Object.keys(versions).flatMap((version) =>
     cases.flatMap(({ id, question, after = [] }) =>
       (inside.find(({ folder }) => folder === fileName(version))?.runs ?? []).flatMap((file): readonly Wanted[] => { const nth = nthOf(file, id); return nth === undefined ? [] : [{ version, id, asks: [...after, question], nth }]; }).sort((a, b) => a.nth - b.nth)));
-  // Without a plan, only a run in its place shows that this folder is for runs.
-  if (plan === undefined && wanted.length === 0) throw new InvalidRunError(`${savedIn} holds other files already. Take a folder that is only for these runs`);
+  // Without a plan, only a run shows that this folder is for runs, whatever it was asked.
+  if (plan === undefined && wanted.length === 0 && !(await holdsRun(savedIn, inside))) throw new InvalidRunError(`${savedIn} holds other files already. Take a folder that is only for these runs`);
   const kept: Kept[] = [];
   for (const one of wanted) kept.push({ ...one, file: await readRun(savedIn, one) });
   const places = new Set(wanted.map((one) => pathOf(savedIn, one)));
@@ -66,6 +66,13 @@ export async function lookInto({ savedIn, cases, versions }: Pick<RunSettings, '
     return [...runs.map((file) => ({ path: join(savedIn, folder, file), ...(version !== undefined && { version }) })).filter(({ path }) => !places.has(path)), ...aside.map((file) => ({ path: join(savedIn, folder, ASIDE, file) }))];
   });
   return { ...(plan && { plan }), all, kept, beside };
+}
+
+/** Is there a file that is named as runs are named here, and is one? */
+async function holdsRun(savedIn: string, inside: readonly Inside[]): Promise<boolean> {
+  for (const path of inside.flatMap(({ folder, runs }) => runs.filter(isNamedAsRun).map((file) => join(savedIn, folder, file))))
+    if (typeof readRecording(await readJson(path).catch(() => undefined)) !== 'string') return true;
+  return false;
 }
 
 async function readRun(savedIn: string, one: Wanted): Promise<unknown> {
