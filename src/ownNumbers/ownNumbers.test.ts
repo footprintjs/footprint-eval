@@ -92,6 +92,11 @@ describe('ownChanges', () => {
     const [old, now] = [[caseOf('a', five(1))], [caseOf('a', [2, 2, 2, 2, 2, 2, undefined])]];
     expect([0, 6].map((beside) => change(old, now, beside).mayBeChance)).toEqual([false, true]);
   });
+  it('asks in that check too whether more questions went the other way', () => {
+    const old = [caseOf('a', [5, 3, 5, 1, 3, 4, 2]), caseOf('b', [4, 2, 5, 2, 1, 2, 1]), caseOf('c', [4, 3, 2, 2, 2, 3, 3])];
+    const now = (missing: Value) => [caseOf('a', [22, 23, 22, 20, 24, 22, 22]), caseOf('b', [5, 5, 4, 2, missing, missing, missing]), caseOf('c', [3, 5, 2, 5, 2, missing, missing])];
+    expect([5, undefined].map((missing) => change(old, now(missing)))).toEqual([expect.objectContaining({ change: 'more', mayBeChance: false }), expect.objectContaining({ change: 'more', mayBeChance: true, questions: { thisWay: 3, of: 3 } })]);
+  });
   it('is not known when no question has the number in both', () => {
     expect(change([caseOf('a', five(1))], [caseOf('a', five(undefined))])).toEqual({ name: 'n', better: 'more', change: 'not known' });
     expect(change([caseOf('a', five(1))], [caseOf('b', five(1))])).toEqual({ name: 'n', better: 'more', change: 'not known' });
