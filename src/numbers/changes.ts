@@ -18,7 +18,8 @@ export interface NumberChange {
   readonly mayBeChance?: boolean;
 }
 
-const measures: readonly Measure[] = ['seconds', 'modelCalls', 'toolCalls', 'tokens', 'dollars'];
+/** All numbers that are compared. */
+export const measures: readonly Measure[] = ['seconds', 'modelCalls', 'toolCalls', 'tokens', 'dollars'];
 /** Two averages of the same numbers can differ in their last digit. */
 const isSame = (a: number, b: number): boolean => Math.abs(a - b) <= 1e-9 * Math.max(a, b);
 
@@ -51,7 +52,7 @@ function sidesOf(what: Measure, { before, after }: Asked) {
 const cannotPair = (some: readonly RunNumbers[], others: readonly RunNumbers[]): boolean =>
   some.some(({ question, after }) => after?.includes(null) === true && others.some((one) => one.question === question));
 
-function changeOf(what: Measure, before: Numbers, after: Numbers): NumberChange {
+function changeOf(what: Measure, before: Numbers, after: Numbers, among: number): NumberChange {
   const [first, now] = [byQuestion(before.runs, what), byQuestion(after.runs, what)];
   const asked = [...first].flatMap(([question, old]): readonly Asked[] => (now.has(question) ? [{ before: old, after: now.get(question)! }] : []));
   const both = asked.map((one) => ({ ...sidesOf(what, one), one })).filter(({ told }) => told.before.length > 0 && told.after.length > 0);
@@ -61,12 +62,12 @@ function changeOf(what: Measure, before: Numbers, after: Numbers): NumberChange 
   const leftOut = all > both.length && { leftOut: all - both.length };
   const [old, late] = [typicalOf(what, both.map(({ all }) => all.before)), typicalOf(what, both.map(({ all }) => all.after))];
   // Clear is what the questions say, each compared with itself. Without that, only the averages can say which is higher.
-  const clear = clearShift(told, measures.length);
+  const clear = clearShift(told, among);
   const change = clear ?? wayFrom(old, late);
   // Of a version that never answered, only what is clear all the same is known.
   const hasAnswers = (['before', 'after'] as const).every((side) => both.some(({ one }) => one[side].values.length > 0));
   // An agent that is stopped or breaks off in its long runs must not look quick or cheap by those that are left.
-  const holds = clear !== undefined && clearShift(asked.map((one) => against(one, clear)), measures.length) === clear;
+  const holds = clear !== undefined && clearShift(asked.map((one) => against(one, clear)), among) === clear;
   // Nor may the averages hide that all runs together had taken the opposite by then.
   const byThen = wayFrom(typicalOf(what, asked.map((one) => soFar(one.before))), typicalOf(what, asked.map((one) => soFar(one.after))));
   const hides = wayFrom(old, late) === clear && byThen !== clear;
@@ -76,6 +77,6 @@ function changeOf(what: Measure, before: Numbers, after: Numbers): NumberChange 
   return { what, before: old, after: late, change, ...leftOut, questions: { thisWay: told.filter((one) => wayOf(one) === change).length, of: all }, mayBeChance };
 }
 
-/** What the new version takes more or less of. Every question is compared with itself, and counts the same. A number that is missing in a run with an answer cannot be compared. Dollars are left out unless both versions have a price. */
-export const numberChanges = (before: Numbers, after: Numbers): readonly NumberChange[] =>
-  measures.filter((what) => what !== 'dollars' || (before.dollars !== undefined && after.dollars !== undefined)).map((what) => changeOf(what, before, after));
+/** What the new version takes more or less of. Every question is compared with itself, and counts the same. A number that is missing in a run with an answer cannot be compared. Dollars are left out unless both versions have a price. `beside`: how many other numbers are compared at the same time. */
+export const numberChanges = (before: Numbers, after: Numbers, beside = 0): readonly NumberChange[] =>
+  measures.filter((what) => what !== 'dollars' || (before.dollars !== undefined && after.dollars !== undefined)).map((what) => changeOf(what, before, after, measures.length + beside));

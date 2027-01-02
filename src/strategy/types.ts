@@ -4,11 +4,21 @@ import type { Earlier, Recording } from '../recording/index.js';
 /** `good`: nothing to object to. `bad`: something is. `cannot tell`: neither can be said, and it never counts as good. */
 export type Verdict = 'good' | 'bad' | 'cannot tell';
 
-/** What a strategy says about one run. Only these two are kept. */
+/** What a strategy says about one run. Nothing else is kept. */
 export interface Opinion {
   readonly verdict: Verdict;
   /** One sentence for the person who reads the report. */
   readonly why: string;
+  /** A number of your own, such as how many of the right notes reached the model. It changes no verdict. Leave it out when it is not known: then the report says so, and never takes it for 0. */
+  readonly number?: number;
+}
+
+/** What the number of a strategy counts. It only changes the words of the report. */
+export interface NumberKind {
+  /** What stands behind the number, such as `right notes`. */
+  readonly unit?: string;
+  /** Which way is better. Without it the report says `higher` and `lower`. */
+  readonly better?: 'more' | 'less';
 }
 
 /** What a strategy gets to see: one whole run that ended with an answer. */
@@ -34,6 +44,8 @@ export interface Strategy {
   readonly judge: (look: Look) => Opinion | Promise<Opinion>;
   /** Say `true` when the same run always gets the same verdict, as with a fixed rule. An AI judge does not. Otherwise the report adds a remark. */
   readonly sameEveryTime?: boolean;
+  /** What its number counts, when it gives one. */
+  readonly number?: NumberKind;
 }
 
 /** One opinion in its column. */

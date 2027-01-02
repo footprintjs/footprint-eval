@@ -32,7 +32,9 @@ const [ten, forty, enough] = [10, 40, 1.5];
  */
 function weightOf(low: readonly number[], high: readonly number[]): number {
   // The middle one of each half. Of two, the one nearer to the cut.
-  const apart = high[Math.floor((high.length - 1) / 2)]! / low[Math.floor(low.length / 2)]!;
+  const [small, large] = [low[Math.floor(low.length / 2)]!, high[Math.floor((high.length - 1) / 2)]!];
+  // Below zero, the one that lies further from it is the lower one. Across zero nothing is so many times as much, and it counts as far apart.
+  const apart = small > 0 ? large / small : large < 0 ? small / large : Infinity;
   return Math.min(Math.max(Math.round((ten * Math.log(apart)) / Math.log(enough)), 1), Math.min(low.length, high.length) < 3 ? ten : forty);
 }
 
