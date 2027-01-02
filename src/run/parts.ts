@@ -5,6 +5,7 @@ import { InvalidRunError } from './error.js';
 import { holdFolder } from './lock.js';
 import { countRuns, type Found } from './look.js';
 import { makerFor, type Built, type Made } from './make.js';
+import { pathOf } from './names.js';
 import { inTurns } from './order.js';
 import { writePlan } from './plan.js';
 import { purseFor } from './purse.js';
@@ -31,7 +32,7 @@ export function jobFor(settings: Required<Pick<RunSettings, 'tell'>> & RunSettin
   // Counted and not listed, because a mistyped `times` can be a list that no computer holds.
   const toMake = cases.length * versions.length * times - found.kept.filter(({ nth }) => nth <= times).length;
   const more = (version: string, id: string): number => found.kept.filter((one) => one.version === version && one.id === id && one.nth > times).length;
-  const known: Built[] = [...found.kept];
+  const known: Built[] = found.kept.map((one) => ({ version: one.version, file: one.file, path: pathOf(savedIn, one) }));
   const [make, purse, made, told] = [makerFor(settings, known), prices && purseFor(prices, limit), [] as Made[], [] as string[]];
   let [isFull, trouble, close]: [boolean, unknown, () => Promise<void>] = [false, undefined, async () => undefined];
 
@@ -41,7 +42,7 @@ export function jobFor(settings: Required<Pick<RunSettings, 'tell'>> & RunSettin
 
   async function whyNot(): Promise<string | undefined> {
     if (found.all > 0 && goOn !== true) return `${savedIn} holds ${countOf(found.all, 'run')} already${aboutThem(found.kept)}. With goOn: true they are kept, and only the missing ones are made. To make all of them anew, take another folder`;
-    if (toMake > atMost) return `${countOf(toMake, 'run')} ${toMake === 1 ? 'is' : 'are'} to be made, and atMost allows ${String(atMost)}`;
+    if (toMake > atMost) return `${String(toMake)} runs are to be made, and atMost allows ${String(atMost)}`;
     const why = found.kept.map(({ file }) => noCost(file)).find((one) => one !== undefined);
     if (why !== undefined) return why;
     // What was asked otherwise was paid for too, and was made by these versions or by others.
@@ -50,7 +51,7 @@ export function jobFor(settings: Required<Pick<RunSettings, 'tell'>> & RunSettin
       const file = await readJson(path);
       const unknown = noCost(file);
       if (unknown !== undefined) return `${unknown} (${path})`;
-      if (version !== undefined) known.push({ version, file });
+      if (version !== undefined) known.push({ version, file, path });
     }
     return undefined;
   }

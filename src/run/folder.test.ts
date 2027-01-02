@@ -51,6 +51,17 @@ describe('the limit in dollars', () => {
     expect(await run({ a: none }, { ...dollars, times: 2, limit: 5.5 })).toMatchObject({ made: 0, missing: 3 });
     expect(told.at(-1)).toContain('5 of 5.5 dollars are spent');
   });
+  it('comes to the same sum in every start, also when a run fails before a dearer one', async () => {
+    const costs = (input: number, fails = 0) => { let asked = 0; return () => agent('m', () => { if (++asked === fails) throw new Error('no power'); return { content: 'x', toolCalls: [], usage: { input: input * 1_000_000, output: 1 } }; }); };
+    const both = { a: costs(1, 1), b: costs(3) };
+    // The first run fails, and counts like the 3 dollars of the next one.
+    expect(await run(both, { ...dollars, cases: [one], times: 9, limit: 11 })).toMatchObject({ made: 3, failed: 1 });
+    expect(told.at(-1)).toMatch(/: 9 of 11 dollars are spent, and the dearest run cost 3\. That counts 1 run of unknown cost like the dearest one\.$/);
+    for (const versions of [both, { b: none, a: none }]) {
+      expect(await run(versions, { ...dollars, cases: [one], times: 9, limit: 11 })).toMatchObject({ made: 0 });
+      expect(told.at(-1)).toContain(': 9 of 11 dollars are spent');
+    }
+  });
   it('is no promise when the cost of one of them is not known', async () => {
     await run({ a: () => agent('nameless') });
     expect(await run({ b: () => agent() }, { prices: dollars.prices, goOn: true })).toMatchObject({ made: 3 });
@@ -137,7 +148,7 @@ describe('a damaged folder is no dead end', () => {
   it.each(['{"form', '{"format":"footprint-eval.runs.v1","cases":[null]}', '{"format":"footprint-eval.runs.v1","cases":[{"id":"one","question":"Is it one?","after":"x"}]}', '{"format":"footprint-eval.runs.v9","cases":[]}'])('without its plan the runs say what they were asked: %s', async (text) => {
     await run({ old: () => agent() });
     await writeFile(join(savedIn, 'plan.json'), text);
-    await expect(run({ old: none }, { goOn: true })).rejects.toThrow(/plan\.json is damaged, or another version of footprint-eval wrote it\. Delete it and start again with goOn: true/);
+    await expect(run({ old: none }, { goOn: true })).rejects.toThrow(/plan\.json is damaged, or not from this version of footprint-eval\. If it comes from footprint-eval, delete it and start again with goOn: true.+ If not, take another folder/);
     await rm(join(savedIn, 'plan.json'));
     await expect(run({ old: none })).rejects.toThrow('holds 3 runs already, made on');
     // Also when only another version is asked now, or another question.
@@ -150,6 +161,10 @@ describe('a damaged folder is no dead end', () => {
   it('but a folder of somebody else stays one, also when its files have such names', async () => {
     await mkdir(join(savedIn, 'pages'), { recursive: true });
     for (const [name, text] of [['page.1.json', '{"a":1}'], ['page.2.json', '{"ha']] as const) await writeFile(join(savedIn, 'pages', name), text);
+    await expect(run({ old: none }, { goOn: true })).rejects.toThrow('holds other files already');
+    // A recording that somebody else saved there.
+    await run({ old: () => agent() }, { cases: [one], savedIn: `${savedIn}-mine` });
+    await writeFile(join(savedIn, 'pages', 'chat.json'), await readFile(join(`${savedIn}-mine`, 'old', 'one.1.json')));
     await expect(run({ old: none }, { goOn: true })).rejects.toThrow('holds other files already');
   });
   it('a program that was killed while it wrote leaves only a hidden file, and that is in nobody\'s way', async () => {
@@ -183,6 +198,13 @@ describe('what it tells', () => {
     expect([await filesIn('old'), await filesIn('new')]).toEqual([[], []]);
     expect(await run({ old: () => agent(), new: () => agent() }, { goOn: true })).toMatchObject({ made: 6, failed: 0, found: 0 });
   });
+  it('names those of an earlier start and single ones too, and not those that a model had answered', async () => {
+    const wrong = { old: () => agent('m', breaks) };
+    for (const goOn of [false, true]) await expect(run(wrong, { times: 2, goOn })).rejects.toThrow(goOn ? /one\.1\.json, .+two\.1\.json, .+three\.1\.json, .+one\.2\.json, .+two\.2\.json, .+three\.2\.json$/ : /one\.1\.json, .+two\.1\.json, .+three\.1\.json$/);
+    savedIn = `${savedIn}-other`;
+    const once = (asked: string) => (asked === one.question ? breaks() : 'x');
+    await expect(run({ old: () => agent('m', once), new: () => agent('m', breaks) })).rejects.toThrow(/^3 runs of new .+old.one\.1\.json, .+new.one\.1\.json, .+new.two\.1\.json, .+new.three\.1\.json$/);
+  });
   it('says what an agent failed with that came to no question', async () => {
     const early = () => Object.assign(agent(), { run: () => Promise.reject(new Error('no such plan')) });
     await expect(run({ old: early } as never)).rejects.toThrow('no such plan');
@@ -212,6 +234,11 @@ describe('what it tells', () => {
 
 it('counts before it lists, so a mistyped number is refused and not worked through', async () =>
   expect(run({ old: none }, { times: 20_000_000_000, atMost: 10 })).rejects.toThrow('60000000000 runs are to be made, and atMost allows 10'));
+it('speaks of one run as of one', async () => {
+  await run({ old: () => agent() }, { cases: [one] });
+  await expect(run({ old: none }, { cases: [one] })).rejects.toThrow('holds 1 run already');
+  await expect(run({ old: () => agent('other') }, { cases: [one], times: 2, goOn: true })).rejects.toThrow('than in the run that is there already');
+});
 it('counts only the runs that it wants when it says how many are missing', async () => {
   await run({ old: () => agent() }, { times: 5, cases: [one] });
   await expect(run({ old: none }, { times: 2, cases: [one, two], atMost: 1, goOn: true })).rejects.toThrow('2 runs are to be made, and atMost allows 1');

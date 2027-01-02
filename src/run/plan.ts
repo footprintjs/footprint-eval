@@ -25,7 +25,7 @@ const isPlan = (value: unknown): value is Plan => isBag(value) && value['format'
 export async function readPlan(savedIn: string): Promise<Plan | undefined> {
   const path = join(savedIn, PLAN);
   const plan = await readJson(path).catch((error: unknown) => { if (error instanceof InvalidRunError) return 'damaged'; throw error; });
-  if (plan !== undefined && !isPlan(plan)) throw new InvalidRunError(`${path} is damaged, or another version of footprint-eval wrote it. Delete it and start again with goOn: true. Every run says itself what it was asked`);
+  if (plan !== undefined && !isPlan(plan)) throw new InvalidRunError(`${path} is damaged, or not from this version of footprint-eval. If it comes from footprint-eval, delete it and start again with goOn: true: every run says itself what it was asked. If not, take another folder`);
   return plan;
 }
 

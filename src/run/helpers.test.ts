@@ -119,7 +119,15 @@ describe('purseFor', () => {
     expect(purse.count(file(call(1, 'other')))).toBe('there is no price for other');
     expect(purse.count(file([], true))).toBeUndefined();
     // It counts against the limit, and is no cost that anybody knows.
-    expect(purse.sum()).toEqual({ spent: 6, dearest: 2, known: 2, unknown: 2, why: 'there is no price for other' });
+    expect(purse.sum()).toEqual({ spent: 6, dearest: 2, known: 2, unknown: 2, why: expect.stringMatching(/^there is no price for other; ./) as string });
+    // What a run cost before a call that never ended counts too, when that is more than any other run cost.
+    const [broke, cutOff] = [purseFor(prices, 10), { type: 'agentfootprint.stream.llm_start', payload: { model: 'm', provider: 'anthropic' }, meta: { runtimeStageId: 'call#2' } }];
+    for (const one of [file(call(2_000_000)), file([...call(5_000_000), cutOff], true)]) broke.count(one);
+    expect(broke.sum()).toMatchObject({ spent: 7, dearest: 5, known: 2, unknown: 1 });
+    // In another order it comes to the same.
+    const turned = purseFor(prices, 10);
+    for (const one of [file([], true), file(call(1, 'other')), file(call(2_000_000))]) turned.count(one);
+    expect(turned.sum()).toMatchObject({ spent: 6, dearest: 2, known: 2, unknown: 2 });
   });
 });
 
@@ -157,6 +165,7 @@ describe('the sentences', () => {
     expect(costSentence(sum)).toBe('1 run in the folder cost 2 dollars. What the other 2 cost is not known: there is no price for x.');
     expect(costSentence({ ...sum, runs: 4, known: 4 })).toBe('2 runs in the folder together cost 4 dollars. What the other 2 cost is not known: there is no price for x.');
     expect(costSentence({ ...sum, runs: 4, unknown: 1 })).toContain('What the other one cost is not known');
+    expect(costSentence({ ...sum, runs: 1, unknown: 0, known: 1 })).toBe('This run cost 1 dollar.');
     expect(costSentence({ ...sum, runs: 2, known: 0 })).toBe('What the 2 runs in the folder cost is not known: there is no price for x.');
     expect(costSentence({ ...sum, runs: 1, unknown: 1, known: 0 })).toBe('What this run cost is not known: there is no price for x.');
     expect(costSentence({ ...sum, limit: 7, missing: 4 })).toContain('6 of 7 dollars are spent, and the dearest run cost 2. That counts 2 runs of unknown cost like the dearest one.');
