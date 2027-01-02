@@ -7,9 +7,11 @@ export function stepsIn(drawing: unknown): readonly string[] {
     const one = open.pop();
     if (!isBag(one)) continue;
     const { id, name, children, subflowStructure, next } = bag(one);
-    names.push(String(id ?? name));
+    // A damaged file can hold anything here, also something that cannot be made into a text.
+    names.push([id, name].find((some) => typeof some === 'string') ?? 'a step without a name');
     // The last one is looked at first: what lies inside a step comes before the step after it.
-    open.push(next, subflowStructure, ...(Array.isArray(children) ? [...children].reverse() : []));
+    open.push(next, subflowStructure);
+    if (Array.isArray(children)) for (let at = children.length - 1; at >= 0; at--) open.push(children[at]);
   }
   return names;
 }

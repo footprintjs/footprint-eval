@@ -1,53 +1,64 @@
+import { isWeak, known, type Files, type Row } from './fields.js';
 import { shown } from './shown.js';
-import type { MixUp, SetUp } from './types.js';
-import { saidIn, type Field, type Usual } from './usual.js';
+import type { MixUp } from './types.js';
+import { usualOf } from './usual.js';
 
-/** What this needs to know of the files of one version: how each agent was built, and which run and which place in the list it has. */
-export interface Files {
-  readonly setUps: readonly SetUp[];
-  readonly ids: readonly string[];
-  readonly places: readonly number[];
-}
 /** A case, and the runs that its result rests on. */
 export interface RestsOn {
   readonly id: string;
   readonly runs: readonly { readonly runId?: string }[];
 }
 
-/** Two values of one field, in the two versions. */
-export interface Apart extends Field {
-  readonly value: string;
-  readonly other: string;
+interface Differs {
+  readonly path: string;
+  readonly here: string;
+  /** Nothing when the others do not agree. */
+  readonly others?: string;
+  readonly weak: boolean;
+}
+interface Group {
+  readonly first: Differs;
+  readonly also: Set<string>;
+  readonly members: number[];
+  readonly isMarked: boolean;
 }
 
-/** Does this file say what the other version says, wherever the two versions differ? What it does not know speaks neither for it nor against it. */
-function isOther(setUp: SetUp, apart: readonly Apart[]): boolean {
-  const said = apart.flatMap((field) => { const value = saidIn(setUp, field); return value === undefined ? [] : [value === field.other]; });
-  return said.length > 0 && said.every(Boolean);
-}
-
-/** Finds the files that say something else than most files of their version. Those that differ in the same way are named together. `apart`: where this version differs from another one. */
-export function oddOnes({ setUps, ids, places }: Files, usual: Usual, cases: readonly RestsOn[], apart: readonly Apart[] = []): readonly MixUp[] {
-  const groups = new Map<string, { readonly differs: readonly { readonly path: string; readonly here: string; readonly others: string }[]; readonly isOther: boolean; readonly members: number[] }>();
-  for (const [at, setUp] of setUps.entries()) {
-    const differs = usual.fields.flatMap((field) => {
-      const here = saidIn(setUp, field);
-      return here === undefined || here === field.value ? [] : [{ path: field.path, here, others: field.value }];
+/**
+ * Finds the files that say something else than the others of their version. Those that differ in the same way are named together.
+ * `strays`: which files describe the other version. They are named, or, when they are more than half, all files that are not among them.
+ */
+export function oddOnes({ setUps, ids, places }: Files, rows: readonly Row[], cases: readonly RestsOn[], strays: readonly boolean[] = []): readonly MixUp[] {
+  const [count, all] = [strays.filter(Boolean).length, setUps.length];
+  const mostlyOther = count * 2 > all;
+  const isMarked = (at: number): boolean => count > 0 && strays[at] === !mostlyOther;
+  const fields = rows.map((row) => {
+    const rest = row.said.filter((_, at) => !isMarked(at));
+    return { ...row, weak: isWeak(row), usual: usualOf(known(rest)), rest: new Set(rest) };
+  });
+  const groups = new Map<string, Group>();
+  for (let at = 0; at < all; at++) {
+    const differs = fields.flatMap(({ path, said, usual, rest, weak }): readonly Differs[] => {
+      const here = said[at];
+      if (here === undefined || here === usual) return [];
+      if (usual !== undefined) return [{ path, here, others: usual, weak }];
+      return isMarked(at) && !weak && !rest.has(here) ? [{ path, here, weak }] : [];
     });
-    if (differs.length === 0) continue;
-    const key = JSON.stringify(differs);
-    const group = groups.get(key) ?? { differs, isOther: isOther(setUp, apart), members: [] };
+    const telling = differs.filter(({ weak }) => !weak);
+    const [first] = telling.length > 0 ? telling : differs;
+    if (first === undefined) continue;
+    const key = JSON.stringify([isMarked(at), telling.length > 0 ? telling : differs]);
+    const group = groups.get(key) ?? { first, also: new Set<string>(), members: [], isMarked: isMarked(at) };
+    for (const { path } of differs) if (path !== first.path) group.also.add(path);
     group.members.push(at);
     groups.set(key, group);
   }
-  return [...groups.values()].map(({ differs: [first, ...also], isOther: isOtherVersion, members }) => {
-    const [here, others] = shown(first!.here, first!.others);
+  return [...groups.values()].map(({ first, also, members, isMarked: marked }) => {
+    const [here, others] = first.others === undefined ? [shown(first.here, '')[0], 'different things'] : shown(first.here, first.others);
     const runs = members.map((at) => ids[at]!);
     return {
-      at: members.map((at) => places[at]!), runs, of: setUps.length,
-      field: first!.path, here, others, also: also.map(({ path }) => path),
+      at: members.map((at) => places[at]!), runs, of: all, field: first.path, here, others, also: [...also],
       cases: cases.filter((one) => one.runs.some(({ runId }) => runId !== undefined && runs.includes(runId))).map(({ id }) => id),
-      ...(isOtherVersion && { isOtherVersion }),
+      ...(marked && { otherVersion: mostlyOther ? 'the others' as const : 'these' as const }),
     };
   });
 }

@@ -10,19 +10,19 @@ export interface MixUp {
   readonly field: string;
   /** What stands there in these files. Of a long text only the part where the two begin to differ. */
   readonly here: string;
-  /** What stands there in the others. */
+  /** What stands there in most of the others, or `different things`. */
   readonly others: string;
   /** Further fields that differ. */
   readonly also: readonly string[];
   /** The cases whose result rests on one of these files. */
   readonly cases: readonly string[];
-  /** Set by a comparison: wherever the two versions differ, these files describe the other one. */
-  readonly isOtherVersion?: true;
+  /** Set by a comparison, when a version holds files of both kinds: who describes the other version? `these` files do, or all `the others` do, because they are more than half. */
+  readonly otherVersion?: 'these' | 'the others';
 }
 
-/** Both versions describe the same set-up. `varies` names the fields that change from file to file, so nobody knows about those. */
+/** Both versions describe the same set-up. `notCompared` names the fields of which that is not known: they change from file to file, or with the day, or are hidden. */
 export interface SameSetUp {
-  readonly varies: readonly string[];
+  readonly notCompared: readonly string[];
 }
 
 /** What an evaluation or one side of a comparison holds about it. Absent in one that an older version of this library made. */

@@ -62,6 +62,15 @@ describe('what it will not judge', () => {
     expect(readRecording(await saved(one, 'q'))).toBe(whole);
   });
 
+  it('but a long run that lost its first events is one without a question, because nobody knows what started it', async () => {
+    const file = (await saved(says('Hi.'), 'q')) as { run: object; recording: { events: { type: string }[] } };
+    const events = file.recording.events.filter(({ type }) => !/run_configured|turn_start/.test(type));
+    expect(readRecording({ ...file, run: { ...file.run, droppedEvents: 2 }, recording: { ...file.recording, events } })).toBe('no question is recorded');
+    expect(readRecording({ ...file, recording: { ...file.recording, events } })).toBe(whole);
+    // Without a call of a model, it was no flowchart that answered either.
+    expect(readRecording({ ...file, recording: { ...file.recording, events: events.filter(({ type }) => !type.endsWith('llm_start')) } })).toBe('no question is recorded');
+  });
+
   it('but a composition inside the one agent, for example in a tool, is not another agent', async () => {
     const file = (await saved(says('Hi.'), 'q')) as { recording: { events: object[] } };
     const enter = (subflowPath: string[]) => ({ ...file, recording: { ...file.recording, events: [{ type: 'agentfootprint.composition.enter', meta: { subflowPath } }, ...file.recording.events] } });

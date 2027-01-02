@@ -392,10 +392,11 @@ One file of the old version among those of the new one makes the whole compariso
 
 > 1 of 15 files of the new version has the set-up of the old version: memories[0].retrieval is "old" there and "new" in the others (file 1).
 
-- **It says so in every report**, on the page, and beside each case whose result rests on such a file. In the data it stands in `mixUps`, for each version.
-- **It compares** the models, the memories, the system text, the tools with their descriptions, the temperature, the step limit, the steps of the flowchart and the version of AgentFootprint. What most files of a version say counts for that version.
-- **Two versions that describe the same set-up** are named too (`sameSetUp`). That is right when you changed the code of a tool, as in the example above, and a mistake when you meant to compare two models.
-- **Another set-up is not always a mistake.** Your system text may hold the date, or a part of it that fits the question. A field that is different in nearly every file is not compared. In `mayRelease` only a file that describes the *other* version is a reason against a release. Everything else is a note.
+- **It says so in every report**, and there beside each case whose result rests on such a file. The page names the cases in a remark on the version, five at most. In the data it stands in `mixUps`, for each version.
+- **It compares** the models, the memories, the system text with what `.steering()`, `.instruction()` and `.fact()` add, the tools with their descriptions, the temperature, the step limit, the steps of the flowchart and the versions of AgentFootprint and footprintjs. What a skill or a memory adds to one answer is not compared.
+- **A version that holds files of both set-ups is mixed**, in whatever order they come. In `mayRelease` that is a reason against a release. When most files of a version describe the other one, the few that differ are named.
+- **Another set-up is not always a mistake.** What fits the question, and is the same in both versions, is no difference. A file that describes neither version is only a note. So are numbers and dates in the system text (names of months and days in English), and another version of AgentFootprint, because they change while nobody changes your agent. What changes from file to file in both versions is not compared.
+- **Two versions that describe the same set-up** are named too (`sameSetUp`), with what could not be compared. That is right when you changed the code of a tool, as in the example above, and a mistake when you meant to compare two models.
 - **It notices a mix-up, and not a wrong name.** No file says what a tool does inside, or that you gave a part the name of another one. So give every version of a part its own name.
 
 ## Stop a release
