@@ -4,7 +4,7 @@
 
 Was it the version you meant? One file of the old version among those of the new one makes a comparison wrong, and nothing in its result would say so.
 
-Every saved run tells how its agent was built: the models, the memories, the system text, the tools with their descriptions, the step limit, the steps of its flowchart, and which AgentFootprint made the file. What most files of a version say is taken for that version. In a comparison the other version helps: files that say what it says, among files that do not, are in the wrong place. The system text and the tools may fit the question, so they are compared question by question, and everything else in all files at once.
+Every saved run tells how its agent was built: the models, the memories, the system text, the tools with their descriptions, the step limit, the steps of its flowchart, and which AgentFootprint made the file. What most files of a version say is taken for that version. In a comparison the other version helps: files that say what it says, among files that do not, are in the wrong place. Tools, instructions and facts may be there for some questions only, so they are compared question by question, and so is a text or a model that both versions choose by the question. Everything else is compared in all files at once. What only one version chooses by the question is compared both ways, and can look like a mix-up when it is none.
 
 Numbers and dates in the system text, and the version of AgentFootprint, can change while nobody changes the agent. They are named, and decide nothing.
 
@@ -37,19 +37,21 @@ Types: [`Read`](find.ts), [`RestsOn`](odd.ts), [`MixUp`](types.ts), [`SameSetUp`
 - **`leavesOf`** ([leaves.ts](leaves.ts)): Every single value in some data with its path, for example `memories[0].retrieval`, written as JSON.
 - **`masked`** ([masked.ts](masked.ts)): Takes the numbers and dates out of a text.
 - **`oddOnes`** ([odd.ts](odd.ts)): Finds the files that say something else than the others of their version.
-- **`turned`** ([pairs.ts](pairs.ts)): The same pair, seen from the other version.
 - **`placesIn`** ([pairs.ts](pairs.ts)): The places of the files, by what they were asked.
 - **`goesWithTheQuestion`** ([pairs.ts](pairs.ts)): Does this go with the question in both versions?
-- **`pairsOf`** ([pairs.ts](pairs.ts)): Every field of two versions.
+- **`turned`** ([pairs.ts](pairs.ts)): The same, seen from the other version.
+- **`pairsOf`** ([pairs.ts](pairs.ts)): Puts two versions side by side, field by field.
 - **`sameSetUpIn`** ([same.ts](same.ts)): Do both versions describe one and the same set-up?
 - **`sameOnlyFor`** ([same.ts](same.ts)): The questions for which both versions describe the same set-up, when for another question they clearly do not.
 - **`setUpOf`** ([setUp.ts](setUp.ts)): Reads out of one file how its agent was built.
 - **`shown`** ([shown.ts](shown.ts)): Two values as a person can compare them.
+- **`markedIn`** ([strays.ts](strays.ts)): The files to be named: those that describe the other version, or those that do not when they are fewer.
 - **`straysIn`** ([strays.ts](strays.ts)): For every file of a version, whether it describes the other one: wherever a field tells the two apart, it says what the other version says.
 - **`parts`** ([types.ts](types.ts)): In this order the first difference is looked for, the most telling part first.
 - **`nothing`** ([types.ts](types.ts)): In place of a field that is not there.
 - **`isHidden`** ([types.ts](types.ts)): Was this hidden when the run was saved?
 - **`majorityOf`** ([usual.ts](usual.ts)): What more than half of these say.
 - **`usualOf`** ([usual.ts](usual.ts)): What is usual among these.
+- **`inWrongPlace`** ([wrongPlace.ts](wrongPlace.ts)): Which files of each version describe the other one.
 
-Types: [`Field`](fields.ts), [`Files`](fields.ts), [`Said`](fields.ts), [`Row`](fields.ts), [`Side`](pairs.ts), [`Pair`](pairs.ts), [`SetUp`](types.ts), [`Part`](types.ts)
+Types: [`Field`](fields.ts), [`Files`](fields.ts), [`Said`](fields.ts), [`Row`](fields.ts), [`Side`](pairs.ts), [`Pair`](pairs.ts), [`Pairs`](pairs.ts), [`Strays`](strays.ts), [`SetUp`](types.ts), [`Part`](types.ts)

@@ -45,7 +45,7 @@ async function clearDead(path: string): Promise<void> {
 
 /**
  * Keeps a folder for this call alone, until what it gives back is called. Two at once would pay for the same runs twice.
- * A program that was killed leaves its mark behind, and that stops nobody.
+ * A program that was killed leaves its mark behind. That stops nobody on the same computer, unless its number belongs to another program by now.
  */
 export async function holdFolder(folder: string): Promise<() => Promise<void>> {
   const path = join(folder, MARK);

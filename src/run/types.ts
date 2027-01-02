@@ -36,7 +36,7 @@ export interface RunResult<Name extends string = string> {
   readonly made: number;
   /** Of the new ones. They are saved like all others, and count as wrong. */
   readonly failed: number;
-  /** Runs that were in the folder already. */
+  /** Runs of these versions and these questions that were in the folder already. */
   readonly found: number;
   /** Runs that were not made, because of the limit in dollars. */
   readonly missing: number;

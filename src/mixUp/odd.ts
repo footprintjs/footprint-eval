@@ -1,5 +1,6 @@
 import { isWeak, type Files, type Row, type Said } from './fields.js';
 import { shown } from './shown.js';
+import { markedIn, type Strays } from './strays.js';
 import type { MixUp } from './types.js';
 import { usualOf } from './usual.js';
 
@@ -53,14 +54,14 @@ interface Compared {
   /** Which fields are compared only with files that were asked the same. */
   readonly byQuestion?: (row: Row) => boolean;
   /** Which files describe the other version, and which do not. The fewer of the two are named. */
-  readonly strays?: readonly (boolean | undefined)[];
+  readonly strays?: Strays;
 }
 
 /** Finds the files that say something else than the others of their version. Those that differ in the same way are named together. */
 export function oddOnes({ setUps, questions, ids, places }: Files, rows: readonly Row[], cases: readonly RestsOn[], { byQuestion = () => false, strays = [] }: Compared = {}): readonly MixUp[] {
-  const [count, all] = [strays.filter(Boolean).length, setUps.length];
-  const mostlyOther = count > strays.filter((one) => one === false).length;
-  const isMarked = (at: number): boolean => strays[at] === !mostlyOther;
+  const all = setUps.length;
+  const { at: marked, mostlyOther } = markedIn(strays);
+  const isMarked = (at: number): boolean => marked.has(at);
   const fields = rows.map((row) => ({ ...row, weak: isWeak(row), sameQuestion: byQuestion(row), besides: besidesIn(row.said, (at) => !isMarked(at), byQuestion(row) ? questions : undefined) }));
   const groups = new Map<string, Group>();
   for (let at = 0; at < all; at++) {
@@ -82,13 +83,13 @@ export function oddOnes({ setUps, questions, ids, places }: Files, rows: readonl
     group.members.push(at);
     groups.set(key, group);
   }
-  return [...groups.values()].map(({ first, also, members, isMarked: marked }) => {
+  return [...groups.values()].map(({ first, also, members, isMarked: isNamed }) => {
     const [here, others] = first.others === undefined ? [shown(first.here, '')[0], 'different things'] : shown(first.here, first.others);
     const runs = members.map((at) => ids[at]!);
     return {
       at: members.map((at) => places[at]!), runs, of: all, field: first.path, here, others, ...(first.sameQuestion && { sameQuestion: true as const }), also: [...also],
       cases: cases.filter((one) => one.runs.some(({ runId }) => runId !== undefined && runs.includes(runId))).map(({ id }) => id),
-      ...(marked && { otherVersion: mostlyOther ? 'the others' as const : 'these' as const }),
+      ...(isNamed && { otherVersion: mostlyOther ? 'the others' as const : 'these' as const }),
     };
   });
 }
