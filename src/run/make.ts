@@ -12,6 +12,8 @@ import { nameOf, whatItSays } from './words.js';
 export interface Made extends Kept {
   readonly hasFailed: boolean;
   readonly error?: unknown;
+  /** Why it makes no sense to make another one after this. */
+  readonly stop?: InvalidRunError;
 }
 
 /** A run that says how its version is built. */
@@ -41,7 +43,7 @@ export function makerFor({ versions, savedIn }: Pick<RunSettings, 'versions' | '
   function whyNot(version: string, run: SavedRun): string | undefined {
     const others = runsIn(known, version);
     const odd = others.length === 0 ? undefined : otherSetUp(others, run);
-    return odd && `${version} is built otherwise than in the ${String(others.length)} runs that are there already: ${odd.field} is ${odd.here} now, and was ${odd.others}. Take another folder for it`;
+    return odd && `${version} is built otherwise than in the ${others.length === 1 ? 'run that is' : `${String(others.length)} runs that are`} there already: ${odd.field} is ${odd.here} now, and was ${odd.others}. Take another folder for it`;
   }
 
   return async (wanted) => {
@@ -66,7 +68,8 @@ export function makerFor({ versions, savedIn }: Pick<RunSettings, 'versions' | '
     await writeJson(path, file);
     const inARow = hasFailed && !hasModelAnswered(file) ? [...(silent.get(version) ?? []), wanted] : [];
     silent.set(version, inARow);
-    if (inARow.length === tooMany) throw new InvalidRunError(`${String(tooMany)} runs of ${version} in a row failed before any model answered: ${whatItSays(error)}. That looks like a key, a connection or the name of a model, and not like your agent. These runs are saved. To make them again, delete ${inARow.map((one) => pathOf(savedIn, one)).join(', ')}`, { cause: error });
-    return { ...wanted, file, hasFailed, ...(hasFailed && { error }) };
+    // All that failed like this, of the other versions too. Otherwise they would count as wrong for good.
+    const stop = inARow.length < tooMany ? undefined : new InvalidRunError(`${String(tooMany)} runs of ${version} in a row failed before any model answered: ${whatItSays(error)}. That looks like a key, a connection or the name of a model, and not like your agent. Every run that failed like this is saved. To make them again, delete ${[...silent.values()].flat().map((one) => pathOf(savedIn, one)).join(', ')}`, { cause: error });
+    return { ...wanted, file, hasFailed, ...(hasFailed && { error }), ...(stop && { stop }) };
   };
 }

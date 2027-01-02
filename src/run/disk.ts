@@ -45,10 +45,13 @@ export async function readJson(path: string): Promise<unknown> {
   }
 }
 
+/** The name of a file while it is written: hidden, so nobody takes it for a run, and another one each time, so two programs never write into one. */
+export const unfinishedName = (path: string): string => join(dirname(path), `.${basename(path)}.${randomUUID()}`);
+
 /** Writes a file whole or not at all: a program that is stopped in the middle leaves no half file under its name, and only a hidden one beside it. */
 export async function writeJson(path: string, value: unknown): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
-  const unfinished = join(dirname(path), `.${basename(path)}.${randomUUID()}`);
+  const unfinished = unfinishedName(path);
   try {
     await writeFile(unfinished, JSON.stringify(value));
     await rename(unfinished, path);

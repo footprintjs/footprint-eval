@@ -1,6 +1,7 @@
 import { runsNeeded } from '../chance/index.js';
 import { readRecording, recordingsIn } from '../recording/index.js';
 import { countOf, digitsApart, digitsOf } from '../report/index.js';
+import type { Sum } from './purse.js';
 import type { Kept, Wanted } from './types.js';
 
 /** What was thrown, in a few words. */
@@ -39,21 +40,26 @@ export function luckSentence(cases: number, versions: number, times: number): st
   // Two versions are judged question by question. More than two share the one time in 20 among all comparisons.
   const needed = runsNeeded(versions > 2 ? cases * (versions - 1) : 1);
   if (versions < 2 || times >= needed) return undefined;
-  return `With ${countOf(times, 'run')} of every question no difference can be told from luck. That takes ${String(needed)} or more, and with ${String(needed)} only for a question that was never right in one version and is always right in the other.`;
+  return `With ${countOf(times, 'run')} of every question no difference can be told from luck${versions > 2 ? ` when ${String(versions)} versions are compared at once` : ''}. That takes ${String(needed)} or more, and with ${String(needed)} only for a question that was never right in one version and is always right in the other.`;
 }
 
-/** What everything in the folder cost together, whatever it was asked. With `missing`, why so many runs were not made. */
-export function costSentence({ spent, dearest, limit, runs, missing }: { readonly spent: number; readonly dearest: number; readonly limit: number; readonly runs: number; readonly missing: number }): string {
-  if (missing === 0) return `${runs === 1 ? 'This run cost' : `All ${String(runs)} runs in the folder together cost`} ${digitsOf(spent)} dollars.`;
-  const digits = digitsApart(spent, limit);
-  return `${countOf(missing, 'run')} ${missing === 1 ? 'was' : 'were'} not made, because another one could pass the limit: ${digitsOf(spent, digits)} of ${digitsOf(limit, digits)} dollars are spent, and the dearest run cost ${digitsOf(dearest)}.`;
+/** What everything in the folder cost together, whatever it was asked, and of how many runs nobody knows it. With `missing`, why so many runs were not made. */
+export function costSentence({ spent, dearest, known, unknown, why = '', limit, runs, missing }: Sum & { readonly limit: number; readonly runs: number; readonly missing: number }): string {
+  if (missing > 0) {
+    const digits = digitsApart(spent, limit);
+    const guessed = unknown === 0 ? '' : ` That counts ${countOf(unknown, 'run')} of unknown cost like the dearest one.`;
+    return `${countOf(missing, 'run')} ${missing === 1 ? 'was' : 'were'} not made, because another one could pass the limit: ${digitsOf(spent, digits)} of ${digitsOf(limit, digits)} dollars are spent, and the dearest run cost ${digitsOf(dearest)}.${guessed}`;
+  }
+  if (unknown === runs) return `What ${runs === 1 ? 'this run' : `the ${String(runs)} runs in the folder`} cost is not known: ${why}.`;
+  const rest = unknown === 0 ? '' : ` What ${unknown === 1 ? 'the other one' : `the other ${String(unknown)}`} cost is not known: ${why}.`;
+  return `${runs === 1 ? 'This run cost' : `${unknown === 0 ? 'All ' : ''}${countOf(runs - unknown, 'run')} in the folder ${runs - unknown === 1 ? '' : 'together '}cost`} ${digitsOf(known)} dollars.${rest}`;
 }
 
 /** What came of it. */
 export function endSentence(made: readonly (Kept & { readonly error?: unknown; readonly hasFailed: boolean })[], kept: readonly Kept[]): string {
   const failed = made.filter(({ hasFailed }) => hasFailed);
   const before = kept.length === 0 ? '' : `${countOf(kept.length, 'run')}${aboutThem(kept).replace(/^, made/, ' made')}`;
-  if (made.length === 0) return `No new run. Here are the ${before}. What you changed since then, for example in the code of a tool, is not in them.`;
+  if (made.length === 0) return before === '' ? 'No new run.' : `No new run. Here ${kept.length === 1 ? 'is' : 'are'} the ${before.replace(/^1 run/, 'run')}. What you changed since then, for example in the code of a tool, is not in them.`;
   const beside = before === '' ? '' : `, beside ${before}`;
   const trouble = failed.length === 0 ? '' : ` ${String(failed.length)} of them failed, and ${failed.length === 1 ? 'counts' : 'count'} as wrong. The first: ${nameOf(failed[0]!)}: ${whatItSays(failed[0]!.error)}`;
   return `${countOf(made.length, 'new run')}${beside}.${trouble}`;

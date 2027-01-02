@@ -4,9 +4,9 @@ import { join } from 'node:path';
 
 import { afterAll, describe, expect, it } from 'vitest';
 
-import { namesIn, readJson, writeJson } from './disk.js';
+import { namesIn, readJson, unfinishedName, writeJson } from './disk.js';
 import { lookInto } from './look.js';
-import { asidePathOf, fileName, nthOf, pathOf } from './names.js';
+import { asidePathOf, fileName, isNamedAsRun, nthOf, pathOf } from './names.js';
 import { inTurns } from './order.js';
 import { whatChanged, writePlan } from './plan.js';
 import { purseFor } from './purse.js';
@@ -33,6 +33,7 @@ describe('fileName', () => {
     expect(pathOf('runs', { version: 'old', id: 'sent', nth: 3 })).toBe(join('runs', 'old', 'sent.3.json'));
     expect(asidePathOf('runs', { version: 'old', id: 'sent', nth: 3 }, 7)).toBe(join('runs', 'old', 'set-aside', 'sent.3.7.json'));
     expect(['sent.3.json', 'sent.12.json', 'sent.0.json', 'sent.json', 'sent.3.json.unfinished', 'sent-2.3.json', 'sent.x.json'].map((file) => nthOf(file, 'sent'))).toEqual([3, 12, undefined, undefined, undefined, undefined, undefined]);
+    expect(['sent.3.json', 'new_rule-2.12.json', 'plan.json', 'sent.json', 'sent.0.json', '.sent.1.json.x', 'my book.1.json'].map(isNamedAsRun)).toEqual([true, true, false, false, false, false, false]);
   });
 });
 
@@ -56,6 +57,17 @@ describe('the disk', () => {
     await mkdir(join(home, 'taken', 'a.json', 'inside'), { recursive: true });
     await expect(writeJson(join(home, 'taken', 'a.json'), { a: 2 })).rejects.toThrow();
     expect(await readdir(join(home, 'taken'))).toEqual(['a.json']);
+  });
+  it('gives a file another name while it is written, each time a new one, and a hidden one', async () => {
+    const path = join(home, 'writes', 'old.1.json');
+    const names = Array.from({ length: 3 }, () => unfinishedName(path));
+    expect(new Set(names).size).toBe(3);
+    await mkdir(join(home, 'writes'));
+    for (const name of names) await writeFile(name, '{"ha');
+    expect(await namesIn(join(home, 'writes'))).toEqual({ files: [], folders: [] });
+    // Many at the same moment, and every one is whole.
+    await Promise.all(Array.from({ length: 20 }, (_, a) => writeJson(path, { a })));
+    expect(await readJson(path)).toEqual({ a: expect.any(Number) as number });
   });
   it('tells a file that is not there from a damaged one', async () => {
     expect(await readJson(join(home, 'nothing.json'))).toBeUndefined();
@@ -93,7 +105,7 @@ describe('purseFor', () => {
     const purse = purseFor(prices, 10);
     expect(purse.count(file(call(1_000_000)))).toBeUndefined();
     expect(purse.count({ format: 'footprint-eval.talk.v1', asks: ['q', 'q'], turns: [file(call(2_000_000)), file(call(1_000_000))] })).toBeUndefined();
-    expect([purse.spent(), purse.dearest(), purse.hasRoom()]).toEqual([4, 3, true]);
+    expect([purse.sum(), purse.hasRoom()]).toEqual([{ spent: 4, dearest: 3, known: 4, unknown: 0 }, true]);
   });
   it('has no room as soon as a run like the dearest one could pass the limit, and always has room without one', () => {
     const [tight, open] = [purseFor(prices, 3), purseFor(prices)];
@@ -106,7 +118,8 @@ describe('purseFor', () => {
     purse.count(file(call(2_000_000)));
     expect(purse.count(file(call(1, 'other')))).toBe('there is no price for other');
     expect(purse.count(file([], true))).toBeUndefined();
-    expect(purse.spent()).toBe(6);
+    // It counts against the limit, and is no cost that anybody knows.
+    expect(purse.sum()).toEqual({ spent: 6, dearest: 2, known: 2, unknown: 2, why: 'there is no price for other' });
   });
 });
 
@@ -126,7 +139,7 @@ describe('the sentences', () => {
   it.each([[2, 3, 4], [2, 4, undefined], [1, 1, undefined], [3, 4, 5], [3, 5, undefined], [4, 5, 6], [4, 6, undefined]])('with %d versions and %d times, luck asks for %s', (versions, times, needed) => {
     const said = luckSentence(3, versions, times);
     if (needed === undefined) expect(said).toBeUndefined();
-    else expect(said).toContain(`That takes ${String(needed)} or more`);
+    else expect(said).toContain(`${versions > 2 ? ` when ${String(versions)} versions are compared at once` : 'from luck'}. That takes ${String(needed)} or more`);
   });
   it('say what came of it', () => {
     const made = kept(noon, noon).map((one) => ({ ...one, hasFailed: false }));
@@ -135,8 +148,22 @@ describe('the sentences', () => {
     expect(nameOf(made[1]!)).toBe('old, "a", run 2');
   });
   it('say what it cost, also when two amounts look alike', () => {
-    expect(costSentence({ spent: 0.01234, dearest: 0.01, limit: Infinity, runs: 3, missing: 0 })).toBe('All 3 runs in the folder together cost 0.0123 dollars.');
-    expect(costSentence({ spent: 0.49996, dearest: 0.01, limit: 0.5, runs: 3, missing: 1 })).toBe('1 run was not made, because another one could pass the limit: 0.49996 of 0.5 dollars are spent, and the dearest run cost 0.01.');
+    const sum = { spent: 0.01234, dearest: 0.01, known: 0.01234, unknown: 0, limit: Infinity, runs: 3, missing: 0 };
+    expect(costSentence(sum)).toBe('All 3 runs in the folder together cost 0.0123 dollars.');
+    expect(costSentence({ ...sum, spent: 0.49996, limit: 0.5, missing: 1 })).toBe('1 run was not made, because another one could pass the limit: 0.49996 of 0.5 dollars are spent, and the dearest run cost 0.01.');
+  });
+  it('never say a cost that nobody knows', () => {
+    const sum = { spent: 6, dearest: 2, known: 2, unknown: 2, why: 'there is no price for x', limit: Infinity, runs: 3, missing: 0 };
+    expect(costSentence(sum)).toBe('1 run in the folder cost 2 dollars. What the other 2 cost is not known: there is no price for x.');
+    expect(costSentence({ ...sum, runs: 4, known: 4 })).toBe('2 runs in the folder together cost 4 dollars. What the other 2 cost is not known: there is no price for x.');
+    expect(costSentence({ ...sum, runs: 4, unknown: 1 })).toContain('What the other one cost is not known');
+    expect(costSentence({ ...sum, runs: 2, known: 0 })).toBe('What the 2 runs in the folder cost is not known: there is no price for x.');
+    expect(costSentence({ ...sum, runs: 1, unknown: 1, known: 0 })).toBe('What this run cost is not known: there is no price for x.');
+    expect(costSentence({ ...sum, limit: 7, missing: 4 })).toContain('6 of 7 dollars are spent, and the dearest run cost 2. That counts 2 runs of unknown cost like the dearest one.');
+  });
+  it('say that there is nothing, and count one as one', () => {
+    expect(endSentence([], [])).toBe('No new run.');
+    expect(endSentence([], kept(noon))).toMatch(/^No new run\. Here is the run made on 2 Jan 2027, 12:05\. What/);
   });
   it('do not repeat a whole page that an error holds', () => expect([whatItSays(new Error('x'.repeat(1000))).length, whatItSays('plain'), whatItSays(undefined)]).toEqual([301, 'plain', 'undefined']));
 });

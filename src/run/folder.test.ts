@@ -41,6 +41,7 @@ describe('the limit in dollars', () => {
     expect(await run({ b: () => agent() }, { ...dollars, limit: 5 })).toMatchObject({ made: 1, missing: 2 });
     expect(await run({ b: () => agent() }, { ...dollars, cases: [one] })).toMatchObject({ made: 0, missing: 0 });
     expect(told.at(-1)).toBe('All 5 runs in the folder together cost 5 dollars.');
+    expect(told.some((line) => line.includes('Here are the .'))).toBe(false);
   });
   it('and the runs that were set aside', async () => {
     await run({ a: () => agent() }, dollars);
@@ -52,6 +53,8 @@ describe('the limit in dollars', () => {
   });
   it('is no promise when the cost of one of them is not known', async () => {
     await run({ a: () => agent('nameless') });
+    expect(await run({ b: () => agent() }, { prices: dollars.prices, goOn: true })).toMatchObject({ made: 3 });
+    expect(told.at(-1)).toBe('3 runs in the folder together cost 3 dollars. What the other 3 cost is not known: there is no price for nameless.');
     await expect(run({ b: none }, { ...dollars, limit: 5 })).rejects.toThrow(/^The limit cannot be kept, because the cost of a run is not known: there is no price for nameless \(.+one\.1\.json\)$/);
   });
 });
@@ -108,7 +111,8 @@ describe('two at once', () => {
   it('holdFolder goes by whether the other program still runs', async () => {
     const leave = async (mark: unknown) => { await mkdir(savedIn, { recursive: true }); await writeFile(join(savedIn, MARK), typeof mark === 'string' ? mark : JSON.stringify(mark)); };
     const gone = spawnSync(process.execPath, ['--eval', '0']).pid;
-    for (const mark of [{ pid: process.pid, computer: hostname() }, { pid: gone, computer: 'another one' }, { pid: 0, computer: hostname() }, {}, '']) {
+    // Number 1 belongs to the computer itself, and runs as long as that does.
+    for (const mark of [{ pid: process.pid, computer: hostname() }, { pid: 1, computer: hostname() }, { pid: gone, computer: 'another one' }, { pid: 0, computer: hostname() }, {}, '']) {
       await leave(mark);
       await expect(holdFolder(savedIn)).rejects.toThrow('is in use');
     }
@@ -136,7 +140,17 @@ describe('a damaged folder is no dead end', () => {
     await expect(run({ old: none }, { goOn: true })).rejects.toThrow(/plan\.json is damaged, or another version of footprint-eval wrote it\. Delete it and start again with goOn: true/);
     await rm(join(savedIn, 'plan.json'));
     await expect(run({ old: none })).rejects.toThrow('holds 3 runs already, made on');
+    // Also when only another version is asked now, or another question.
+    await expect(run({ new: none }, { goOn: true })).rejects.toThrow('nothing may be built');
+    await rm(join(savedIn, 'plan.json'));
+    await expect(run({ old: none }, { goOn: true, cases: [{ ...one, id: 'four', question: 'Is it four?' }] })).rejects.toThrow('nothing may be built');
+    await rm(join(savedIn, 'plan.json'));
     expect(await run({ old: () => agent() }, { goOn: true, times: 2 })).toMatchObject({ made: 3, found: 3 });
+  });
+  it('but a folder of somebody else stays one, also when its files have such names', async () => {
+    await mkdir(join(savedIn, 'pages'), { recursive: true });
+    for (const [name, text] of [['page.1.json', '{"a":1}'], ['page.2.json', '{"ha']] as const) await writeFile(join(savedIn, 'pages', name), text);
+    await expect(run({ old: none }, { goOn: true })).rejects.toThrow('holds other files already');
   });
   it('a program that was killed while it wrote leaves only a hidden file, and that is in nobody\'s way', async () => {
     await mkdir(join(savedIn, 'old'), { recursive: true });
@@ -158,9 +172,16 @@ describe('what it tells', () => {
     expect(await filesIn('new')).toHaveLength(3);
     expect(await filesIn('old')).toHaveLength(3);
   });
-  it('and counts them for each version by itself', async () => {
-    await expect(run({ old: () => agent('m', breaks), new: () => agent('m', breaks) }, { times: 5 })).rejects.toThrow(/^3 runs of old in a row .+ delete .+old.one\.1\.json, .+old.two\.1\.json, .+old.three\.1\.json$/);
+  it('and counts them for each version by itself, and names all that are to be made again', async () => {
+    const why = await run({ old: () => agent('m', breaks), new: () => agent('m', breaks) }, { times: 5 }).catch((error: Error) => error.message) as string;
+    expect(why).toMatch(/^3 runs of old in a row failed before any model answered: no power\./);
+    // The one that ends it counts too.
+    expect(told.at(-1)).toMatch(/^5 new runs\. 5 of them failed/);
     expect([await filesIn('old'), await filesIn('new')].map(({ length }) => length)).toEqual([3, 2]);
+    // Who does what it says has nothing left of the wrong key.
+    for (const path of why.split(' delete ')[1]!.split(', ')) await rm(path);
+    expect([await filesIn('old'), await filesIn('new')]).toEqual([[], []]);
+    expect(await run({ old: () => agent(), new: () => agent() }, { goOn: true })).toMatchObject({ made: 6, failed: 0, found: 0 });
   });
   it('says what an agent failed with that came to no question', async () => {
     const early = () => Object.assign(agent(), { run: () => Promise.reject(new Error('no such plan')) });
@@ -191,6 +212,10 @@ describe('what it tells', () => {
 
 it('counts before it lists, so a mistyped number is refused and not worked through', async () =>
   expect(run({ old: none }, { times: 20_000_000_000, atMost: 10 })).rejects.toThrow('60000000000 runs are to be made, and atMost allows 10'));
+it('counts only the runs that it wants when it says how many are missing', async () => {
+  await run({ old: () => agent() }, { times: 5, cases: [one] });
+  await expect(run({ old: none }, { times: 2, cases: [one, two], atMost: 1, goOn: true })).rejects.toThrow('2 runs are to be made, and atMost allows 1');
+});
 it('goes by the settings as they were when it was called', async () => {
   const [versions, cases]: [Record<string, () => ReturnType<typeof agent>>, Case[]] = [{ old: () => agent() }, [one]];
   const going = run(versions, { cases });
