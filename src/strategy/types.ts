@@ -15,7 +15,7 @@ export interface Opinion {
 
 /** What the number of a strategy counts. It only changes the words of the report. */
 export interface NumberKind {
-  /** What stands behind the number, such as `right notes`. */
+  /** What stands behind the number, such as `of the right notes`. */
   readonly unit?: string;
   /** Which way is better. Without it the report says `higher` and `lower`. */
   readonly better?: 'more' | 'less';

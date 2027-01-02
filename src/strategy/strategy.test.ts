@@ -18,6 +18,10 @@ describe('which strategies are refused', () => {
     ['no judge', [{ name: 'tone' }], '"tone" has no judge'],
     ['a misspelled word', [{ name: 'tone', judge, sameEverytime: true }], '"sameEverytime", which means nothing here'],
     ['a promise that is no yes or no', [{ name: 'tone', judge, sameEveryTime: 'yes' }], 'true or false'],
+    ['a number that says not what it counts', [{ name: 'tone', judge, number: 3 }], 'number says what is counted'],
+    ['a misspelled word about its number', [{ name: 'tone', judge, number: { units: 'x' } }], 'number has "units", which means nothing here'],
+    ['an empty unit', [{ name: 'tone', judge, number: { unit: ' ' } }], 'the unit of its number is a text'],
+    ['another way to be better', [{ name: 'tone', judge, number: { better: 'higher' } }], 'better is "more" or "less"'],
     ['two of one name', [{ name: 'tone', judge }, { name: 'Tone ', judge }], 'already a column called "Tone "'],
     ['the name of a built-in column', [{ name: 'Correctness', judge }], 'already a column called "Correctness"'],
   ])('%s', (_, given, message) => {
@@ -42,11 +46,22 @@ describe('which strategies are refused', () => {
   });
 });
 
+it('a strategy keeps what its number counts, as a copy', () => {
+  const number = { unit: 'points', better: 'less' as const };
+  const [own, plain] = admitStrategies([{ name: 'a', judge, number }, { name: 'b', judge, number: {} }], 1);
+  expect([own!.number, plain!.number]).toEqual([number, {}]);
+  expect(own!.number).not.toBe(number);
+});
+
 describe('what a strategy gives back', () => {
   const said = (given: unknown) => ask({ name: 'x', judge: () => given as never }, look);
 
   it.each(['good', 'bad', 'cannot tell'])('%s is taken as it is, and nothing else is kept', async (verdict) =>
     expect(await said(Promise.resolve({ verdict, why: 'so', score: 3 }))).toEqual({ column: 'x', verdict, word: verdict, why: 'so' }));
+
+  it.each([0, -2.5, 1e9])('the number %d beside its verdict, which it does not change', async (number) => expect(await said({ verdict: 'bad', why: 'so', number })).toEqual({ column: 'x', verdict: 'bad', word: 'bad', why: 'so', number }));
+  it.each([undefined, null, NaN, Infinity, '3', [3]])('%s is no number, and is not taken for 0', async (number) => expect(await said({ verdict: 'good', why: 'so', number })).toEqual({ column: 'x', verdict: 'good', word: 'good', why: 'so' }));
+  it('a number alone is no verdict', async () => expect(await said({ number: 3 })).toMatchObject({ failed: true, why: expect.stringContaining('no verdict') as string }));
 
   it.each([undefined, null, 'good', true, {}, [], { verdict: 'Good', why: 'so' }, { verdict: 'pass' }])('%j is no verdict, and never counts as good', async (given) =>
     expect(await said(given)).toMatchObject({ verdict: 'cannot tell', failed: true, why: expect.stringContaining('no verdict') }));

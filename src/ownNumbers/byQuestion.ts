@@ -8,6 +8,7 @@ export interface Question {
   readonly missing: number;
 }
 
+/** The plain average. */
 export const meanOf = (values: readonly number[]): number => values.reduce((sum, value) => sum + value, 0) / values.length;
 /** First one average for each question, and then the average of those. So every question counts the same, however often it was asked. */
 export const usualOf = (questions: readonly (readonly number[])[]): number => meanOf(questions.map(meanOf));

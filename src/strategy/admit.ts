@@ -44,10 +44,10 @@ function admit(one: Strategy, which: string): Strategy {
 
 function admitKind(name: string, kind: NumberKind): NumberKind {
   const refuse = (why: string): never => { throw new InvalidStrategyError(`strategy "${name}": ${why}`); };
-  if (typeof kind !== 'object' || kind === null) return refuse("number says what is counted, such as { unit: 'right notes', better: 'more' }. The number of a run is what judge gives back");
+  if (typeof kind !== 'object' || kind === null) return refuse("number says what is counted, such as { unit: 'of the right notes', better: 'more' }. The number of a run is what judge gives back");
   const { unit, better, ...rest } = kind;
   if (Object.keys(rest).length > 0) return refuse(`number has "${Object.keys(rest).join('", "')}", which means nothing here. It can have: unit, better`);
-  if (unit !== undefined && (typeof unit !== 'string' || unit.trim() === '')) return refuse('the unit of its number is a word, such as "right notes"');
+  if (unit !== undefined && (typeof unit !== 'string' || unit.trim() === '')) return refuse('the unit of its number is a text, such as "of the right notes"');
   if (better !== undefined && better !== 'more' && better !== 'less') return refuse('better is "more" or "less"');
   return { ...(unit !== undefined && { unit }), ...(better !== undefined && { better }) };
 }

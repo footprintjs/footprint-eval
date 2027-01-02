@@ -12,6 +12,7 @@ Uses [`chance`](../chance), [`recording`](../recording). Used by [`dashboard`](.
 
 ## What it offers
 
+- **`measures`** ([changes.ts](changes.ts)): All numbers that are compared.
 - **`numberChanges`** ([changes.ts](changes.ts)): What the new version takes more or less of.
 - **`admitPrices`** ([price.ts](price.ts)): Takes the prices as they are now, and refuses what cannot be one.
 - **`numbersOf`** ([sumUp.ts](sumUp.ts)): What all runs of one version took.
