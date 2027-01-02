@@ -1,11 +1,12 @@
 import type { Refused, SavedRun } from '../recording/index.js';
 import { rowsOf, type Files } from './fields.js';
 import { oddOnes, type RestsOn } from './odd.js';
-import { pairsOf, placesIn, turned, type Pair } from './pairs.js';
+import { pairsOf, placesIn, type Pair } from './pairs.js';
 import { sameOnlyFor, sameSetUpIn } from './same.js';
 import { setUpOf } from './setUp.js';
-import { straysIn } from './strays.js';
+import type { Strays } from './strays.js';
 import type { MixUp, SameSetUp } from './types.js';
+import { inWrongPlace } from './wrongPlace.js';
 
 /** The files of one version, as they were read. */
 export interface Read {
@@ -40,14 +41,16 @@ function sameInPart(pairs: readonly Pair[], [were, are]: readonly [Files, Files]
 /** Finds such files in two versions at once, and tells when both versions describe one and the same set-up. What fits the question, and is the same in both versions, is no difference. */
 export function mixUpsBetween(old: Read, now: Read, cases: { readonly before: readonly RestsOn[]; readonly after: readonly RestsOn[] }): { readonly before: readonly MixUp[]; readonly after: readonly MixUp[]; readonly sameSetUp?: SameSetUp } {
   const [were, are] = [filesOf(old), filesOf(now)];
-  const { pairs, settled } = pairsOf(were, are);
+  const both = pairsOf(were, are);
+  const { pairs, settled } = both;
   const split = new Set(pairs.flatMap(({ path, question }) => (question === undefined ? [] : [path])));
-  const side = (files: Files, some: readonly Pair[], mine: readonly RestsOn[]): readonly MixUp[] => {
+  const side = (files: Files, strays: Strays, mine: readonly RestsOn[]): readonly MixUp[] => {
     // When no question was asked twice, a file has no other beside it. Then it is compared with all.
     const askedTwice = placesIn(files).size < files.questions.length;
-    return oddOnes(files, rowsOf(files), mine, { strays: straysIn(some, files.setUps.length), byQuestion: (row) => settled.has(row.path) || (askedTwice && split.has(row.path)) });
+    return oddOnes(files, rowsOf(files), mine, { strays, byQuestion: (row) => settled.has(row.path) || (askedTwice && split.has(row.path)) });
   };
-  const [before, after] = [side(were, pairs, cases.before), side(are, pairs.map(turned), cases.after)];
+  const wrong = inWrongPlace(were, are, both);
+  const [before, after] = [side(were, wrong.before, cases.before), side(are, wrong.after, cases.after)];
   const isMixed = [...before, ...after].some(({ otherVersion }) => otherVersion !== undefined);
   const sameSetUp = sameSetUpIn(pairs, [were, are]) ?? (isMixed ? undefined : sameInPart(pairs, [were, are], cases.after));
   return { before, after, ...(sameSetUp && { sameSetUp }) };

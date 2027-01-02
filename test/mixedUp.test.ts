@@ -132,6 +132,31 @@ describe('one old file among the new ones', () => {
       const chosen = (big: 'a' | 'b'): readonly One[] => [...five('north', 'a', 'Guess.'), ...five('south', big === 'a' ? 'big-1' as 'a' : 'big-2' as 'a', 'Guess.')];
       expect(await look(chosen('a'), chosen('b'))).toMatchObject({ why: [], same: { onlyFor: ['north'] } });
     });
+    describe('and the model too, with a larger one for South', () => {
+      const files = (small: string, big: string, text: string): readonly One[] => [...five('north', small as 'a', text), ...five('south', big as 'a', text)];
+      /** With so many old files among those about South. */
+      const withOld = (before: readonly One[], after: readonly One[], many: number): readonly One[] => [...after.slice(0, 10 - many), ...before.slice(10 - many)];
+      it.each<[string, readonly One[], readonly One[], string]>([
+        ['the larger one is new, and the prompt', files('a', 'big-1', 'Guess.'), files('a', 'big-2', 'Look.'), 'llm.model is "big-1" there and "big-2" in the others that were asked the same'],
+        ['both are new', files('a', 'big-1', 'Guess.'), files('b', 'big-2', 'Guess.'), 'llm.model is "big-1" there and "big-2" in the others that were asked the same'],
+        ['only the larger one is new', files('a', 'big-1', 'Guess.'), files('a', 'big-2', 'Guess.'), 'llm.model is "big-1" there and "big-2" in the others that were asked the same'],
+      ])('finds old files when %s, and only those', async (_, before, after, what) => {
+        expect(await look(before, after)).toMatchObject({ why: [], text: expect.not.stringContaining('another set-up') as string });
+        const { why, notes } = await look(before, withOld(before, after, 1));
+        expect([why, notes.filter((one) => one.includes('set-up of') || one.includes('another set-up'))]).toEqual([[expect.stringContaining(`1 of 10 files of the new version has the set-up of the old version: ${what} (file 10).`)], []]);
+        expect((await look(before, withOld(before, after, 3))).why).toEqual([expect.stringMatching(/3 of 10 files of the new version have the set-up of the old version: .*8, 9 and 10|2 of 10 files of the new version differ from the old version, while most do not: .*6 and 7/)]);
+      });
+      it.each<[string, readonly One[], readonly One[], RegExp]>([
+        ['the new version has one model for all', files('a', 'big', 'Guess.'), files('a', 'a', 'Guess.'), /1 of 10 files of the new version has the set-up of the old version: .*\(file 10\)/],
+        ['two texts became one', [...five('north', 'a', 'Guess.'), ...five('south', 'a', 'For South.')], files('a', 'a', 'Guess.'), /1 of 10 files of the new version has the set-up of the old version: .*\(file 10\)/],
+        // Here most files say what the old version says, so the others are named.
+        ['the old version had one model for all', files('a', 'a', 'Guess.'), files('a', 'big', 'Guess.'), /^4 of 10 files of the new version differ from the old version, while most do not: .*\(files 6, 7, 8 and 9\)/],
+      ])('cannot tell a choice from a mix-up when only one version chooses, and stops with an old file and without: %s', async (_, before, after, what) => {
+        expect((await look(before, after)).isOk).toBe(false);
+        expect((await look(before, withOld(before, after, 1))).why).toContainEqual(expect.stringMatching(what));
+        expect((await look(withOld(after, before, 1), after)).isOk).toBe(false);
+      });
+    });
     it('swapped files are not called the same set-up', async () => {
       const [one, other] = [[guess[0]!, see[0]!, guess[5]!, see[5]!].map(([id, , text], at): One => [id, at % 2 === 0 ? 'a' : 'b', text]), [see[0]!, guess[0]!, see[5]!, guess[5]!].map(([id, , text], at): One => [id, at % 2 === 0 ? 'b' : 'a', text])];
       expect((await look(one, other)).same).toBeUndefined();

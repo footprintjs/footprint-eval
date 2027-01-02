@@ -75,7 +75,10 @@ describe('goesWithTheQuestion', () => {
   it.each([
     ['each question has a text of its own, the same in both', 'qr', 'QR', 'rq', 'RQ', true],
     ['one of them has another one now, and the other question has not', 'qr', 'QR', 'rq', 'RS', true],
-    ['both have another one', 'qr', 'QR', 'qr', 'ST', false],
+    ['both have another one', 'qr', 'QR', 'qr', 'ST', true],
+    ['one file is in the wrong place', 'qqqrrr', 'QQQRRR', 'qqqrrr', 'QQQRSS', true],
+    ['the files of one question do not agree', 'qqrrss', 'QSRRTT', 'qqrrss', 'QQRRTT', false],
+    ['both have the same other one', 'qr', 'QR', 'qr', 'SS', false],
     ['one of them has another one now, and the old one is still there for another question', 'qrs', 'QRR', 'qrs', 'QRS', false],
     ['one of them has now what another question had before', 'qrs', 'QRS', 'qrs', 'QRR', false],
     ['the old version says one thing to all', 'qrs', 'QQQ', 'qrs', 'QRR', false],
@@ -92,7 +95,7 @@ describe('goesWithTheQuestion', () => {
 
 describe('pairsOf', () => {
   it('compares a model in all files at once', () =>
-    expect(pairsOf(filesOf('qr', { x: 'ab' }), filesOf('q', { x: 'a' }))).toEqual({ pairs: [{ part: 'start', path: 'x', mine: { at: [0, 1], said: ['a', 'b'] }, theirs: { at: [0], said: ['a'] } }], settled: new Set() }));
+    expect(pairsOf(filesOf('qq', { x: 'ab' }), filesOf('q', { x: 'a' }))).toEqual({ pairs: [{ part: 'start', path: 'x', mine: { at: [0, 1], said: ['a', 'b'] }, theirs: { at: [0], said: ['a'] } }], settled: new Set(), again: [] }));
   const isSplit = (path: string, mine: readonly [string, string], theirs: readonly [string, string]) => pairsOf(filesOf(mine[0], { [path]: mine[1] }, 'first call'), filesOf(theirs[0], { [path]: theirs[1] }, 'first call')).pairs.some(({ question }) => question !== undefined);
   it('takes a system text for one for all as soon as one version has it so, for more than one question', () => {
     expect(isSplit('systemText', ['qr', 'aa'], ['qr', 'bc'])).toBe(false);
@@ -109,6 +112,17 @@ describe('pairsOf', () => {
   });
   it('and a text question by question, also when only one version was asked it', () =>
     expect(pairsOf(filesOf('qrq', { systemText: 'aba' }, 'first call'), filesOf('q', { systemText: 'c' }, 'first call')).pairs.map(({ question, mine, theirs }) => [question, mine, theirs])).toEqual([['q', { at: [0, 2], said: ['a', 'a'] }, { at: [0], said: ['c'] }], ['r', { at: [1], said: ['b'] }, { at: [], said: [] }]]));
+  it('and a model that only one version chooses by the question in both ways', () => {
+    const again = (mine: readonly [string, string], theirs: readonly [string, string]) => pairsOf(filesOf(mine[0], { x: mine[1] }), filesOf(theirs[0], { x: theirs[1] })).again.map(({ question }) => question);
+    expect(again(['qqrr', 'aabb'], ['qqrr', 'aaab'])).toEqual(['q', 'r']);
+    expect(again(['qqrr', 'aaab'], ['qqrr', 'aabb'])).toEqual(['q', 'r']);
+    // A file that ended too early says nothing against it.
+    const ended = filesOf('qqrr', { x: 'aabb' });
+    expect(pairsOf({ ...ended, setUps: [...ended.setUps.slice(0, 3), {}] }, filesOf('qqrr', { x: 'aaaa' })).again).toHaveLength(2);
+    // One for all in both, or not the same every time.
+    expect(pairsOf(filesOf('qqqrrr', { x: 'aabbba' }), filesOf('qqqrrr', { x: 'cccccc' })).again).toEqual([]);
+    for (const said of ['aaaa', 'aaab', 'abab']) expect(again(['qqrr', said], ['qqrr', 'cccc'])).toEqual([]);
+  });
   it('also a model that goes with the question in both', () => {
     const { pairs, settled } = pairsOf(filesOf('qr', { x: 'ab' }), filesOf('rq', { x: 'ba' }));
     expect([pairs.map(({ question }) => question), [...settled]]).toEqual([['q', 'r'], ['x']]);
@@ -156,7 +170,8 @@ describe('sameSetUpIn and sameOnlyFor', () => {
 describe('straysIn', () => {
   const side = (letters: string) => ({ at: [...letters].map((_, at) => at), said: [...letters].map((one) => (one === '?' ? undefined : one)) });
   const pair = (mine: string, theirs: string, path = 'x', part: Pair['part'] = 'start'): Pair => ({ part, path, mine: side(mine), theirs: side(theirs) });
-  const marks = (...pairs: readonly Pair[]): string => straysIn(pairs, pairs[0]!.mine.at.length).map((one) => (one === undefined ? ' ' : one ? 'x' : '-')).join('');
+  const marks = (...pairs: readonly Pair[]): string => marksOf(pairs);
+  const marksOf = (pairs: readonly Pair[], again: readonly Pair[] = []): string => straysIn({ pairs, again }, pairs[0]!.mine.at.length).map((one) => (one === undefined ? ' ' : one ? 'x' : '-')).join('');
   it.each([
     ['one old file', 'bbab', 'aaaa', '--x-'],
     ['half of them, whatever comes first', 'aabb', 'aaaa', 'xx--'],
@@ -184,6 +199,11 @@ describe('straysIn', () => {
     expect(marks(pair('bbbaa', 'aaabb', 'systemText', 'first call'))).toBe('     ');
     expect(marks(pair('bbbaa', 'aaaaa', 'systemText', 'first call'))).toBe('---xx');
     expect(marks(pair('bbbaa', 'aaabb'))).toBe('---xx');
+  });
+  it('takes a file for one of the other version when one way of comparing a field finds it', () => {
+    // All files say `a`, and only the files of one question show that the last one is in the wrong place.
+    const [all, some] = [pair('aaaab', 'aaabb'), { ...pair('aab', 'bb'), mine: { at: [2, 3, 4], said: ['a', 'a', 'b'] } }];
+    for (const both of [[all, some], [some, all]]) expect(marks(...both.map((one) => one))).toBe('  --x');
   });
   it('asks neither the day nor the version of AgentFootprint', () => {
     expect(marks(pair('bba', 'aaa', 'x', 'made with'))).toBe('   ');
