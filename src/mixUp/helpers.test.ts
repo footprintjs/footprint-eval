@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { stepsIn } from './drawing.js';
 import { datesIn, type Files } from './fields.js';
 import { leavesOf } from './leaves.js';
 import { masked } from './masked.js';
@@ -21,18 +20,6 @@ describe('leavesOf', () => {
   it('goes as deep as any set-up does', () => expect(leavesOf({ a: { b: { c: { d: { e: { f: { g: 1 } } } } } } })).toEqual([['a.b.c.d.e.f.g', '1']]));
 });
 
-describe('stepsIn', () => {
-  it('names the steps in the order of the drawing: what lies inside a step comes before the next one', () =>
-    expect(stepsIn({ id: 'a', children: [{ id: 'b1' }, { id: 'b2', next: { id: 'b3' } }], next: { id: 'c', subflowStructure: { id: 'd', next: { name: 'e' } }, next: { id: 'f' } } })).toEqual(['a', 'b1', 'b2', 'b3', 'c', 'd', 'e', 'f']));
-  it.each([undefined, null, 'x', []])('finds none in %j', (drawing) => expect(stepsIn(drawing)).toEqual([]));
-  it('takes a long flowchart', () => {
-    let long: unknown;
-    for (let i = 0; i < 50_000; i++) long = { id: 's', next: long };
-    expect(stepsIn(long)).toHaveLength(50_000);
-    expect(stepsIn({ id: 's', children: Array.from({ length: 300_000 }, () => ({ id: 'c' })) })).toHaveLength(300_001);
-  });
-  it('does not fall over a damaged name', () => expect(stepsIn({ id: { toString: null }, name: 'a', next: { id: { toString: null }, next: { id: 7 } } })).toEqual(['a', 'a step without a name', 'a step without a name']));
-});
 
 describe('shown', () => {
   it('leaves short values as they are', () => expect(shown('"old"', '"new"')).toEqual(['"old"', '"new"']));

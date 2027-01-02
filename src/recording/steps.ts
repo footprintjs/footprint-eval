@@ -1,9 +1,15 @@
+import { placesIn } from './places.js';
 import { isCount, tokensOf, type Tokens } from './tokens.js';
 import type { RecordedEvent } from './types.js';
 import { didWork, type ToolEvent } from './worked.js';
 
+interface Placed {
+  /** Which agent or call it was inside a whole flowchart, for example `step-1`. Absent in a run of one agent. */
+  readonly at?: string;
+}
+
 /** One call of a model. What the recording does not hold is absent, never 0. */
-export interface ModelStep {
+export interface ModelStep extends Placed {
   readonly kind: 'model';
   /** Absent when another one than the first answered: the recording does not say which. */
   readonly model?: string;
@@ -17,7 +23,7 @@ export interface ModelStep {
 }
 
 /** One call of a tool. */
-export interface ToolStep {
+export interface ToolStep extends Placed {
   readonly kind: 'tool';
   readonly tool: string;
   /** What the model asked it for. */
@@ -61,15 +67,17 @@ function helpersOf(type: string, payload: Bag): readonly ModelStep[] {
 /** Every call of a model and of a tool, in the order in which they started. AgentFootprint's recorder has put them in order and timed them. */
 export function stepsOf(events: readonly RecordedEvent[]): readonly Step[] {
   const steps: Step[] = [];
-  // The newest call with an id counts, because some models number their calls anew in every reply.
-  const tools = new Map<unknown, Open<ToolStep>>();
+  const placeOf = placesIn(events);
+  // The newest call with an id counts, because some models number their calls anew in every reply. So do two agents that work side by side.
+  const tools = new Map<string, Open<ToolStep>>();
   const models = new Map<unknown, { step: Open<ModelStep>; provider: unknown; tries: number }>();
-  const add = <One extends Step>(step: One): One => { steps.push(step); return step; };
-  for (const { type, payload, meta } of events) {
-    const event = bagOf(payload);
-    const id = meta?.runtimeStageId;
+  for (const one of events) {
+    const { type, payload, meta } = one;
+    const [event, id, { at }] = [bagOf(payload), meta?.runtimeStageId, placeOf(one)];
     const open = models.get(id);
-    helpersOf(type, event).forEach(add);
+    const call = JSON.stringify([at, event['toolCallId']]);
+    const add = <One extends Step>(step: One): One => { const placed = at === '' ? step : { ...step, at }; steps.push(placed); return placed; };
+    for (const step of helpersOf(type, event)) add(step);
     if (type === `${start}stream.llm_start`) models.set(id, { step: add(modelOf(event)), provider: event['provider'], tries: 1 });
     const again = open && triesAgain(type, event);
     // Every try is a call of its own and may have cost something. Only one that a circuit breaker held back never left.
@@ -84,8 +92,8 @@ export function stepsOf(events: readonly RecordedEvent[]): readonly Step[] {
       Object.assign(open.step, tokensOf(event['usage'], open.provider), open.tries === 1 && timeOf(event));
       models.delete(id);
     }
-    if (type === `${start}stream.tool_start` && typeof event['toolName'] === 'string') tools.set(event['toolCallId'], add<Open<ToolStep>>({ kind: 'tool', tool: event['toolName'], ...(event['args'] !== undefined && { input: event['args'] }), end: 'no result' }));
-    const ended = type === `${start}stream.tool_end` ? tools.get(event['toolCallId']) : undefined;
+    if (type === `${start}stream.tool_start` && typeof event['toolName'] === 'string') tools.set(call, add<Open<ToolStep>>({ kind: 'tool', tool: event['toolName'], ...(event['args'] !== undefined && { input: event['args'] }), end: 'no result' }));
+    const ended = type === `${start}stream.tool_end` ? tools.get(call) : undefined;
     if (ended !== undefined) Object.assign(ended, timeOf(event), { end: didWork(event as ToolEvent) ? 'worked' : 'failed' });
   }
   return steps;

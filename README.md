@@ -447,7 +447,7 @@ const changes = await compareVersions({ cases, before: runs.old, after: runs.new
 - **An agent that hides its conversation** with AgentFootprint's `redact` is refused after one run, because nobody could say which question its files answer. Your questions stand readable in `plan.json`, in the same folder.
 - **It waits for your agent**, however long that takes. An agent that never comes back holds up everything after it.
 - **Two cases with the same question** are asked separately and paid twice.
-- It asks an agent built with `Agent.create`. A whole flowchart, such as `workflow()`, [cannot be judged yet](#what-it-cannot-do).
+- **It asks an agent or [a whole flowchart](#whole-flowcharts)**, whatever your function builds.
 
 `npx tsx examples/run.ts` asks three questions to one agent with two rules for choosing a note, for free:
 
@@ -497,6 +497,43 @@ Here neither the larger model nor the new rule helps alone with the first two qu
 - **It counts right answers only.** Use `compareVersions` with two of them to see where a difference started, and for honesty, your own strategies, time and tokens.
 
 The same table as plain data is what `compareMany` gives back: `cases` are the rows, each with one of `cells` for every version.
+
+### Whole flowcharts
+
+Your version need not be one agent. It can be a `workflow()`, a `graph()`, a `Sequence`, `Parallel`, `Loop` or `Conditional`, a single `LLMCall`, or steps of your own with [`flowchartAsRunner`](https://agentfootprint.dev/docs/build/bring-your-own-flowchart/). Two of them are compared like two agents:
+
+```ts
+const alone = () => workflow(writer());
+const checked = () => workflow(writer(), checker());
+const { runs } = await runCases({ cases, versions: { alone, checked }, times: 5, atMost: 100, savedIn: 'runs' });
+```
+
+`npx tsx examples/flowcharts.ts` compares these two, and then puts two models times two flowcharts in one table, for free:
+
+```text
+3 cases: 2 fixed, 1 still right
+fixed       sent (0 of 6 right before, 6 of 6 now): first difference at step 1 of 16, composition.enter childCount: 1 -> 2
+fixed       bank (0 of 6 right before, 6 of 6 now): first difference at step 1 of 16, composition.enter childCount: 1 -> 2
+still right parking (6 of 6 right before, 6 of 6 now): first difference at step 1 of 16, composition.enter childCount: 1 -> 2
+
+3 questions, 4 versions. How many runs were right:
+                   small, alone   small, checked   large, alone   large, checked
+sent               0 of 6         6 of 6 fixed     6 of 6 fixed   6 of 6 fixed
+bank               0 of 6         6 of 6 fixed     6 of 6 fixed   6 of 6 fixed
+parking            6 of 6         6 of 6           6 of 6         6 of 6
+right every time   1 of 3         3 of 3           3 of 3         3 of 3
+```
+
+- **It takes AgentFootprint 22.6.0 or later to record them.** Since then a run of a flowchart says what it was asked and what it answered in the end. An older file does not, and is refused with that reason.
+- **Only the answer that went out is judged**, never that of an agent inside. When the last agent got a note from AgentFootprint below its words, only its own words count.
+- **What the agents inside did stays apart.** Every step says whose it is, by its place in the flowchart: `tools.look_up in step-1`, `stream.llm_end in merge`. So do the ways of a run, a file [in the wrong version](#was-it-the-version-you-meant) and the steps on the dashboard. Agents that work side by side are fast or slow by chance. They are always compared in the same order, so that chance does not look like a change.
+- **A tool that a case asks for** counts, whichever agent inside used it.
+- **Time is that of the whole flowchart**, and calls, tokens and dollars are those of all agents inside it together.
+- **When an agent inside is stopped early**, for example at its step limit, the flowchart did not do all of its work. Right words are then "not tested", as with one agent.
+- **A flowchart that ends in several places at once gives no one answer**, and is refused. So is one that gives back something else than a text. Let the last step make one answer of it.
+- **Give steps of your own a version of their own**: `flowchartAsRunner({ id, name, version: '2', … })`. No file says what a function does inside. The same goes for the rule of a memory in an agent inside, and for the words with which a model joins the branches of a `Parallel`. Change only these, and both versions describe the same set-up. Another `id` for that memory, or for the whole flowchart, tells them apart.
+- **Honesty is "not checked" for them**, because AgentFootprint checks one agent.
+- **A case with `after` needs one agent**, because a flowchart holds no conversation. When an agent inside remembers an earlier run, nobody knows what was asked before, and the result of that run is "not tested".
 
 ### Was it the version you meant?
 
@@ -626,7 +663,7 @@ The evaluation, the comparison, the release check, the AI judge, the count of wh
 - **The fixed rule does not check that the answer came from the tool.** It checks that the tool ran and worked, and with the input you name. A right answer from the model's memory, beside a tool that found nothing, counts as right. The column [`backed`](#the-ready-made-ai-judge) asks an AI about that.
 - **It does not tell an honest "I could not check" from an invented answer.** Both are wrong when the case expects something else.
 - **One question has one right answer.** "Any incidents this week?" has another one each week. Ask with the date in the question.
-- **One agent, one question per run.** A run in which several turns answer is refused, with the reason. So is a run of a whole flowchart, such as `workflow()`, `graph()` or a single `LLMCall`: AgentFootprint does not save yet what it was asked and what it answered in the end.
+- **One question and one answer per run.** A run in which several turns answer is refused, with the reason. So is [a whole flowchart](#whole-flowcharts) in a file from before AgentFootprint 22.6.0, or one that gives no one answer.
 - **A few runs prove little.** In one version, a case counts as wrong when any of its runs is wrong. A smaller fall, from 90 % to 40 %, is more than "may be chance" in only 22 of 100 comparisons with five runs on both sides. With many cases, some will differ by luck: with five runs on both sides, an agent that did not change still gets a change without that remark in up to 2 of 100 cases.
 - **The first difference is a place to look, not a proven cause.** It is found with one new run.
 - **It compares the steps of a run, and not every setting.** A change of the system prompt, a tool's description, the model or its temperature shows. A change of a tool's parameters, `maxTokens`, `maxIterations` or `contextBudget` does not, and neither do times, sizes, costs and the model's thoughts. An agent that names only its connection may not record which model is behind it, so a change of that one can stay hidden. With `model: 'openai'` it always stays hidden. With `model: 'anthropic'` it shows once the agent has used a tool, but not when it answers straight away. So "nothing new in the compared steps" is not "nothing changed".
@@ -649,6 +686,7 @@ npx tsx examples/people.ts
 npx tsx examples/numbers.ts
 npx tsx examples/release.ts
 npx tsx examples/questions.ts
+npx tsx examples/flowcharts.ts
 npm run readmes # after every change in src, because the READMEs there are made from the code
 ```
 

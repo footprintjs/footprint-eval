@@ -21,6 +21,7 @@ Types: [`NumberChange`](changes.ts), [`Price`](price.ts), [`Prices`](price.ts), 
 
 ## What works inside
 
+- **`buildsIn`** ([builds.ts](builds.ts)): An agent says at the start how it was built.
 - **`uncounted`** ([price.ts](price.ts)): Why the tokens of a call are not known.
 - **`costOf`** ([price.ts](price.ts)): What one model call cost, or why nobody can know.
 - **`tookOf`** ([took.ts](took.ts)): Reads what one run took.
@@ -31,4 +32,4 @@ Types: [`NumberChange`](changes.ts), [`Price`](price.ts), [`Prices`](price.ts), 
 - **`typicalOf`** ([typical.ts](typical.ts)): One number for all questions: first one for each question, and then the average of those.
 - **`unseenIn`** ([unseen.ts](unseen.ts)): Finds what AgentFootprint asked for itself without a step for it.
 
-Types: [`OneQuestion`](typical.ts), [`Unseen`](unseen.ts)
+Types: [`Builds`](builds.ts), [`OneQuestion`](typical.ts), [`Unseen`](unseen.ts)

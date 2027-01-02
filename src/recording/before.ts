@@ -1,6 +1,7 @@
 import { bag } from './bag.js';
 import { hidesQuestion } from './hidden.js';
 import { saidIn, turnsIn } from './history.js';
+import { remembersMore } from './remembers.js';
 import { turnOf } from './turn.js';
 import type { Earlier, SavedRun } from './types.js';
 
@@ -34,7 +35,10 @@ export function withBefore(runs: readonly SavedRun[]): readonly SavedRun[] {
   for (const { run, turn, talk } of placed) if (talk !== undefined && turn !== undefined && turn.is !== 'says nothing' && hasEnded(run)) at.set(nameOf(talk, turn.number), [...(at.get(nameOf(talk, turn.number)) ?? []), run]);
   return placed.map(({ run, turn, talk }) => {
     // A file that holds the whole conversation has said it already.
-    if (turn === undefined || run.before !== undefined) return run;
+    if (run.before !== undefined) return run;
+    // A whole flowchart has no number of its own. Only what its agents remember can tell that it was not the first question.
+    if (run.flowchart !== undefined) return remembersMore(run.recording) ? { ...run, before: [undefined] } : run;
+    if (turn === undefined) return run;
     const elsewhere = (number: number): readonly SavedRun[] => (talk === undefined ? [] : (at.get(nameOf(talk, number)) ?? []));
     // A first turn that was reminded of something, or two questions with one number: then a turn before it was not counted.
     const isTooLow = (turn.number === 1 && turn.wasReminded) || (turn.is === 'may be too low' && elsewhere(turn.number).some(({ question }) => question !== run.question));

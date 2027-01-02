@@ -64,7 +64,7 @@
     "@types/node": "^22.10.2",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "agentfootprint": "^22.3.0",
+    "agentfootprint": "^22.6.0",
     "esbuild": "^0.25.12",
     "footprintjs": "^17.0.0",
     "react": "^19.3.1",

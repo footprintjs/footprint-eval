@@ -1,7 +1,7 @@
 import { shareNow, tallyOf, type Share, type Tally } from '../change/index.js';
 import { whereTheyPart, type Comparison } from '../difference/index.js';
 import type { CaseResult, Result } from '../judge/index.js';
-import type { SavedRun } from '../recording/index.js';
+import { inOrder, type SavedRun } from '../recording/index.js';
 import { columnChanges, type ColumnChange } from './columns.js';
 
 /** One case in both versions, side by side. */
@@ -39,7 +39,8 @@ function differenceOf(before: CaseResult, after: CaseResult, share: Share, runs:
   const all = runsOf(before, runs.before);
   const old = 'old' in wanted ? runsOf(before, runs.before, wanted.old) : all;
   if ('old' in wanted && old.length === 1 && all.length > 1) return { found: 'unknown', why: `only 1 old run was ${wanted.old} here, and it takes two to tell noise from a change` };
-  return whereTheyPart(old.map(({ recording }) => recording.events), now.recording.events);
+  // Agents that work side by side are put in one order first. Otherwise chance would look like a change.
+  return whereTheyPart(old.map(({ recording }) => inOrder(recording.events)), inOrder(now.recording.events));
 }
 
 interface Versions {

@@ -1,19 +1,23 @@
 import { callOf, callsWithNote } from './notes.js';
+import { inOrder, placesIn } from './places.js';
 import { stepsOf, type ToolStep } from './steps.js';
 import type { RecordedEvent } from './types.js';
 import { didWork, type ToolEvent } from './worked.js';
 
 /** One call of a tool. */
-export interface ToolCall extends Pick<ToolStep, 'tool' | 'end'> {
+export interface ToolCall extends Pick<ToolStep, 'tool' | 'end' | 'at'> {
   /** Which reply of the model asked for it, counted from 0. Two calls out of one reply were asked for together, before either had a result. */
   readonly reply: number;
 }
 
-/** Every call of a tool that started, in order. */
+/** Every call of a tool that started, in order. Agents that work side by side come one after the other, always in the same order. */
 export function toolCalls(events: readonly RecordedEvent[]): readonly ToolCall[] {
   let reply = -1;
   let asked = false;
-  return stepsOf(events).flatMap((step) => {
+  let whose: string | undefined;
+  return stepsOf(inOrder(events)).flatMap((step) => {
+    if (step.at !== whose) asked = false;
+    whose = step.at;
     if (step.kind === 'model') {
       // A helping call is no reply of the agent's own model.
       if (step.helps === undefined) asked = false;
@@ -21,7 +25,7 @@ export function toolCalls(events: readonly RecordedEvent[]): readonly ToolCall[]
     }
     if (!asked) reply++;
     asked = true;
-    return [{ tool: step.tool, end: step.end, reply }];
+    return [{ tool: step.tool, end: step.end, reply, ...(step.at !== undefined && { at: step.at }) }];
   });
 }
 
@@ -47,17 +51,19 @@ function askedFor(input: unknown, { changedArgKeys: changed = [] }: ToolEvent): 
 
 /** Every call of a tool that worked, in the order in which they ended. */
 export function workedCalls(events: readonly RecordedEvent[]): readonly WorkedCall[] {
-  // The newest call with an id counts, because some models number their calls anew in every reply.
-  const open = new Map<unknown, { readonly tool: string; args: unknown }>();
+  const placeOf = placesIn(events);
+  // The newest call with an id counts, because some models number their calls anew in every reply. So do two agents that work side by side.
+  const open = new Map<string, { readonly tool: string; args: unknown }>();
   const noted = callsWithNote(events);
   const calls: WorkedCall[] = [];
-  for (const { type, payload } of events) {
-    const event = (payload ?? {}) as ToolEvent;
+  for (const one of events) {
+    const [{ type }, event, { at }] = [one, (one.payload ?? {}) as ToolEvent, placeOf(one)];
+    const id = JSON.stringify([at, event.toolCallId]);
     // The end of a call that waited for a person does not say whether a rule had changed its input before.
     if (type === 'agentfootprint.pause.resume') for (const waiting of open.values()) waiting.args = undefined;
-    if (type === 'agentfootprint.stream.tool_start' && typeof event.toolName === 'string') open.set(event.toolCallId, { tool: event.toolName, args: event.args });
+    if (type === 'agentfootprint.stream.tool_start' && typeof event.toolName === 'string') open.set(id, { tool: event.toolName, args: event.args });
     if (type !== 'agentfootprint.stream.tool_end') continue;
-    const call = open.get(event.toolCallId);
+    const call = open.get(id);
     if (call === undefined || !didWork(event)) continue;
     // AgentFootprint writes modelResult only when the model read something else than the tool gave back.
     const returned = event.modelResult === undefined ? event.result : event.modelResult;

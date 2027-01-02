@@ -63,11 +63,12 @@ const time = (milliseconds: number | undefined): string => (milliseconds === und
 const helps = { memory: 'model, to shorten a memory', skill: 'model, to choose a skill' } as const;
 
 function stepOf(step: RunNumbers['steps'][number]): PageStep {
-  if (step.kind === 'tool') return { what: start(step.tool), about: step.input === undefined ? '' : start(JSON.stringify(step.input)), end: step.end === 'no result' ? 'no result' : `${time(step.milliseconds)}${step.end === 'failed' ? ', failed' : ''}` };
+  const whose = step.at === undefined ? '' : ` in ${start(step.at)}`;
+  if (step.kind === 'tool') return { what: `${start(step.tool)}${whose}`, about: step.input === undefined ? '' : start(JSON.stringify(step.input)), end: step.end === 'no result' ? 'no result' : `${time(step.milliseconds)}${step.end === 'failed' ? ', failed' : ''}` };
   const { tokens, dollars } = step;
   const whole = (count: number): string => count.toLocaleString('en-US');
   const about = tokens === undefined ? 'tokens not known' : `read ${whole(tokens.input + tokens.cacheRead + tokens.cacheWrite)} tokens, wrote ${whole(tokens.output)}${tokens.thinking === 0 ? '' : `, thought ${whole(tokens.thinking)} beside that`}`;
-  return { what: step.helps === undefined ? 'model' : helps[step.helps], about: `${about}${dollars === undefined ? '' : `, ${amountOf('dollars', dollars)}`}`, end: time(step.milliseconds) };
+  return { what: step.helps === undefined ? `model${whose}` : helps[step.helps], about: `${about}${dollars === undefined ? '' : `, ${amountOf('dollars', dollars)}`}`, end: time(step.milliseconds) };
 }
 
 /** What one run took, or at least what is known of it. A run whose recording is not whole has nothing to show, and says so. */

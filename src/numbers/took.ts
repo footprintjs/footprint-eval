@@ -47,9 +47,13 @@ function lastedIn({ recording: { events } }: SavedRun): number {
   return read('runOffsetMs').reduce((most, one) => Math.max(most, one), (times.at(-1) ?? 0) - (times[0] ?? 0)) / 1000;
 }
 
-/** How long the run took until its answer, by AgentFootprint's own clock. */
-function secondsOf({ recording: { events } }: SavedRun): number | undefined {
-  const { durationMs } = (events.find(({ type }) => type === 'agentfootprint.agent.turn_end')?.payload ?? {}) as { durationMs?: unknown };
+const answered = 'agentfootprint.agent.turn_end';
+/** Did it come to an answer? An agent inside a whole flowchart can have one while the flowchart has none. */
+const hasEnded = ({ flowchart, recording: { events } }: SavedRun): boolean => flowchart?.hasEnded ?? events.some(({ type }) => type === answered);
+
+/** How long the run took until its answer, by AgentFootprint's own clock. Agents that work side by side share that time. */
+function secondsOf({ flowchart, recording: { events } }: SavedRun): number | undefined {
+  const { durationMs } = flowchart ? { durationMs: flowchart.milliseconds } : ((events.find(({ type }) => type === answered)?.payload ?? {}) as { durationMs?: unknown });
   return isCount(durationMs) ? durationMs / 1000 : undefined;
 }
 
@@ -77,7 +81,7 @@ export function tookOf(run: SavedRun, prices?: Prices): RunNumbers {
   const spent = prices && { spent: { dollars: models.reduce((sum, part) => sum + (part.dollars ?? 0), 0), isAll: dollars !== undefined } };
   // Neither of these did the whole work, and would look fast.
   const unknownRest = 'and nobody knows what the rest would have taken';
-  const unfinished = run.stoppedEarly ? `the agent was stopped before it was done, ${unknownRest}` : events.some(({ type }) => type === 'agentfootprint.agent.turn_end') ? undefined : `there is no answer, ${unknownRest}`;
+  const unfinished = !hasEnded(run) ? `there is no answer, ${unknownRest}` : run.stoppedEarly ? `${run.flowchart ? 'an agent inside' : 'the agent'} was stopped before it was done, ${unknownRest}` : undefined;
   if (unfinished !== undefined) {
     const tokensSoFar = models.reduce((sum, { tokens }) => sum + (allIn(tokens) ?? 0), 0);
     const atLeast = { seconds: secondsOf(run) ?? lastedIn(run), modelCalls: models.length + (unseen.calls ?? 0), toolCalls: steps.length - models.length, tokens: tokensSoFar, ...(spent && { dollars: spent.spent.dollars }) };

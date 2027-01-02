@@ -8,7 +8,7 @@ What counts as noise is measured: every field that differs between two runs of t
 
 A text that holds JSON is compared field by field, unless reading it would lose something. Names out of a file are quoted unless they are plain.
 
-Left out by name, because two runs can agree on them by chance: streamed pieces, call ids, and AgentFootprint's own counts of time, size and money. Some counts are still compared, for example `actual`, `overflowBy` and `projected` in the steps that report a limit, and the `bytes` of something the agent stored. A model's thoughts and their traces are left out too, because it decides anew before each call whether to think.
+Left out by name, because two runs can agree on them by chance: streamed pieces, ids of calls and runs, and AgentFootprint's own counts of time, size and money. Some counts are still compared, for example `actual`, `overflowBy` and `projected` in the steps that report a limit, and the `bytes` of something the agent stored. A model's thoughts and their traces are left out too, because it decides anew before each call whether to think.
 
 Uses no other folder. Used by [`compare`](../compare), [`mixUp`](../mixUp), [`patterns`](../patterns), [`report`](../report).
 
@@ -32,7 +32,8 @@ Types: [`Step`](steps.ts), [`Comparison`](whereTheyPart.ts), [`Difference`](wher
 - **`isBag`** ([opened.ts](opened.ts)): Is this something with keys?
 - **`opened`** ([opened.ts](opened.ts)): Gives the data in a text of JSON, because many tools return their data as one text.
 - **`short`** ([short.ts](short.ts)): A value in at most 80 characters.
-- **`kind`** ([steps.ts](steps.ts)): What kind of step this is, without the name of the program that wrote it.
+- **`kind`** ([steps.ts](steps.ts)): What kind of step this is and whose, without the name of the program that wrote it.
+- **`isSameKind`** ([steps.ts](steps.ts)): Do two runs take the same kind of step here, and by the same agent?
 - **`lastCallOf`** ([steps.ts](steps.ts)): The place of the model's last call.
 - **`stepsOf`** ([steps.ts](steps.ts)): The steps worth comparing, each named after its tool or its part of the prompt.
 - **`isBeside`** ([steps.ts](steps.ts)): Fields that say nothing about what a version does.

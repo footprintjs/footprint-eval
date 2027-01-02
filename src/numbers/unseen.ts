@@ -1,4 +1,5 @@
-import type { SavedRun } from '../recording/index.js';
+import { bag, workersIn, type Bag, type SavedRun } from '../recording/index.js';
+import { buildsIn } from './builds.js';
 
 /** Paid work that a recording mentions without a step for it. */
 export interface Unseen {
@@ -8,48 +9,44 @@ export interface Unseen {
   readonly why: readonly string[];
 }
 
-type Bag = Readonly<Record<string, unknown>>;
-const bagOf = (value: unknown): Bag => (typeof value === 'object' && value !== null ? (value as Bag) : {});
-const listOf = (value: unknown): readonly Bag[] => (Array.isArray(value) ? value.map(bagOf) : []);
+const listOf = (value: unknown): readonly Bag[] => (Array.isArray(value) ? value.map(bag) : []);
 
 /** AgentFootprint's own ways to choose a skill. Counting words and comparing meanings ask no model that writes. */
 const ownChooser = /^(keyword|embedding|llm-classifier)$/;
 const classifier = /^classifier(:|$)/;
-/** And its own ways to shorten a conversation. Only the last one asks a model. */
-const ownWindow = /^(sliding-window|token-budget|summarize-oldest)$/;
 
 /** Did a model write a summary of the conversation, or try to? It was asked all the same when it broke down, or when its answer had no token counts. */
 const isSummary = ({ summarizerTokens, refusals }: Bag): boolean => summarizerTokens !== undefined || listOf(refusals).some(({ reason }) => reason === 'summarizer-failed');
 
 /** AgentFootprint can draw facts out of a conversation for a memory. That may ask a model or follow fixed rules, and the recording does not say which. */
 const isDrawn = (snapshot: Bag): boolean =>
-  listOf(Object.values(bagOf(snapshot['subflowResults'])))
-    .flatMap(({ treeContext }) => listOf(bagOf(treeContext)['history']))
+  Object.values(bag(snapshot['subflowResults']))
+    .flatMap((one) => listOf(bag(bag(one)['treeContext'])['history']))
     .some(({ stageId }) => typeof stageId === 'string' && /(^|\/)sf-memory-write-[^/]+\/extract-(facts|beats)$/.test(stageId));
 
 /** Finds what AgentFootprint asked for itself without a step for it. A price per token would not fit a classifier, so its cost is never known. */
-export function unseenIn({ recording }: SavedRun): Unseen {
+export function unseenIn(run: SavedRun): Unseen {
+  const { recording, flowchart } = run;
   // An event stays, whatever happens later. The state of a run can miss what happened before it waited for a person, or in the round in which it broke off.
-  const eventsOf = (...types: readonly string[]): readonly Bag[] => recording.events.filter(({ type }) => types.some((one) => type === `agentfootprint.${one}`)).map(({ payload }) => bagOf(payload));
-  const snapshot = bagOf(recording.snapshot);
-  const state = bagOf(snapshot['sharedState']);
-  const agent = eventsOf('agent.run_configured')[0] ?? {};
+  const eventsOf = (...types: readonly string[]): readonly Bag[] => recording.events.filter(({ type }) => types.some((one) => type === `agentfootprint.${one}`)).map(({ payload }) => bag(payload));
+  const workers = workersIn(recording);
+  const built = buildsIn(run);
   const routed = eventsOf('skill.turn_routed');
-  const choosers = [...routed.map(({ scorer }) => scorer), state['entryScorer']].filter((one) => one !== undefined).map(String);
+  const chosen = workers.map(({ state }) => state['entryScorer']).filter((one) => one !== undefined);
+  const choosers = [...routed.map(({ scorer }) => scorer).filter((one) => one !== undefined), ...chosen].map(String);
   // A chooser that broke down leaves only its stage, and not even that when the agent waited for a person later.
-  const isSilent = state['entryScorer'] === undefined;
-  const brokeDown = isSilent && listOf(snapshot['commitLog']).some(({ stageId }) => stageId === 'pick-entry');
-  const isForgotten = isSilent && routed.length === 0 && agent['skillGraph'] !== undefined && eventsOf('pause.resume').length > 0;
-  const isLost = eventsOf('agent.turn_end').length === 0 && agent['reactMode'] === 'dynamic-whole-pass' && agent['window'] !== undefined;
-  const calls = listOf(state['compactions']).filter(isSummary).length;
+  const silent = workers.filter(({ state }) => state['entryScorer'] === undefined);
+  const isForgotten = silent.length > 0 && routed.length === 0 && built.hasSkills && eventsOf('pause.resume').length > 0;
+  const hasNoEnd = flowchart ? !flowchart.hasEnded : eventsOf('agent.turn_end').length === 0;
+  const calls = workers.flatMap(({ state }) => listOf(state['compactions'])).filter(isSummary).length;
 
   const uncounted: readonly (readonly [boolean, string])[] = [
-    [isDrawn(snapshot), 'facts were drawn out for a memory, and it is not recorded whether a model was paid for that'],
-    [listOf(agent['memories']).some(({ strategy }) => strategy === undefined), 'the agent has a memory of your own, and it is not recorded whether a model was paid for that'],
-    [agent['window'] !== undefined && !ownWindow.test(String(agent['window'])), 'the conversation is shortened in a way of your own, and it is not recorded whether a model was paid for that'],
-    [isLost, 'the agent shortens long conversations, and the round in which it broke off is not recorded'],
+    [isDrawn(bag(recording.snapshot)), 'facts were drawn out for a memory, and it is not recorded whether a model was paid for that'],
+    [built.hasOwnMemory, 'the agent has a memory of your own, and it is not recorded whether a model was paid for that'],
+    [built.hasOwnWindow, 'the conversation is shortened in a way of your own, and it is not recorded whether a model was paid for that'],
+    [hasNoEnd && built.canLoseARound, 'the agent shortens long conversations, and the round in which it broke off is not recorded'],
     [routed.some(({ scorer, decider }) => scorer === 'llm-classifier' || decider !== undefined), 'a model was asked which skill fits, and it is not recorded how often'],
-    [choosers.some((one) => !ownChooser.test(one) && !classifier.test(one)) || brokeDown, 'a skill was chosen in a way of your own, or that broke down, and it is not recorded whether a model was paid for that'],
+    [choosers.some((one) => !ownChooser.test(one) && !classifier.test(one)) || silent.some(({ ran }) => ran.includes('pick-entry')), 'a skill was chosen in a way of your own, or that broke down, and it is not recorded whether a model was paid for that'],
     [isForgotten, 'the agent waited for a person, and how its skill was chosen before that is not recorded'],
   ];
   const counted: readonly (readonly [boolean, string])[] = [

@@ -1,4 +1,5 @@
 import { fieldsIn, known, mayFit, saidIn, systemText, type Field, type Files, type Said } from './fields.js';
+import { isCalled } from './types.js';
 import { majorityOf } from './usual.js';
 
 /** Some files of one version: their places among all of them, and what each says. */
@@ -82,7 +83,7 @@ export function pairsOf(mine: Files, theirs: Files): Pairs {
     const [said, other] = [mine.setUps.map((one) => saidIn(one, field)), theirs.setUps.map((one) => saidIn(one, field))];
     const goes = goesWithTheQuestion(said, other, { mine, theirs });
     if (goes) settled.add(field.path);
-    const isForAll = !mayFit(field) || (field.path === systemText && (isOneForAll(said, mine) || isOneForAll(other, theirs)));
+    const isForAll = !mayFit(field) || (isCalled(systemText, field.path) && (isOneForAll(said, mine) || isOneForAll(other, theirs)));
     const byQuestion = (): readonly Pair[] => [...new Set([...here.keys(), ...there.keys()])].map((question) => ({ ...field, question, mine: side(said, here.get(question)), theirs: side(other, there.get(question)) }));
     if (goes || !isForAll) return byQuestion();
     if (choosesAlways(said, mine) || choosesAlways(other, theirs)) again.push(...byQuestion());
