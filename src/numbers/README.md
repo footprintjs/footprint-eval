@@ -8,7 +8,7 @@ AgentFootprint's recorder has timed and counted every step already. This folder 
 
 What a recording does not hold is "not known", never 0: a run without token counts must not look cheap, and a run that broke off must not look fast. Dollars come from the price you give, and without one there are none.
 
-Uses [`chance`](../chance), [`recording`](../recording). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`report`](../report).
+Uses [`chance`](../chance), [`recording`](../recording). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`report`](../report), [`run`](../run).
 
 ## What it offers
 

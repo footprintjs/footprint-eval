@@ -7,6 +7,7 @@
  *
  * It finds a mix-up of files, and not a wrong name. What a tool does inside is in no file, and neither is what you meant by a name that you gave.
  */
+export { otherSetUp } from './another.js';
 export { mixUpsBetween, mixUpsIn, type Read } from './find.js';
 export type { RestsOn } from './odd.js';
 export type { MixUp, SameSetUp, WithMixUps } from './types.js';

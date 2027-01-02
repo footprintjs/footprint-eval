@@ -55,10 +55,12 @@ describe('the guide', () => {
     expect([...guide.matchAll(/^```(\w*)$/gm)].filter((_, at) => at % 2 === 0).map(([, kind]) => kind)).not.toContain('');
     const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
     await Promise.all([import('../examples/patterns.js'), import('../examples/compare.js')]);
+    // Alone, because its lines stand one below the other.
+    await import('../examples/run.js');
     const printed = log.mock.calls.map(([text]) => String(text)).join('\n');
     log.mockRestore();
-    expect(shown).toHaveLength(2);
+    expect(shown).toHaveLength(3);
     for (const text of shown) expect(printed).toContain(text);
-    // Two whole examples run here. On a busy computer that takes longer than the usual 5 seconds.
+    // Three whole examples run here. On a busy computer that takes longer than the usual 5 seconds.
   }, 60_000);
 });

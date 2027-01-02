@@ -1,4 +1,5 @@
 import { finalText } from './answer.js';
+import { readTalk, TALK_FORMAT } from './talkFile.js';
 import { toolsThatWorked } from './tools.js';
 import type { RecordedEvent, Recording, RefusedWhy, SavedRun } from './types.js';
 
@@ -16,6 +17,7 @@ const isEvent = (value: unknown): value is RecordedEvent => isBag(value) && type
 
 /** One parsed file from `persistRecording`, read as the facts an evaluation needs, or the reason it cannot be. */
 export function readRecording(file: unknown): SavedRun | RefusedWhy {
+  if (isBag(file) && file['format'] === TALK_FORMAT) return readTalk(file, readRecording);
   if (!isBag(file) || !isBag(file['recording'])) return 'not a saved recording';
   if (file['format'] !== FORMAT) return 'a recording format this version does not know';
   const { events, snapshot } = file['recording'];

@@ -10,10 +10,11 @@ Numbers and dates in the system text, and the version of AgentFootprint, can cha
 
 It finds a mix-up of files, and not a wrong name. What a tool does inside is in no file, and neither is what you meant by a name that you gave.
 
-Uses [`difference`](../difference), [`recording`](../recording). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`release`](../release), [`report`](../report).
+Uses [`difference`](../difference), [`recording`](../recording). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`release`](../release), [`report`](../report), [`run`](../run).
 
 ## What it offers
 
+- **`otherSetUp`** ([another.ts](another.ts)): Does this run describe another set-up than most of the runs before it?
 - **`mixUpsBetween`** ([find.ts](find.ts)): Finds such files in two versions at once, and tells when both versions describe one and the same set-up.
 - **`mixUpsIn`** ([find.ts](find.ts)): Finds the files of one version that describe another set-up than most of the others.
 
@@ -31,6 +32,8 @@ Types: [`Read`](find.ts), [`RestsOn`](odd.ts), [`MixUp`](types.ts), [`SameSetUp`
 - **`saidIn`** ([fields.ts](fields.ts)): What one file says in a field.
 - **`fieldsIn`** ([fields.ts](fields.ts)): Every field that one of these files has, in the order in which a difference is looked for.
 - **`rowsOf`** ([fields.ts](fields.ts)): Every field of one version.
+- **`askedIn`** ([find.ts](find.ts)): What a run was asked, with everything that was asked before it in the same conversation.
+- **`filesOf`** ([find.ts](find.ts)): Reads out of every run how its agent was built, and finds its place in the list that was handed in.
 - **`leavesOf`** ([leaves.ts](leaves.ts)): Every single value in some data with its path, for example `memories[0].retrieval`, written as JSON.
 - **`masked`** ([masked.ts](masked.ts)): Takes the numbers and dates out of a text.
 - **`oddOnes`** ([odd.ts](odd.ts)): Finds the files that say something else than the others of their version.

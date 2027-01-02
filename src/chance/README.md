@@ -8,7 +8,7 @@ It takes the right and wrong runs of two versions and asks how often luck alone 
 
 For numbers such as seconds it asks something else: how many runs of the new version lie in the higher half of their own question? A question is only compared with itself, so a slow question does not look like a slow version.
 
-Uses no other folder. Used by [`compare`](../compare), [`numbers`](../numbers), [`release`](../release).
+Uses no other folder. Used by [`compare`](../compare), [`numbers`](../numbers), [`release`](../release), [`run`](../run).
 
 ## What it offers
 
@@ -17,6 +17,7 @@ Uses no other folder. Used by [`compare`](../compare), [`numbers`](../numbers), 
 - **`wayOf`** ([halves.ts](halves.ts)): Which way one question went, by the halves that `clearShift` counts too.
 - **`chanceOf`** ([mayBeChance.ts](mayBeChance.ts)): If nothing had changed, how often would luck alone share out the right and the wrong runs at least this unevenly?
 - **`mayBeChance`** ([mayBeChance.ts](mayBeChance.ts)): True when luck alone makes such a difference more than once in 20 times.
+- **`runsNeeded`** ([mayBeChance.ts](mayBeChance.ts)): How often every question has to be asked in both versions before any difference can be told from luck.
 
 Types: [`Numbered`](halves.ts), [`Count`](mayBeChance.ts)
 

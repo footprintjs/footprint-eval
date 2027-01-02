@@ -14,10 +14,14 @@ export interface Read {
   readonly refused: readonly Refused[];
 }
 
-function filesOf({ runs, refused }: Read): Files {
+/** What a run was asked, with everything that was asked before it in the same conversation. */
+export const askedIn = ({ question, before = [] }: SavedRun): string => JSON.stringify([question, ...before.map((one) => one?.question ?? null)]);
+
+/** Reads out of every run how its agent was built, and finds its place in the list that was handed in. */
+export function filesOf({ runs, refused }: Read): Files {
   const left = new Set(refused.map(({ at }) => at));
   const places = Array.from({ length: runs.length + refused.length }, (_, at) => at).filter((at) => !left.has(at));
-  return { setUps: runs.map(setUpOf), questions: runs.map(({ question, before = [] }) => JSON.stringify([question, ...before.map((one) => one?.question ?? null)])), ids: runs.map(({ id }) => id), places };
+  return { setUps: runs.map(setUpOf), questions: runs.map(askedIn), ids: runs.map(({ id }) => id), places };
 }
 
 /** Finds the files of one version that describe another set-up than most of the others. */

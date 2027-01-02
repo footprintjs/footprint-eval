@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { chanceOf, mayBeChance } from './index.js';
+import { chanceOf, mayBeChance, runsNeeded } from './index.js';
 
 const runs = (right: number, of: number) => ({ right, wrong: of - right });
 
@@ -57,4 +57,9 @@ it('gives an agent that did not change a false alarm in at most 3 of 100 compari
       expect(alarms).toBeLessThan(0.03);
     }
   }
+});
+
+it.each([[1, 4], [6, 5], [7, 6], [1000, 9]])('runsNeeded: with %d comparisons it takes %d runs of every question, and one less is not enough', (among, times) => {
+  expect(runsNeeded(among)).toBe(times);
+  expect([times, times - 1].map((of) => mayBeChance(runs(0, of), runs(of, of), among))).toEqual([false, true]);
 });

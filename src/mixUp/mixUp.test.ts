@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SavedRun } from '../recording/index.js';
-import { mixUpsBetween, mixUpsIn } from './index.js';
+import { mixUpsBetween, mixUpsIn, otherSetUp } from './index.js';
 
 /** A file that says with which model and which memory its agent was built. */
 const run = (id: string, model: string, memory = 'm', more: object = {}, question = 'q'): SavedRun => ({
@@ -110,5 +110,32 @@ describe('between two versions', () => {
     expect(mixUpsBetween(files('old', []), files('new', ['a']), none)).not.toHaveProperty('sameSetUp');
     const mute = { runs: [{ ...run('x', 'a'), recording: { events: [] } }], refused: [] };
     expect(mixUpsBetween(mute, mute, none)).not.toHaveProperty('sameSetUp');
+  });
+});
+
+describe('one more run', () => {
+  const before = files('r', ['a', 'a', 'b', 'a']).runs;
+  it('is told from most of those before it', () => {
+    expect(otherSetUp(before, run('x', 'a'))).toBeUndefined();
+    expect(otherSetUp(before, run('x', 'c', 'n'))).toEqual({ field: 'llm.model', here: '"c"', others: '"a"', also: ['memories[0].retrieval'] });
+  });
+  it('is compared with a single one too, and with none there is nothing to say', () => {
+    expect(otherSetUp(before.slice(0, 1), run('x', 'c'))).toMatchObject({ field: 'llm.model' });
+    expect(otherSetUp([], run('x', 'c'))).toBeUndefined();
+  });
+  it('is compared with runs of the same question when there are any, because a set-up may fit the question', () => {
+    const fits = (id: string, question: string, text = question) => run(id, 'a', 'm', { for: text }, question);
+    const asked = [fits('1', 'n'), fits('2', 'n'), fits('3', 'n'), fits('4', 's')];
+    expect(otherSetUp(asked, fits('x', 's'))).toBeUndefined();
+    expect(otherSetUp(asked, fits('x', 's', 'n'))).toMatchObject({ field: 'for', here: '"n"', others: '"s"' });
+  });
+  it('and for a new question, a text counts only when it was the same for all the others', () => {
+    const told = (question: string, rawContent: string): SavedRun => ({ ...run(question, 'a', 'm', {}, question), recording: { events: [{ type: 'agentfootprint.context.injected', payload: { slot: 'system-prompt', source: 'base', rawContent } }, { type: 'agentfootprint.stream.llm_start', payload: {} }] } });
+    expect(otherSetUp([told('n', 'for n'), told('n', 'for n'), told('s', 'for s')], told('e', 'for e'))).toBeUndefined();
+    expect(otherSetUp([told('n', 'all'), told('s', 'all')], told('e', 'new'))).toMatchObject({ field: 'systemText' });
+  });
+  it('says nothing about what changed from run to run before', () => {
+    const daily = ['1', '2', '3'].map((at) => run(at, 'a', 'm', { at }));
+    expect(otherSetUp(daily, run('x', 'a', 'm', { at: '4' }))).toBeUndefined();
   });
 });
