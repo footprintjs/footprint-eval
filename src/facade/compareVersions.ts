@@ -1,7 +1,8 @@
 import type { Changes } from '../compare/index.js';
 import { admitCases, type Case } from '../expectation/index.js';
 import { mixUpsBetween } from '../mixUp/index.js';
-import { numberChanges } from '../numbers/index.js';
+import { measures, numberChanges } from '../numbers/index.js';
+import { ownChanges, ownNumbers } from '../ownNumbers/index.js';
 import { readAll } from '../recording/index.js';
 import type { NumberedChanges } from '../report/index.js';
 import { admitStrategies } from '../strategy/index.js';
@@ -30,8 +31,10 @@ export async function compareVersions(input: {
   const { state } = await runChart<{ changes: Changes }>(compareChart(cases, ...read, own, atOnce));
   const { before: was, after: is } = state.changes;
   const mixed = mixUpsBetween(...read, { before: was.cases, after: is.cases });
-  const changes = { ...state.changes, before: { ...was, mixUps: mixed.before }, after: { ...is, mixUps: mixed.after }, ...(mixed.sameSetUp && { sameSetUp: mixed.sameSetUp }) };
+  const shifts = ownChanges(was.cases, is.cases, own, count === undefined ? 0 : measures.length);
+  const counted = (one: Changes['before'], other: Changes['before']) => shifts.length > 0 && { ownNumbers: ownNumbers(one.cases, own, other.cases) };
+  const changes = { ...state.changes, before: { ...was, ...counted(was, is), mixUps: mixed.before }, after: { ...is, ...counted(is, was), mixUps: mixed.after }, ...(shifts.length > 0 && { ownNumbers: shifts }), ...(mixed.sameSetUp && { sameSetUp: mixed.sameSetUp }) };
   if (count === undefined) return changes;
   const [old, now] = [count(read[0]), count(read[1])];
-  return { ...changes, before: { ...changes.before, numbers: old }, after: { ...changes.after, numbers: now }, numbers: numberChanges(old, now) };
+  return { ...changes, before: { ...changes.before, numbers: old }, after: { ...changes.after, numbers: now }, numbers: numberChanges(old, now, shifts.length) };
 }

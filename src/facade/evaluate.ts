@@ -2,12 +2,13 @@ import { admitCases, type Case } from '../expectation/index.js';
 import type { LookItem, Verdicts } from '../judge/index.js';
 import { mixUpsIn, type MixUp } from '../mixUp/index.js';
 import type { Prices, WithNumbers } from '../numbers/index.js';
+import { ownNumbers, type WithOwnNumbers } from '../ownNumbers/index.js';
 import { readAll } from '../recording/index.js';
 import { linesOf } from '../report/index.js';
 import { admitStrategies, type Strategy, type ToldCell } from '../strategy/index.js';
 import { countWith } from './countWith.js';
 
-export interface Evaluation extends Verdicts, WithNumbers {
+export interface Evaluation extends Verdicts, WithNumbers, WithOwnNumbers {
   /** Files that describe an agent that was built otherwise than in most of the others. They were judged all the same. */
   readonly mixUps: readonly MixUp[];
   /** How one case got its result, and what every strategy said, told from the evaluation's own record. Long texts are cut there. The cells keep all of them. */
@@ -48,5 +49,6 @@ export async function evaluate(input: { readonly cases: readonly Case[]; readonl
   const stepsOf = (step: string, i: number) => (step === LOOKS ? (state.cells[i]?.steps ?? []).map((line) => `  ${line}`) : []);
   const partsOf = (step: string, all: readonly { readonly caseId: string }[], caseId: string) => all.flatMap((one, i) => (one.caseId === caseId ? [...tell(`${step}~${String(i)}/`), ...stepsOf(step, i)].map((line) => linesOf([line])) : []));
   const judged = state.verdicts.cases.flatMap(({ runs: mine }) => mine);
-  return { ...state.verdicts, mixUps: mixUpsIn(read, state.verdicts.cases), ...(count && { numbers: count(read) }), why: (caseId) => [...partsOf(EACH, judged, caseId), ...partsOf(LOOKS, state.looks, caseId)] };
+  const counted = ownNumbers(state.verdicts.cases, own);
+  return { ...state.verdicts, ...(counted.length > 0 && { ownNumbers: counted }), mixUps: mixUpsIn(read, state.verdicts.cases), ...(count && { numbers: count(read) }), why: (caseId) => [...partsOf(EACH, judged, caseId), ...partsOf(LOOKS, state.looks, caseId)] };
 }

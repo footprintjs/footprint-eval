@@ -158,7 +158,7 @@ const evaluation = await evaluate({ cases, runs, strategies: [short, helpful], a
 console.log(evaluationText(evaluation));
 ```
 
-A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole `recording`, and `before` when something was said earlier in the same conversation. It gives back `verdict`, which is `'good'`, `'bad'` or `'cannot tell'`, and `why`, one sentence. For a person's verdicts there is a [ready-made page](#ask-your-people). `npx tsx examples/strategies.ts` shows all three kinds, for free.
+A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole `recording`, and `before` when something was said earlier in the same conversation. It gives back `verdict`, which is `'good'`, `'bad'` or `'cannot tell'`, and `why`, one sentence. It may add [a number](#a-number-of-your-own). For a person's verdicts there is a [ready-made page](#ask-your-people). `npx tsx examples/strategies.ts` shows all three kinds, for free.
 
 - **Only correctness decides what is right.** A friendly wrong answer stays wrong, and there is no total score, because it would hide which column is bad.
 - **A strategy that crashes spoils only its own column.** Those runs say "cannot tell", never "good", and the report says how often it broke down.
@@ -167,6 +167,36 @@ A strategy sees `caseId`, `runId`, `question`, `answer`, `expect` and the whole 
 - **Nothing is remembered.** Every `evaluate` asks again, and `compareVersions` asks about the runs of both versions. If that costs money, keep the verdicts yourself, by `runId`. The ready-made AI judge does that for you.
 
 `evaluation.columns` counts every column, and `runs[…].cells` holds one cell per column. There, `verdict` is one of the three words above, and `word` is the column's own: a run without an honesty warning is `good` in the sense of "nothing to object to", and its word is `no warning`. A run that crashed, was cut off, or has no answer in its own words is `not checked`, unless its record gives a warning.
+
+### A number of your own
+
+A strategy may also give back a number, such as how many of the right notes reached the model:
+
+```ts
+const notes: Strategy = {
+  name: 'notes',
+  sameEveryTime: true,
+  number: { unit: 'of the right notes', better: 'more' }, // what it counts, and which way is better
+  judge: ({ recording, expect }) => {
+    const right = countRightNotes(recording, expect);
+    return { verdict: right > 0 ? 'good' : 'bad', why: `${right} right notes`, number: right };
+  },
+};
+```
+
+The report shows what is usual, how far it goes, on how many runs that rests, and whether it changed:
+
+> notes, old version: 5 runs good, 10 bad, 0 cannot tell. 0.333 of the right notes on average, from 0 to 1, in 15 runs
+>
+> notes: clearly better, 0.333 of the right notes before and 1 of the right notes now
+
+- **It changes no verdict, and no result.** In `mayRelease` only the verdict counts. When there is no good or bad, give back `'cannot tell'` beside the number.
+- **A run without the number is "not known"**, never 0. That is so when you leave it out, when it is not a finite number, and when the run has no answer to look at. In a comparison each of those runs is taken as if it had gone against the change. So a version that crashes in its bad runs does not look better.
+- **Every question counts the same.** The average is taken for each question first. A comparison leaves out questions of which a version has no number, and says how many.
+- **The same check for luck** as for time and tokens, and all numbers that are compared share the one time in 20. So the more you compare, the clearer a difference must be. Nothing is called clear when more questions went the other way.
+- `number` in the strategy is only for the words of the report. Without `better` it says "higher" and "lower".
+
+In the data it stands in `ownNumbers`, of each version and of the comparison. The dashboard does not show it yet. `npx tsx examples/ownNumber.ts` shows the whole way, for free.
 
 ### The ready-made AI judge
 
@@ -535,6 +565,7 @@ The evaluation, the comparison, the release check, the AI judge, the count of wh
 | [`money`](src/money) | A limit in dollars for everything that calls a paid model. |
 | [`numbers`](src/numbers) | What did the runs take: how long, how many calls, how many tokens, how many dollars? |
 | [`oneTurn`](src/oneTurn) | Lets an agent answer once, and gives back the recording as AgentFootprint would save it. |
+| [`ownNumbers`](src/ownNumbers) | The numbers that your own strategies give back, such as how many of the right notes reached the model: what is usual in each version, and whether that changed. |
 | [`page`](src/page) | One HTML page in one file. |
 | [`patterns`](src/patterns) | Which ways do runs take, and which left the usual one? |
 | [`people`](src/people) | What do your people say? |

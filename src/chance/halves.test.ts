@@ -45,6 +45,18 @@ describe('how often luck alone shifts the numbers so far', () => {
     }
   });
 
+  it('counts numbers below zero like their mirror image above it', () => {
+    const turned = ({ before, after }: Numbered): Numbered => ({ before: before.map((one) => -one), after: after.map((one) => -one) });
+    const questions: readonly Numbered[] = [{ before: [1, 2, 3, 4], after: [9, 10, 11, 12] }, { before: [5, 1, 1.5], after: [5.1, 5.2, 1.1] }, { before: [3, 3.1], after: [3.2, 2.9] }];
+    expect(chanceOfShift(questions.map(turned), 'less')).toBeCloseTo(chanceOfShift(questions, 'more'), 12);
+  });
+
+  it('knows a shift across zero, where nothing is so many times as much', () => {
+    const across: Numbered = { before: [-3, -2, -1, -2.5, 0], after: [1, 2, 3, 2.5, 4] };
+    expect(clearShift([across])).toBe('more');
+    expect(chanceOfShift([across, { before: [1, 1.01], after: [1.02, 1] }], 'more')).toBeLessThan(0.05);
+  });
+
   it('looks at the direction it is asked for', () => {
     expect(chanceOfShift([slower], 'less')).toBe(1);
     expect(chanceOfShift([{ before: slower.after, after: slower.before }], 'less')).toBeCloseTo(2 / 20, 12);

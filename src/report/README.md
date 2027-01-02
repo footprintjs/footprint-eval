@@ -6,7 +6,7 @@ The results as plain text, with the cases that need a person first. It also says
 
 It decides nothing. Line breaks and control characters from a file are written out, so that no tool or model can add a line to a report.
 
-Uses [`compare`](../compare), [`difference`](../difference), [`judge`](../judge), [`mixUp`](../mixUp), [`numbers`](../numbers), [`strategy`](../strategy). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`patterns`](../patterns), [`people`](../people), [`release`](../release), [`run`](../run).
+Uses [`compare`](../compare), [`difference`](../difference), [`judge`](../judge), [`mixUp`](../mixUp), [`numbers`](../numbers), [`ownNumbers`](../ownNumbers), [`strategy`](../strategy). Used by [`dashboard`](../dashboard), [`facade`](../facade), [`patterns`](../patterns), [`people`](../people), [`release`](../release), [`run`](../run).
 
 ## What it offers
 
@@ -36,3 +36,5 @@ Types: [`NumberedChanges`](changes.ts)
 - **`restsOn`** ([mixUps.ts](mixUps.ts)): How many runs of a case come from such files, or nothing when none does.
 - **`numberLines`** ([numbers.ts](numbers.ts)): What one version took.
 - **`shiftLines`** ([numbers.ts](numbers.ts)): What the new version takes more or less of, the clear differences first.
+- **`ownNumberText`** ([ownNumbers.ts](ownNumbers.ts)): What is usual in one version, how far it goes, and on how many runs that rests.
+- **`ownShiftLines`** ([ownNumbers.ts](ownNumbers.ts)): One line for every number of your own: what it was, what it is now, and whether luck could have done that.

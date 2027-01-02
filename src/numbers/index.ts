@@ -5,7 +5,7 @@
  *
  * What a recording does not hold is "not known", never 0: a run without token counts must not look cheap, and a run that broke off must not look fast. Dollars come from the price you give, and without one there are none.
  */
-export { numberChanges, type NumberChange } from './changes.js';
+export { measures, numberChanges, type NumberChange } from './changes.js';
 export { admitPrices, type Price, type Prices } from './price.js';
 export { numbersOf, type Numbers, type WithNumbers } from './sumUp.js';
 export type { Measure, PricedStep, RunNumbers } from './took.js';

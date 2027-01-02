@@ -6,9 +6,11 @@ One way to judge a run that you bring yourself: a fixed rule, an AI judge, or a 
 
 A strategy that crashes, or gives back something else than a verdict, spoils only its own column and never counts as good. It works on copies, so it cannot change a file or what another strategy sees.
 
+It may also give back a number of its own. That stands beside the verdict and changes none.
+
 The library's own AI judge also tells its steps, and `why` shows them. A strategy that you bring is asked with the run alone.
 
-Uses [`expectation`](../expectation), [`recording`](../recording). Used by [`aiJudge`](../aiJudge), [`compare`](../compare), [`dashboard`](../dashboard), [`facade`](../facade), [`judge`](../judge), [`people`](../people), [`report`](../report).
+Uses [`expectation`](../expectation), [`recording`](../recording). Used by [`aiJudge`](../aiJudge), [`compare`](../compare), [`dashboard`](../dashboard), [`facade`](../facade), [`judge`](../judge), [`ownNumbers`](../ownNumbers), [`people`](../people), [`report`](../report).
 
 ## What it offers
 
@@ -21,7 +23,7 @@ Uses [`expectation`](../expectation), [`recording`](../recording). Used by [`aiJ
 - **`telling`** ([telling.ts](telling.ts)): Marks a judge of this library as one that tells its steps.
 - **`withoutSteps`** ([telling.ts](telling.ts)): The cell for the report, without the steps.
 
-Types: [`Tell`](telling.ts), [`ToldCell`](telling.ts), [`Cell`](types.ts), [`Look`](types.ts), [`Opinion`](types.ts), [`Strategy`](types.ts), [`Verdict`](types.ts)
+Types: [`Tell`](telling.ts), [`ToldCell`](telling.ts), [`Cell`](types.ts), [`Look`](types.ts), [`NumberKind`](types.ts), [`Opinion`](types.ts), [`Strategy`](types.ts), [`Verdict`](types.ts)
 
 ## What works inside
 

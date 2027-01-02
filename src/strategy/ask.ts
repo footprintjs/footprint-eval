@@ -33,10 +33,10 @@ async function judged(strategy: Strategy, look: Look, tell: Tell): Promise<Cell>
     // Reading the opinion can fail as well as getting it, so both happen in here.
     const given: unknown = await askedWith(strategy, look, tell);
     const opinion: Partial<Record<keyof Opinion, unknown>> = isBag(given) ? given : {};
-    const { verdict, why } = opinion;
+    const { verdict, why, number } = opinion;
     const said = verdicts.find((one) => one === verdict);
     if (said === undefined) return broke(column, `the strategy gave back no verdict. It must be one of: ${verdicts.join(', ')}`);
-    return { column, verdict: said, word: said, why: words(why) ?? 'the strategy gave no reason', ...notCountedBy(strategy, opinion) };
+    return { column, verdict: said, word: said, why: words(why) ?? 'the strategy gave no reason', ...(Number.isFinite(number) && { number: number as number }), ...notCountedBy(strategy, opinion) };
   } catch (error) {
     return broke(column, `the strategy itself failed: ${reasonIn(error)}`);
   }
