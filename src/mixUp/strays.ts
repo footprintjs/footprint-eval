@@ -55,11 +55,11 @@ function tellsIn(pairs: readonly Pair[]): ReadonlyMap<number, boolean> {
   return tells;
 }
 
-/** The same for a field that was compared in all files, when it stands question by question too. What the files of the same question show goes first. */
+/** The same for a field that was compared in all files, when it stands question by question too. What one of the two ways finds, the other does not take back: when all files of a question are swapped, they look right beside each other. */
 function tellsAgain(tells: ReadonlyMap<number, boolean>, pairs: readonly Pair[]): ReadonlyMap<number, boolean> {
   const [both, again] = [new Map(tells), tellsIn(pairs)];
   for (const { mine, theirs } of pairs) for (const [i, at] of mine.at.entries()) {
-    if (again.has(at)) both.set(at, again.get(at)!);
+    if (again.has(at)) both.set(at, again.get(at)! || both.get(at) === true);
     // What the other version says to this very question is no sign against it.
     else if (both.get(at) === false && theirs.said.includes(mine.said[i])) both.delete(at);
   }

@@ -49,6 +49,6 @@ Types: [`Read`](find.ts), [`RestsOn`](odd.ts), [`MixUp`](types.ts), [`SameSetUp`
 - **`isHidden`** ([types.ts](types.ts)): Was this hidden when the run was saved?
 - **`majorityOf`** ([usual.ts](usual.ts)): What more than half of these say.
 - **`usualOf`** ([usual.ts](usual.ts)): What is usual among these.
-- **`inWrongPlace`** ([wrongPlace.ts](wrongPlace.ts)): Which files of each version describe the other one.
+- **`looksAt`** ([wrongPlace.ts](wrongPlace.ts)): Looks for files in the wrong place in both versions.
 
-Types: [`Field`](fields.ts), [`Files`](fields.ts), [`Said`](fields.ts), [`Row`](fields.ts), [`Side`](pairs.ts), [`Pair`](pairs.ts), [`Pairs`](pairs.ts), [`Strays`](strays.ts), [`SetUp`](types.ts), [`Part`](types.ts)
+Types: [`Field`](fields.ts), [`Files`](fields.ts), [`Said`](fields.ts), [`Row`](fields.ts), [`Side`](pairs.ts), [`Pair`](pairs.ts), [`Pairs`](pairs.ts), [`Strays`](strays.ts), [`SetUp`](types.ts), [`Part`](types.ts), [`Look`](wrongPlace.ts)

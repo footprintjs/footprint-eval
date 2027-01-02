@@ -62,19 +62,24 @@ export function oddOnes({ setUps, questions, ids, places }: Files, rows: readonl
   const all = setUps.length;
   const { at: marked, mostlyOther } = markedIn(strays);
   const isMarked = (at: number): boolean => marked.has(at);
-  const fields = rows.map((row) => ({ ...row, weak: isWeak(row), sameQuestion: byQuestion(row), besides: besidesIn(row.said, (at) => !isMarked(at), byQuestion(row) ? questions : undefined) }));
+  const isRight = (at: number): boolean => !isMarked(at);
+  const fields = rows.map((row) => ({ ...row, weak: isWeak(row), isSplit: byQuestion(row), inAll: besidesIn(row.said, isRight), inSame: besidesIn(row.said, isRight, questions) }));
+  const differsIn = (at: number, always: boolean): readonly Differs[] => fields.flatMap(({ path, said, weak, isSplit, inAll, inSame }): readonly Differs[] => {
+    const [here, sameQuestion] = [said[at], always || isSplit];
+    if (here === undefined) return [];
+    const { usual, rest } = (sameQuestion ? inSame : inAll)(at);
+    if (here === usual) return [];
+    if (usual !== undefined) return [{ path, here, others: usual, weak, sameQuestion }];
+    // Without a file to compare it with, nobody knows whether it is different.
+    return isMarked(at) && !weak && rest.size > 0 && !rest.has(here) ? [{ path, here, weak, sameQuestion }] : [];
+  });
+  const isTelling = ({ weak }: Differs): boolean => !weak;
   const groups = new Map<string, Group>();
   for (let at = 0; at < all; at++) {
-    const differs = fields.flatMap(({ path, said, besides, weak, sameQuestion }): readonly Differs[] => {
-      const here = said[at];
-      if (here === undefined) return [];
-      const { usual, rest } = besides(at);
-      if (here === usual) return [];
-      if (usual !== undefined) return [{ path, here, others: usual, weak, sameQuestion }];
-      // Without a file to compare it with, nobody knows whether it is different.
-      return isMarked(at) && !weak && rest.size > 0 && !rest.has(here) ? [{ path, here, weak, sameQuestion }] : [];
-    });
-    const telling = differs.filter(({ weak }) => !weak);
+    const plain = differsIn(at, false);
+    // A file that was found, and looks like most of the others: then only those that were asked the same show what is wrong with it.
+    const differs = isMarked(at) && !plain.some(isTelling) ? differsIn(at, true) : plain;
+    const telling = differs.filter(isTelling);
     const [first] = telling.length > 0 ? telling : differs;
     if (first === undefined) continue;
     const key = JSON.stringify([isMarked(at), first, (telling.length > 0 ? telling : differs).map(({ path }) => path)]);
