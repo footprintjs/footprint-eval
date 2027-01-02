@@ -30,7 +30,7 @@ export interface RunSettings<Name extends string = string> {
 
 /** What came of it. */
 export interface RunResult<Name extends string = string> {
-  /** All runs of each version that are in the folder, also those from before, for `evaluate` and `compareVersions`. */
+  /** All runs of each version that were asked these questions, also those from before, for `evaluate` and `compareVersions`. */
   readonly runs: Readonly<Record<Name, readonly unknown[]>>;
   /** New runs, also those that failed. */
   readonly made: number;
