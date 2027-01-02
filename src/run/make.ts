@@ -16,19 +16,28 @@ export interface Made extends Kept {
   readonly stop?: InvalidRunError;
 }
 
-/** A run that says how its version is built. */
-export type Built = Pick<Kept, 'version' | 'file'>;
+/** A run that says how its version is built, and where it is saved. */
+export interface Built extends Pick<Kept, 'version' | 'file'> {
+  readonly path: string;
+}
 
 /** So many runs of one version in a row without a word from any model are no accident. */
 const tooMany = 3;
 const runsIn = (kept: readonly Built[], version: string): readonly SavedRun[] => kept.flatMap((one) => { const run = one.version === version ? readRecording(one.file) : 'another version'; return typeof run === 'string' ? [] : [run]; });
 const hasModelAnswered = (file: unknown): boolean => recordingsIn(file).some((one) => (one as { readonly recording?: Recording }).recording?.events.some(({ type }) => type === 'agentfootprint.stream.llm_end') === true);
 
+/** Did this run fail before any model answered? */
+function isSilent(file: unknown): boolean {
+  const run = readRecording(file);
+  return typeof run !== 'string' && run.failed && !hasModelAnswered(file);
+}
+
 /** Makes one run after the other, and saves each before the next begins. It throws when it makes no sense to go on. `known`: every run of these versions that is there already, whatever it was asked. */
 export function makerFor({ versions, savedIn }: Pick<RunSettings, 'versions' | 'savedIn'>, known: readonly Built[]): (wanted: Wanted) => Promise<Made> {
   const seen = new WeakSet<object>();
   const begun = new Set<string>();
-  const silent = new Map<string, readonly Wanted[]>();
+  const inARow = new Map<string, number>();
+  const mine: Built[] = [];
 
   async function build({ version, asks }: Wanted): Promise<AgentToAsk> {
     const agent = await Promise.resolve().then(versions[version]).catch((error: unknown) => { throw new InvalidRunError(`${version} could not build its agent: ${whatItSays(error)}`, { cause: error }); });
@@ -66,10 +75,11 @@ export function makerFor({ versions, savedIn }: Pick<RunSettings, 'versions' | '
       begun.add(version);
     }
     await writeJson(path, file);
-    const inARow = hasFailed && !hasModelAnswered(file) ? [...(silent.get(version) ?? []), wanted] : [];
-    silent.set(version, inARow);
-    // All that failed like this, of the other versions too. Otherwise they would count as wrong for good.
-    const stop = inARow.length < tooMany ? undefined : new InvalidRunError(`${String(tooMany)} runs of ${version} in a row failed before any model answered: ${whatItSays(error)}. That looks like a key, a connection or the name of a model, and not like your agent. Every run that failed like this is saved. To make them again, delete ${[...silent.values()].flat().map((one) => pathOf(savedIn, one)).join(', ')}`, { cause: error });
+    mine.push({ version, file, path });
+    const silent = isSilent(file) ? (inARow.get(version) ?? 0) + 1 : 0;
+    inARow.set(version, silent);
+    // All that failed like this, of the other versions and from earlier starts too. Otherwise they would count as wrong for good.
+    const stop = silent < tooMany ? undefined : new InvalidRunError(`${String(tooMany)} runs of ${version} in a row failed before any model answered: ${whatItSays(error)}. That looks like a key, a connection or the name of a model, and not like your agent. Every run that failed like this is saved. To make them again, delete ${[...known, ...mine].filter((one) => isSilent(one.file)).map((one) => one.path).join(', ')}`, { cause: error });
     return { ...wanted, file, hasFailed, ...(hasFailed && { error }), ...(stop && { stop }) };
   };
 }

@@ -43,6 +43,7 @@ export function luckSentence(cases: number, versions: number, times: number): st
   return `With ${countOf(times, 'run')} of every question no difference can be told from luck${versions > 2 ? ` when ${String(versions)} versions are compared at once` : ''}. That takes ${String(needed)} or more, and with ${String(needed)} only for a question that was never right in one version and is always right in the other.`;
 }
 
+const dollarsOf = (sum: number): string => { const digits = digitsOf(sum); return `${digits} dollar${digits === '1' ? '' : 's'}`; };
 /** What everything in the folder cost together, whatever it was asked, and of how many runs nobody knows it. With `missing`, why so many runs were not made. */
 export function costSentence({ spent, dearest, known, unknown, why = '', limit, runs, missing }: Sum & { readonly limit: number; readonly runs: number; readonly missing: number }): string {
   if (missing > 0) {
@@ -52,7 +53,7 @@ export function costSentence({ spent, dearest, known, unknown, why = '', limit, 
   }
   if (unknown === runs) return `What ${runs === 1 ? 'this run' : `the ${String(runs)} runs in the folder`} cost is not known: ${why}.`;
   const rest = unknown === 0 ? '' : ` What ${unknown === 1 ? 'the other one' : `the other ${String(unknown)}`} cost is not known: ${why}.`;
-  return `${runs === 1 ? 'This run cost' : `${unknown === 0 ? 'All ' : ''}${countOf(runs - unknown, 'run')} in the folder ${runs - unknown === 1 ? '' : 'together '}cost`} ${digitsOf(known)} dollars.${rest}`;
+  return `${runs === 1 ? 'This run cost' : `${unknown === 0 ? 'All ' : ''}${countOf(runs - unknown, 'run')} in the folder ${runs - unknown === 1 ? '' : 'together '}cost`} ${dollarsOf(known)}.${rest}`;
 }
 
 /** What came of it. */
