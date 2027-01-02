@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { stepsIn } from './drawing.js';
+import { dates, goesWithTheQuestion } from './fields.js';
 import { leavesOf } from './leaves.js';
+import { masked } from './masked.js';
 import { shown } from './shown.js';
-import type { SetUp } from './types.js';
-import { usuallySaid, usualOf } from './usual.js';
+import { straysIn } from './strays.js';
+import { majorityOf, usualOf } from './usual.js';
 
 describe('leavesOf', () => {
   it('gives every single value with its path', () =>
@@ -14,6 +16,7 @@ describe('leavesOf', () => {
     for (let i = 0; i < 50_000; i++) deep = { deep };
     expect(leavesOf({ model: 'm', deep })).toEqual([['model', '"m"']]);
   });
+  it('goes as deep as any set-up does', () => expect(leavesOf({ a: { b: { c: { d: { e: { f: { g: 1 } } } } } } })).toEqual([['a.b.c.d.e.f.g', '1']]));
 });
 
 describe('stepsIn', () => {
@@ -24,7 +27,9 @@ describe('stepsIn', () => {
     let long: unknown;
     for (let i = 0; i < 50_000; i++) long = { id: 's', next: long };
     expect(stepsIn(long)).toHaveLength(50_000);
+    expect(stepsIn({ id: 's', children: Array.from({ length: 300_000 }, () => ({ id: 'c' })) })).toHaveLength(300_001);
   });
+  it('does not fall over a damaged name', () => expect(stepsIn({ id: { toString: null }, name: 'a', next: { id: { toString: null }, next: { id: 7 } } })).toEqual(['a', 'a step without a name', 'a step without a name']));
 });
 
 describe('shown', () => {
@@ -42,21 +47,58 @@ describe('shown', () => {
   it('does not tear a letter apart', () => expect(shown(`${'😀'.repeat(100)}1`, `${'😀'.repeat(100)}2`)).toEqual([`…${'😀'.repeat(30)}1`, `…${'😀'.repeat(30)}2`]));
 });
 
-describe('usualOf', () => {
-  const file = (model: string, more: Record<string, string> = {}): SetUp => ({ start: new Map(Object.entries({ model, ...more })) });
-  const model = { part: 'start', path: 'model' } as const;
-  it('takes what more than half of the files say', () => expect(usuallySaid(usualOf([file('b'), file('a'), file('a')]), model)).toBe('a'));
-  it('of two that are said equally often, the first', () => expect(usuallySaid(usualOf([file('b'), file('a'), file('a'), file('b')]), model)).toBe('b'));
-  it('of two files that differ nobody can say which is the odd one, or whether it changes every time', () => expect(usualOf([file('b'), file('a')])).toMatchObject({ fields: [], varies: ['model'] }));
-  it('does not compare what changes from file to file', () => {
-    const usual = usualOf([file('a', { at: '1' }), file('a', { at: '2' }), file('a', { at: '3' })]);
-    expect(usual.varies).toEqual(['at']);
-    expect(usuallySaid(usual, { part: 'start', path: 'at' })).toBeUndefined();
+describe('majorityOf and usualOf', () => {
+  const list = (letters: string) => [...letters];
+  it.each([['aab', 'a', 'a'], ['baa', 'a', 'a'], ['ab', undefined, undefined], ['abab', undefined, 'a'], ['baba', undefined, 'b'], ['aabbcc', undefined, undefined], ['abc', undefined, undefined], ['', undefined, undefined]])('of %s', (letters, most, usual) =>
+    expect([majorityOf(list(letters)), usualOf(list(letters))]).toEqual([most, usual]));
+});
+
+describe('masked', () => {
+  it.each([
+    ['Today is Friday, 2 January 2027, 9:05 am.', 'Today is …, … … …, …:… ….', 'Friday 2 January 2027 9 05 am'],
+    ['Since the 1st of Sept you may march on.', 'Since the … of … you may march on.', '1st Sept'],
+    ['2027-01-02T10:20:30Z', '…-…-…T…:…:…Z', '2027 01 02T10 20 30'],
+    ['Be kind.', 'Be kind.', ''],
+  ])('%s', (text, rest, taken) => expect(masked(text)).toEqual({ text: rest, taken: taken.replace('02T10', '02 10') }));
+});
+
+describe('goesWithTheQuestion', () => {
+  const pair = (mine: readonly (string | undefined)[], theirs: readonly (string | undefined)[]) => ({ part: 'start', path: 'x', mine, theirs }) as const;
+  const asked = { mine: ['q', 'r'], theirs: ['r', 'q'] };
+  it.each<[string, readonly (string | undefined)[], readonly (string | undefined)[], boolean]>([
+    ['each question has a text of its own, the same in both', ['Q', 'R'], ['R', 'Q'], true],
+    ['one of them has another one', ['Q', 'R'], ['R', 'S'], false],
+    ['what is not known says nothing', ['Q', undefined], ['R', 'Q'], true],
+    ['no question is known in both', ['Q', undefined], ['R', undefined], false],
+    ['nothing is known at all', [undefined, undefined], [undefined, undefined], false],
+  ])('%s', (_, mine, theirs, goes) => expect(goesWithTheQuestion(pair(mine, theirs), asked)).toBe(goes));
+  it('not when the same question has two texts in one version', () => expect(goesWithTheQuestion(pair(['Q', 'S'], ['Q', 'Q']), { mine: ['q', 'q'], theirs: ['q', 'q'] })).toBe(false));
+});
+
+describe('straysIn', () => {
+  const pair = (mine: string, theirs: string, path = 'x', part: 'start' | 'made with' = 'start') => ({ part, path, mine: [...mine].map((one) => (one === '?' ? undefined : one)), theirs: [...theirs] });
+  const marks = (...pairs: readonly ReturnType<typeof pair>[]): string => straysIn(pairs, pairs[0]!.mine.length).map((one) => (one ? 'x' : '-')).join('');
+  it.each([
+    ['one old file', 'bbab', 'aaaa', '--x-'],
+    ['half of them, whatever comes first', 'aabb', 'aaaa', 'xx--'],
+    ['half of them, whatever comes first', 'bbaa', 'aaaa', '--xx'],
+    ['a third kind beside them', 'bbbbbaaaac', 'aaaaa', '-----xxxx-'],
+    ['more than half', 'aaaaaabbbb', 'aaaaaaaaaa', 'xxxxxx----'],
+    ['both versions have half of them in the wrong place, and one has more', 'bbbaaa', 'aaab', '---xxx'],
+    ['the other version is half mixed itself', 'bbba', 'aabb', '---x'],
+    ['two files', 'ba', 'aa', '-x'],
+    ['no file shared', 'bbccdd', 'aaaa', '------'],
+    ['all alike', 'aaaa', 'aaaa', '----'],
+    ['what varies in both varies by itself', 'aaab', 'aabaa', '----'],
+    ['a file that does not know it', 'bb?a', 'aaaa', '---x'],
+  ])('%s: %s beside %s', (_, mine, theirs, expected) => expect(marks(pair(mine, theirs))).toBe(expected));
+  it('takes a file for one of the other version only when nothing in it speaks against that', () => {
+    expect(marks(pair('bba', 'aaa'), pair('nnn', 'mmm', 'y'))).toBe('---');
+    expect(marks(pair('bba', 'aaa'), pair('nnm', 'mmm', 'y'))).toBe('--x');
   });
-  it('knows a field that is not there from a part that nobody knows', () => {
-    const usual = usualOf([file('a'), {}]);
-    expect(usuallySaid(usual, { part: 'start', path: 'window' })).toBe('nothing');
-    expect(usuallySaid(usual, { part: 'limit', path: 'maxIterations' })).toBeUndefined();
+  it('asks neither the day nor the version of AgentFootprint', () => {
+    expect(marks(pair('bba', 'aaa', 'x', 'made with'))).toBe('---');
+    expect(marks(pair('bba', 'aaa', dates))).toBe('---');
+    expect(marks(pair('bba', 'aaa'), pair('222', '111', dates))).toBe('--x');
   });
-  it('does not count what was hidden', () => expect(usualOf([file('"[REDACTED]"'), file('"[REDACTED]"'), file('a')]).fields).toEqual([{ ...model, value: 'a' }]));
 });

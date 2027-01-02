@@ -10,8 +10,8 @@ import { changesText, compareVersions, evaluate, evaluationText, mayRelease, typ
 const cases: readonly Case[] = [{ id: 'north', question: 'How hot is North?', expect: { says: ['41'] } }, { id: 'south', question: 'How hot is South?', expect: { says: ['67'] } }];
 const facts: Readonly<Record<string, string>> = { 'How hot is North?': '41', 'How hot is South?': '67' };
 /** Model `a` gets South wrong. */
-const runs = async (model: 'a' | 'b'): Promise<readonly unknown[]> => {
-  const ask = (question: string) => saved(Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, reply: model === 'a' ? '41' : facts[question]! }), model }).system('x').build(), question);
+const runs = async (as: 'a' | 'b', model: string = as): Promise<readonly unknown[]> => {
+  const ask = (question: string) => saved(Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, reply: as === 'a' ? '41' : facts[question]! }), model }).system('x').build(), question);
   return Promise.all(Array.from({ length: 5 }, () => Object.keys(facts)).flat().map(ask));
 };
 const [old, now] = [await runs('a'), await runs('b')];
@@ -22,7 +22,7 @@ const what = 'llm.model is "a" there and "b" in the others (file 2)';
 describe('one old file among the new ones', () => {
   it('is named, and no case that rests on it is called fixed without that remark', async () => {
     const changes = await compareVersions({ cases, before: old, after: mixed });
-    expect(changes.after.mixUps).toEqual([expect.objectContaining({ at: [1], of: 10, field: 'llm.model', here: '"a"', others: '"b"', cases: ['south'], isOtherVersion: true })]);
+    expect(changes.after.mixUps).toEqual([expect.objectContaining({ at: [1], of: 10, field: 'llm.model', here: '"a"', others: '"b"', cases: ['south'], otherVersion: 'these' })]);
     const lines = changesText(changes).split('\n');
     expect(lines[1]).toBe(`1 of 10 files of the new version has the set-up of the old version: ${what}.`);
     expect(lines.find((line) => line.startsWith('fixed'))).toMatch(/^fixed +south \(0 of 5 right before, 4 of 5 now\).*1 of 5 runs of the new version has another set-up$/);
@@ -38,6 +38,38 @@ describe('one old file among the new ones', () => {
     expect(await why(old, now)).toEqual([]);
     expect(await why(old, mixed)).toEqual([`1 of 10 files of the new version has the set-up of the old version: ${what}.`]);
     expect(await why([old[0], now[1], ...old.slice(2)], now)).toEqual(['1 of 10 files of the old version has the set-up of the new version: llm.model is "b" there and "a" in the others (file 2).']);
+  });
+  it('is named in the old version too, beside each case that rests on it', async () => {
+    const text = changesText(await compareVersions({ cases, before: [old[0], now[1], ...old.slice(2)], after: now }));
+    expect(text.split('\n')[1]).toBe('1 of 10 files of the old version has the set-up of the new version: llm.model is "b" there and "a" in the others (file 2).');
+    expect(text).toMatch(/\nfixed +south .*1 of 5 runs of the old version has another set-up\n/);
+  });
+  it('stops a release whatever the order of the files, also when half or most of them are old ones', async () => {
+    for (const after of [[...old.slice(0, 5), ...now.slice(5)], [...now.slice(5), ...old.slice(0, 5)], [...old.slice(0, 8), ...now.slice(8)]]) {
+      const { isOk, why } = await mayRelease(await compareVersions({ cases, before: old, after }));
+      expect([isOk, why.filter((one) => one.includes('the old version: llm.model') || one.includes('the others do not: llm.model'))]).toEqual([false, [expect.any(String)]]);
+    }
+  });
+  it('is only a note when it describes neither version, whichever of the two it is in', async () => {
+    const third = [(await runs('a', 'c'))[0]];
+    for (const [before, after, whose] of [[[...old.slice(1), ...third], now, 'old'], [old, [...now.slice(1), ...third], 'new']] as const) {
+      const found = await compareVersions({ cases, before, after });
+      expect(found[whose === 'old' ? 'before' : 'after'].mixUps).toEqual([expect.objectContaining({ cases: ['north'] })]);
+      const { why, notes } = await mayRelease(found);
+      expect([why, notes]).toEqual([[], [expect.stringMatching(`^1 of 10 files of the ${whose} version has another set-up: llm\\.model is "c" there`)]]);
+    }
+  });
+  it('and not when its text only fits the question, or has the day in it', async () => {
+    const built = (system: (question: string, day: number) => string, many: readonly (readonly [string, number, number])[]) => Promise.all(many.flatMap(([id, times, day]) => Array.from({ length: times }, () => {
+      const { question } = cases.find((one) => one.id === id)!;
+      return saved(Agent.create({ provider: mock({ thinkingMs: 0, chunkDelayMs: 0, reply: facts[question]! }), model: 'm' }).system(system(question, day)).build(), question);
+    })));
+    const fits = (question: string) => `Answer this: ${question}`;
+    const today = (_: string, day: number) => `Today is ${String(day)} January.`;
+    for (const [before, after] of [
+      [await built(fits, [['north', 3, 1], ['south', 2, 1]]), await built(fits, [['south', 3, 1], ['north', 2, 1]])],
+      [await built(today, [['north', 3, 1], ['south', 3, 1], ['north', 2, 2], ['south', 2, 2]]), await built(today, [['north', 5, 2], ['south', 5, 2]])],
+    ]) expect((await mayRelease(await compareVersions({ cases, before: before!, after: after! }))).why).toEqual([]);
   });
   it('is named when one version is judged alone, in the report and on the page', async () => {
     const evaluation = await evaluate({ cases, runs: mixed });
