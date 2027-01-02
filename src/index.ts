@@ -7,6 +7,7 @@ export type { Change, CaseChange, Changes, ColumnChange, ColumnTally, Tally } fr
 export type { Comparison, Difference } from './difference/index.js';
 export type { Honesty } from './honesty/index.js';
 export type { CaseResult, Column, HonestyScore, Judged, Result, RuleName, Verdicts } from './judge/index.js';
+export type { MixUp, SameSetUp } from './mixUp/index.js';
 export type { Measure, NumberChange, Numbers, Price, PricedStep, Prices, RunNumbers, WithNumbers } from './numbers/index.js';
 export type { Pattern } from './repeats/index.js';
 export { mayRelease, type Asked, type Findings, type Release } from './release/index.js';

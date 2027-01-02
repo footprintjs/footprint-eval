@@ -2,7 +2,7 @@ import { whatChanged } from '../change/index.js';
 import type { CaseResult, Column } from '../judge/index.js';
 import type { RunNumbers } from '../numbers/index.js';
 import { agreement, agreementLine } from '../people/index.js';
-import { columnLines, leftOut, linesOf, unknownLines } from '../report/index.js';
+import { columnLines, leftOut, linesOf, mixUpRemarks, unknownLines } from '../report/index.js';
 import type { PageRow, PageVersion, Version } from './data.js';
 import { pageTook } from './numbers.js';
 
@@ -40,6 +40,6 @@ export function versionOf({ name, about = '', evaluation }: Version, questions: 
     runs,
     counts: columns.map(({ counts }) => counts),
     rows: sorted.map((one) => rowOf(one, questions.get(one.id)!, took)),
-    remarks: [...(runs === 0 ? ['No saved run of this version asks any of these questions.'] : []), ...columnLines({ cases, columns: columns.filter((column) => hasRemark(column, cases)) }), ...agreement({ cases }).map(agreementLine), ...(numbers === undefined ? [] : unknownLines(numbers)), ...leftOut(evaluation)].map(plain),
+    remarks: [...(runs === 0 ? ['No saved run of this version asks any of these questions.'] : []), ...mixUpRemarks(evaluation.mixUps), ...columnLines({ cases, columns: columns.filter((column) => hasRemark(column, cases)) }), ...agreement({ cases }).map(agreementLine), ...(numbers === undefined ? [] : unknownLines(numbers)), ...leftOut(evaluation)].map(plain),
   };
 }

@@ -1,5 +1,6 @@
 import type { Changes } from '../compare/index.js';
 import { admitCases, type Case } from '../expectation/index.js';
+import { mixUpsBetween } from '../mixUp/index.js';
 import { numberChanges } from '../numbers/index.js';
 import { readAll } from '../recording/index.js';
 import type { NumberedChanges } from '../report/index.js';
@@ -11,6 +12,7 @@ import { usualAtOnce, type Bring } from './evaluate.js';
  * Judges two versions of an agent on the same questions, and shows for each case what changed and where it started.
  * Give both versions the same number of runs per question, best five or more. With three or fewer on both sides every change may be chance,
  * and `before` needs at least two: what differs between them is noise.
+ * It also says when a file seems to belong to the other version, or when both versions describe the same set-up.
  * Every strategy looks at the runs of both versions, so an AI judge you bring is asked, and paid, for both.
  */
 export async function compareVersions(input: {
@@ -26,7 +28,10 @@ export async function compareVersions(input: {
   // Loaded only now, so that a program that never compares does not wait for it.
   const [{ compareChart }, { runChart }] = await Promise.all([import('../compare/index.js'), import('../running/index.js')]);
   const { state } = await runChart<{ changes: Changes }>(compareChart(cases, ...read, own, atOnce));
-  if (count === undefined) return state.changes;
+  const { before: was, after: is } = state.changes;
+  const mixed = mixUpsBetween(...read, { before: was.cases, after: is.cases });
+  const changes = { ...state.changes, before: { ...was, mixUps: mixed.before }, after: { ...is, mixUps: mixed.after }, ...(mixed.sameSetUp && { sameSetUp: mixed.sameSetUp }) };
+  if (count === undefined) return changes;
   const [old, now] = [count(read[0]), count(read[1])];
-  return { ...state.changes, before: { ...state.changes.before, numbers: old }, after: { ...state.changes.after, numbers: now }, numbers: numberChanges(old, now) };
+  return { ...changes, before: { ...changes.before, numbers: old }, after: { ...changes.after, numbers: now }, numbers: numberChanges(old, now) };
 }

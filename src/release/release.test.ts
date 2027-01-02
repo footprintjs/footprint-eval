@@ -1,4 +1,4 @@
-import { Agent } from 'agentfootprint';
+import { Agent, defineTool } from 'agentfootprint';
 import { mock } from 'agentfootprint/providers';
 import { describe, expect, it } from 'vitest';
 
@@ -73,8 +73,10 @@ describe('against the old version', () => {
 
 describe('it says no where a yes would hide something', () => {
   const [north, asked] = [open.slice(0, 1), sites[0]!.question];
+  /** Built like the agent of the examples, or these files would pass for another version. */
+  const readSite = defineTool({ name: 'read_site', description: 'Read the heat of one site', inputSchema: { type: 'object', properties: {} }, execute: () => 'x' });
   const failing = { ...mock({ replies: [] }), complete: () => Promise.reject(new Error('no power')), stream: undefined } as never;
-  const crash = async (many: number, question = asked): Promise<readonly unknown[]> => Promise.all(Array.from({ length: many }, () => saved(Agent.create({ provider: failing, model: 'scripted' }).build(), question)));
+  const crash = async (many: number, question = asked): Promise<readonly unknown[]> => Promise.all(Array.from({ length: many }, () => saved(Agent.create({ provider: failing, model: 'scripted' }).system('Answer from the tools.').tool(readSite).build(), question)));
   const fine = (many: number, name: string): readonly unknown[] => again(Array.from({ length: many }, () => good[0]), name);
   const mapped = (run: unknown, change: (event: { type: string; payload: Record<string, unknown> }) => void): unknown => {
     const copy = structuredClone(run) as { recording: { events: { type: string; payload: Record<string, unknown> }[] } };
@@ -131,4 +133,4 @@ it('tells how it decided, and every rule that spoke', async () => {
   const story = steps.join('\n');
   for (const words of ['Count what speaks against it', 'a question got a wrong answer', 'a run could not be judged', 'Say yes or no']) expect(story).toContain(words);
 });
-it('has no rule without a test above, or in earned.test.ts', () => expect(releaseRules.map(({ then }) => then)).toEqual(['nothing-judged', 'broke', 'crashes', 'wrong', 'not-judged', 'old-not-judged', 'not-read', 'column-objects', 'column-silent']));
+it('has no rule without a test above, in earned.test.ts or in mixedUp.test.ts', () => expect(releaseRules.map(({ then }) => then)).toEqual(['nothing-judged', 'mixed-up', 'broke', 'crashes', 'wrong', 'not-judged', 'old-not-judged', 'not-read', 'column-objects', 'column-silent']));

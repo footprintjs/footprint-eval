@@ -8,4 +8,5 @@ export { columnLines } from './columns.js';
 export { evaluationText } from './evaluation.js';
 export { leftOut } from './leftOut.js';
 export { countOf, inFull, linesOf } from './lines.js';
+export { mixUpLine, mixUpLines, mixUpRemarks, sameSetUpLines } from './mixUps.js';
 export { amountOf, digitsApart, digitsOf, unknownLines, wordFor } from './numbers.js';

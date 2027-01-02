@@ -8,11 +8,13 @@ AgentFootprint adds its honesty line below the answer. It is taken off again, wi
 
 A file it cannot judge is named with its reason, never skipped in silence. Each run is one agent answering one question. What was asked before in the same conversation comes from the file itself, or from the other files of that conversation, by the numbers of their turns. Never by the order or the names of the files. Where those numbers cannot be trusted, what was asked before is not known.
 
-Uses no other folder. Used by [`aiJudge`](../aiJudge), [`collect`](../collect), [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`numbers`](../numbers), [`patterns`](../patterns), [`people`](../people), [`strategy`](../strategy), [`talk`](../talk).
+Uses no other folder. Used by [`aiJudge`](../aiJudge), [`collect`](../collect), [`compare`](../compare), [`facade`](../facade), [`judge`](../judge), [`mixUp`](../mixUp), [`numbers`](../numbers), [`patterns`](../patterns), [`people`](../people), [`strategy`](../strategy), [`talk`](../talk).
 
 ## What it offers
 
 - **`readAll`** ([readAll.ts](readAll.ts)): Reads every file it can and names every file it cannot.
+- **`bag`** ([bag.ts](bag.ts)): The same thing when it has parts, and otherwise something without any.
+- **`isBag`** ([bag.ts](bag.ts)): Does it have named parts?
 - **`hidesQuestion`** ([hidden.ts](hidden.ts)): Was a part of the question hidden when the run was saved?
 - **`isHidden`** ([hidden.ts](hidden.ts)): Were the contents of this run hidden when it was saved?
 - **`stepsOf`** ([steps.ts](steps.ts)): Every call of a model and of a tool, in the order in which they started.
@@ -23,15 +25,13 @@ Uses no other folder. Used by [`aiJudge`](../aiJudge), [`collect`](../collect), 
 - **`FORMAT`** ([read.ts](read.ts)): The marker `persistRecording` writes.
 - **`readRecording`** ([read.ts](read.ts)): One parsed file from `persistRecording`, read as the facts an evaluation needs, or the reason it cannot be.
 
-Types: [`ModelStep`](steps.ts), [`Step`](steps.ts), [`ToolStep`](steps.ts), [`Tokens`](tokens.ts), [`ToolCall`](tools.ts), [`WorkedCall`](tools.ts), [`Earlier`](types.ts), [`RecordedEvent`](types.ts), [`Recording`](types.ts), [`Refused`](types.ts), [`RefusedWhy`](types.ts), [`SavedRun`](types.ts)
+Types: [`Bag`](bag.ts), [`ModelStep`](steps.ts), [`Step`](steps.ts), [`ToolStep`](steps.ts), [`Tokens`](tokens.ts), [`ToolCall`](tools.ts), [`WorkedCall`](tools.ts), [`Earlier`](types.ts), [`RecordedEvent`](types.ts), [`Recording`](types.ts), [`Refused`](types.ts), [`RefusedWhy`](types.ts), [`SavedRun`](types.ts)
 
 ## What works inside
 
 - **`finalText`** ([answer.ts](answer.ts)): Takes the model's words out of the text the person got.
 - **`isAsked`** ([asked.ts](asked.ts)): Is this a question of the person?
 - **`isGap`** ([asked.ts](asked.ts)): Does this message stand where others were taken out of a long conversation?
-- **`isBag`** ([bag.ts](bag.ts)): Does it have named parts?
-- **`bag`** ([bag.ts](bag.ts)): The same thing when it has parts, and otherwise something without any.
 - **`withBefore`** ([before.ts](before.ts)): Finds out for every run what was asked before it.
 - **`turnsIn`** ([history.ts](history.ts)): Every message the agent had when the run ended, one list for every question of the person.
 - **`saidIn`** ([history.ts](history.ts)): What was asked in one turn, and what the agent said last.
@@ -42,4 +42,4 @@ Types: [`ModelStep`](steps.ts), [`Step`](steps.ts), [`ToolStep`](steps.ts), [`To
 - **`turnOf`** ([turn.ts](turn.ts)): Nothing when the file does not say it.
 - **`didWork`** ([worked.ts](worked.ts)): A tool that was refused, never started, threw, or reported a failure did not work, whatever text it left behind.
 
-Types: [`FinalText`](answer.ts), [`Bag`](bag.ts), [`Turn`](turn.ts), [`ToolEvent`](worked.ts)
+Types: [`FinalText`](answer.ts), [`Turn`](turn.ts), [`ToolEvent`](worked.ts)

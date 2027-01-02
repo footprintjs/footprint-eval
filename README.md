@@ -359,6 +359,7 @@ console.log(changesText(changes));
 
 ```text
 5 cases: 2 broke, 3 still right
+Both versions describe the same set-up. If you changed something that a run does not write down, such as the code of a tool, this is no mistake.
 broke       east (5 of 5 right before, 0 of 5 now): first difference at step 16 of 34, stream.tool_end (read_site) result.result.rows[0]: {"site":"East","heat":38115} -> nothing
 broke       west (5 of 5 right before, 0 of 5 now): first difference at step 16 of 34, stream.tool_end (read_site) result.result.rows[0]: {"site":"West","heat":72604} -> nothing
 still right north (5 of 5 right before, 5 of 5 now): nothing new in the compared steps
@@ -385,6 +386,22 @@ The honesty check cannot see that fault, because the tool says it looked everywh
 
 **Noise is measured, not guessed.** A case that broke is compared with the old runs that were right, and a case that was fixed with the old runs that were wrong. A field that differs between two of those, at the same step, proves nothing. With only one such run the comparison says that it cannot know. When a real change may hide in such a field, the report names the field. A tool that returns JSON as text is compared field by field.
 
+### Was it the version you meant?
+
+One file of the old version among those of the new one makes the whole comparison wrong. Every run writes down how its agent was built, so footprint-eval looks:
+
+> 1 of 15 files of the new version has the set-up of the old version: memories[0].retrieval is "old" there and "new" in the others (file 1).
+
+- **It says so in every report**, and there beside each case whose result rests on such a file. The page names the cases in a remark on the version, five at most. In the data it stands in `mixUps`, for each version.
+- **It compares** the models, the memories, the system text with what `.steering()`, `.instruction()` and `.fact()` add, the tools with their descriptions, the temperature, the step limit, the steps of the flowchart and the versions of AgentFootprint and footprintjs. What a skill or a memory adds to one answer is not compared.
+- **A version that holds files of both set-ups is mixed**, in whatever order they come. In `mayRelease` that is a reason against a release. When most files of a version describe the other one, the few that differ are named, also when both versions describe the same set-up apart from these.
+- **The tools, and what instructions and facts add, are compared question by question**, because they may be there for some questions only. So is whatever both versions choose by the question, such as a system text with the question in it, or a larger model for one question. Everything else is compared across all files at once. What only one of the two versions chooses by the question is compared both ways.
+- **When only one version chooses by the question, a choice cannot be told from a mix-up.** One version has one model or one `.system()` text for all, and the other one keeps it for some questions only, whichever of the two is the old one. As a rule that stops the release, with a file in the wrong place and without, and the files that are named need not be the wrong ones. So does a model that moved from one question to another, because swapped files look exactly like that. Something else that is new for every question, such as the text beside the model, settles it. You cannot say yet that such a choice is meant. For a text there is a better place: an instruction with a condition.
+- **Only noted, and no reason against a release:** a file that describes neither version, when the two versions differ and its others are as they should be. Files that are swapped half and half, because nobody can tell then which version is which. With one run for each question, that is not noticed at all. All files of one question that are swapped between the two versions, when the text is new beside the model: these are at most noted. When only the text tells the versions apart, or when both choose by the question, they are not noticed at all. Numbers and dates in the system text (names of months and days in English), and another version of AgentFootprint or footprintjs, because they change while nobody changes your agent. A text that is found both ways in both versions, such as "Good morning" and "Good evening". An old file with a text that the old version itself had only now and then.
+- **A text that changes by itself can still stop a release**, when only one of the two versions has it both ways: a name, a greeting, a day in another language, or the date in the description of a tool. Then the reason says which text it is.
+- **Two versions that describe the same set-up** are named too (`sameSetUp`), with what could not be compared. That is right when you changed the code of a tool, as in the example above, and a mistake when you meant to compare two models. When it is so for some questions only, those are named. That is right for an instruction with a condition, and a mistake when old files were kept for these questions. Nobody can tell from the files which of the two it is.
+- **It notices a mix-up, and not a wrong name.** No file says what a tool does inside, or that you gave a part the name of another one. So give every version of a part its own name.
+
 ## Stop a release
 
 One question, one answer, and every reason against it:
@@ -400,7 +417,7 @@ if (!isOk) {
 console.log(notes.join('\n')); // what does not stop it, and you should know
 ```
 
-After a comparison, every question that broke stops it. After an evaluation, every wrong answer does. In both, so does whatever could not be judged: a question without a run, a run that was cut off or stopped early, a file that cannot be read, or when not one answer was judged. A run that crashed is no answer, also when honesty warns about it. The old version is read as closely: a file of it that cannot be read stops the new one, and so does a question that may have been better before, because old runs of it were cut off. A question that was wrong before and still is does not stop a new version, also when it only crashes now. It stands in `notes`. Neither does one whose answer is unknown stop it, unless it crashes more often than before. Such questions alone are never enough for a yes, unless a column that you name has judged them.
+After a comparison, every question that broke stops it. After an evaluation, every wrong answer does. In both, so does whatever could not be judged: a question without a run, a run that was cut off or stopped early, a file that cannot be read, a file that [describes the other version](#was-it-the-version-you-meant), or when not one answer was judged. A run that crashed is no answer, also when honesty warns about it. The old version is read as closely: a file of it that cannot be read stops the new one, and so does a question that may have been better before, because old runs of it were cut off. A question that was wrong before and still is does not stop a new version, also when it only crashes now. It stands in `notes`. Neither does one whose answer is unknown stop it, unless it crashes more often than before. Such questions alone are never enough for a yes, unless a column that you name has judged them.
 
 What else shall count, you say:
 
@@ -467,6 +484,7 @@ The evaluation, the comparison, the release check, the AI judge, the count of wh
 | [`facade`](src/facade) | The two functions you call. |
 | [`honesty`](src/honesty) | What the run's own record says about its answer. |
 | [`judge`](src/judge) | One evaluation: every saved run against the cases, with fixed rules. |
+| [`mixUp`](src/mixUp) | Was it the version you meant? |
 | [`money`](src/money) | A limit in dollars for everything that calls a paid model. |
 | [`numbers`](src/numbers) | What did the runs take: how long, how many calls, how many tokens, how many dollars? |
 | [`page`](src/page) | One HTML page in one file. |
@@ -492,7 +510,7 @@ The evaluation, the comparison, the release check, the AI judge, the count of wh
 - **The fixed rule does not check that the answer came from the tool.** It checks that the tool ran and worked, and with the input you name. A right answer from the model's memory, beside a tool that found nothing, counts as right. The column [`backed`](#the-ready-made-ai-judge) asks an AI about that.
 - **It does not tell an honest "I could not check" from an invented answer.** Both are wrong when the case expects something else.
 - **One question has one right answer.** "Any incidents this week?" has another one each week. Ask with the date in the question.
-- **One agent, one question per run.** A run in which several agents or turns answer is refused, with the reason.
+- **One agent, one question per run.** A run in which several turns answer is refused, with the reason. So is a run of a whole flowchart, such as `workflow()`, `graph()` or a single `LLMCall`: AgentFootprint does not save yet what it was asked and what it answered in the end.
 - **A few runs prove little.** In one version, a case counts as wrong when any of its runs is wrong. A smaller fall, from 90 % to 40 %, is more than "may be chance" in only 22 of 100 comparisons with five runs on both sides. With many cases, some will differ by luck: with five runs on both sides, an agent that did not change still gets a change without that remark in up to 2 of 100 cases.
 - **The first difference is a place to look, not a proven cause.** It is found with one new run.
 - **It compares the steps of a run, and not every setting.** A change of the system prompt, a tool's description, the model or its temperature shows. A change of a tool's parameters, `maxTokens`, `maxIterations` or `contextBudget` does not, and neither do times, sizes, costs and the model's thoughts. An agent that names only its connection may not record which model is behind it, so a change of that one can stay hidden. With `model: 'openai'` it always stays hidden. With `model: 'anthropic'` it shows once the agent has used a tool, but not when it answers straight away. So "nothing new in the compared steps" is not "nothing changed".

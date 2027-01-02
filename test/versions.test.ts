@@ -105,7 +105,7 @@ describe('the text report', () => {
   });
   it('names the shared cause', async () => {
     const text = changesText(await compareVersions({ cases, before, after: hides }));
-    expect(text).toMatch(/^5 cases: 2 broke \(2 may be chance\), 3 still right\nbroke +east \(2 of 2 right before, 0 of 1 now, may be chance\): first difference at step \d+ of \d+, stream\.tool_end \(read_site\)/);
+    expect(text).toMatch(/^5 cases: 2 broke \(2 may be chance\), 3 still right\nBoth versions describe the same set-up\..+\nbroke +east \(2 of 2 right before, 0 of 1 now, may be chance\): first difference at step \d+ of \d+, stream\.tool_end \(read_site\)/);
     expect(text).toContain('2 broken cases start at the same place, stream.tool_end (read_site) result.result.rows[]: east, west');
   });
 });

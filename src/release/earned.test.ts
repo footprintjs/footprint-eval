@@ -7,7 +7,13 @@ import { describe, expect, it } from 'vitest';
 import { saved } from '../../examples/saved.js';
 import { helpful } from '../criteria/index.js';
 import { compareVersions, evaluate, type Case, type Strategy } from '../index.js';
-import { mayRelease, type Asked } from './index.js';
+import { mayRelease as release, type Asked, type Findings } from './index.js';
+
+/** Most agents in this file are built alike, and a comparison says so. That remark has tests of its own. */
+const mayRelease = async (found: Findings, how?: Asked) => {
+  const { notes, ...said } = await release(found, how);
+  return { ...said, notes: notes.filter((note) => !note.startsWith('Both versions describe the same set-up')) };
+};
 
 type Answers = Readonly<Record<string, readonly (string | undefined)[]>>;
 const failing = { ...mock({ replies: [] }), complete: () => Promise.reject(new Error('no power')), stream: undefined } as never;
@@ -225,7 +231,7 @@ describe('what a column says about a run without a whole answer excuses nothing'
     const why = async (after: readonly unknown[]) => (await mayRelease(await compareVersions({ cases: [known('a')], before, after }), honesty)).why;
     const maybe = [expect.stringContaining('a (may be chance) in honesty')];
     expect(await why(await looked(1))).toEqual(maybe);
-    expect(await why([...(await looked(1)), ...(await looked(1, { content: '', ends: 'limit' }))])).toEqual(maybe);
+    expect(await why([...(await looked(1)), ...(await looked(1, { content: '', ends: 'limit' }))])).toEqual([expect.stringContaining('maxIterations is 10 there and 1 in the others'), ...maybe]);
   });
   it('but an old one hides nothing, because no column could have said anything about it', async () => {
     expect(await asked({ cases: [known('a')], before: { a: ['bad', ''] }, after: { a: ['bad'] } }, { columns })).toMatchObject({ isOk: true, why: [] });

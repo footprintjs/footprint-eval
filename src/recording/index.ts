@@ -6,6 +6,7 @@
  * A file it cannot judge is named with its reason, never skipped in silence. Each run is one agent answering one question. What was asked before in the same conversation comes from the file itself, or from the other files of that conversation, by the numbers of their turns. Never by the order or the names of the files. Where those numbers cannot be trusted, what was asked before is not known.
  */
 export { readAll } from './readAll.js';
+export { bag, isBag, type Bag } from './bag.js';
 export { hidesQuestion, isHidden } from './hidden.js';
 export { stepsOf, type ModelStep, type Step, type ToolStep } from './steps.js';
 export { isCount, type Tokens } from './tokens.js';

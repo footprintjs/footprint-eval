@@ -24,6 +24,8 @@ export interface SavedRun {
   readonly stoppedEarly: boolean;
   /** Tools that ran and worked, each name once. A refused or failed one is not here. */
   readonly toolsUsed: readonly string[];
+  /** Which versions of AgentFootprint and footprintjs made the file, by name. Absent when the file does not say it. */
+  readonly madeWith?: Readonly<Record<string, unknown>>;
   /** The recording itself, for the checks that need all of it. Never written into an evaluation's own record. */
   readonly recording: Recording;
 }
@@ -31,6 +33,8 @@ export interface SavedRun {
 export interface Recording {
   readonly snapshot?: unknown;
   readonly events: readonly RecordedEvent[];
+  /** The drawing of the flowchart that ran. */
+  readonly structure?: unknown;
 }
 
 export interface RecordedEvent {
@@ -53,4 +57,5 @@ export type RefusedWhy =
   | 'no question is recorded'
   | 'the same run was given twice'
   | 'another run has the same id'
-  | 'more than one agent or turn answered';
+  | 'more than one agent or turn answered'
+  | 'a whole flowchart ran and not one agent, and AgentFootprint does not save yet what it was asked and what it answered in the end';
