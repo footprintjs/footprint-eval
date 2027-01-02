@@ -21,12 +21,15 @@ export interface Row extends Field {
   readonly said: Said;
 }
 
-/** The name of the field that holds what was taken out of the system text. */
-export const dates = 'numbers and dates in systemText';
+/** What `.system()` and `.steering()` say. */
+export const systemText = 'systemText';
+/** What instructions and facts add to it. */
+export const added = 'instructions and facts';
+/** The name of the field that holds what was taken out of such a text. */
+export const datesIn = (path: string): string => `numbers and dates in ${path}`;
 /** Can this change while nobody changes the agent, as the day or the version of AgentFootprint does? Then it is named, and decides nothing. */
-export const isWeak = ({ part, path }: Field): boolean => part === 'made with' || path === dates;
-
-/** Can this fit the question? An instruction, a tool or a fact may be there for some questions only. A model, a memory or a limit is the same for all of them. */
+export const isWeak = ({ part, path }: Field): boolean => part === 'made with' || [systemText, added].some((text) => path === datesIn(text));
+/** Can this fit the question? An instruction, a tool or a fact may be there for some questions only, and an agent can be built anew for each. A model, a memory or a limit is the same for all of them. */
 export const mayFit = ({ part, path }: Field): boolean => part === 'first call' && path !== 'temperature';
 
 /** What is said, without the files that do not know it. */

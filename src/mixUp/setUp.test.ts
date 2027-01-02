@@ -52,7 +52,7 @@ it.each<[string, Build, string, string, string]>([
 it.each(['steering', 'instruction', 'fact'] as const)('notices another text of .%s()', async (who) => {
   const adds = { steering: 'Be kind.', instruction: 'Be kind.', fact: 'Be kind.' };
   const { after } = mixUpsBetween(await filesOf({ adds }), { runs: [...(await filesOf({ adds }, 3)).runs, ...(await filesOf({ adds: { ...adds, [who]: 'Be rude.' } }, 1)).runs], refused: [] }, none);
-  expect(after).toEqual([expect.objectContaining({ at: [3], field: 'systemText', here: expect.stringContaining('Be rude.') as string })]);
+  expect(after).toEqual([expect.objectContaining({ at: [3], field: who === 'steering' ? 'systemText' : 'instructions and facts', here: expect.stringContaining('Be rude.') as string })]);
 });
 it('names another day in the system text, and takes it for no other version', async () => {
   const on = (day: string, many: number) => filesOf({ system: `Today is ${day} January.` }, many);

@@ -71,11 +71,23 @@ describe('between two versions', () => {
     expect(mixUpsBetween({ runs: [asked('1', 'x'), asked('2', 'y')], refused: [] }, { runs: [asked('3', 'y'), asked('4', 'x')], refused: [] }, none).sameSetUp).toEqual({ notCompared: [] });
   });
   describe('with a system text', () => {
-    const told = (id: string, question: string, system: string): SavedRun => ({ ...run(id, 'a', 'm', {}, question), recording: { events: [{ type: 'agentfootprint.context.injected', payload: { slot: 'system-prompt', source: 'base', rawContent: system } }, { type: 'agentfootprint.stream.llm_start', payload: {} }] } });
-    const all = (name: string, asked: string, system: (question: string, at: number) => string) => ({ runs: [...asked].map((question, at) => told(name + String(at), question, system(question, at))), refused: [] });
+    const told = (id: string, question: string, system: string, source = 'base'): SavedRun => ({ ...run(id, 'a', 'm', {}, question), recording: { events: [{ type: 'agentfootprint.context.injected', payload: { slot: 'system-prompt', source, rawContent: system } }, { type: 'agentfootprint.stream.llm_start', payload: {} }] } });
+    const all = (name: string, asked: string, system: (question: string, at: number) => string, source?: string) => ({ runs: [...asked].map((question, at) => told(name + String(at), question, system(question, at), source)), refused: [] });
     it('does not compare a file with those of other questions, when questions were asked more than once', () =>
       expect(mixUpsBetween(all('old', 'nnns', (q) => `Guess ${q}`), all('new', 'nnns', (q) => `Look ${q}`), none)).toEqual({ before: [], after: [] }));
-    it('but does so when each was asked once', () =>
+    it('names the only field that differs, when no other file was asked the same', () => {
+      const limited = (name: string, asked: string, limit: (question: string) => number, text: (question: string) => string) => { const { runs, refused } = all(name, asked, text); return { refused, runs: runs.map((one) => ({ ...one, recording: { ...one.recording, snapshot: { sharedState: { maxIterations: limit(one.question) } } } as never })) }; };
+      for (const text of [() => 'x', (q: string) => `x ${q}`]) expect(mixUpsBetween(limited('old', 'nnss', () => 3, text), limited('new', 'nnnss', (q) => (q === 'n' ? 5 : 3), text), none).after).toEqual([expect.objectContaining({ at: [3, 4], field: 'maxIterations', here: '3', others: '5', also: [], otherVersion: 'these' })]);
+    });
+    it('finds a single old file also when every question was asked once', () =>
+      expect(mixUpsBetween(all('old', 'nsew', () => 'Guess'), all('new', 'nsew', (_, at) => (at === 2 ? 'Guess' : 'Look')), none).after).toEqual([expect.objectContaining({ at: [2], field: 'systemText', here: '"Guess"', others: '"Look"', otherVersion: 'these' })]));
+    it('names nothing that goes with the question in both, also when each was asked once', () => {
+      const fitted = (q: string) => (q === 'e' ? 'Look' : 'Guess');
+      expect(mixUpsBetween(all('old', 'nsew', fitted), all('new', 'wens', fitted), none)).toEqual({ before: [], after: [], sameSetUp: { notCompared: [] } });
+    });
+    it('names a single file with an old instruction too, when each was asked once', () =>
+      expect(mixUpsBetween(all('old', 'nsew', () => 'Guess', 'instructions'), all('new', 'nsew', (_, at) => (at === 2 ? 'Guess' : 'Look'), 'instructions'), none).after).toEqual([expect.objectContaining({ at: [2], field: 'instructions and facts', here: '"Guess"', others: '"Look"' })]));
+    it('compares a file with those of other questions when each was asked once', () =>
       expect(mixUpsBetween(all('old', 'nsew', () => 'Guess'), all('new', 'nsew', (_, at) => (at === 2 ? 'Think' : 'Look')), none).after).toEqual([expect.objectContaining({ at: [2], field: 'systemText', here: '"Think"', others: '"Look"' })]));
   });
   it('says of a question with old files only that they are in the wrong place, and not that both versions are the same there', () => {

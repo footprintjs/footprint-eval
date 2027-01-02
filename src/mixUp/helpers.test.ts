@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { stepsIn } from './drawing.js';
-import { dates, type Files } from './fields.js';
+import { datesIn, type Files } from './fields.js';
 import { leavesOf } from './leaves.js';
 import { masked } from './masked.js';
 import { goesWithTheQuestion, pairsOf, type Pair } from './pairs.js';
@@ -74,7 +74,12 @@ describe('goesWithTheQuestion', () => {
   const said = (letters: string) => [...letters].map((one) => (one === '?' ? undefined : one));
   it.each([
     ['each question has a text of its own, the same in both', 'qr', 'QR', 'rq', 'RQ', true],
-    ['one of them has another one', 'qr', 'QR', 'rq', 'SQ', false],
+    ['one of them has another one now, and the other question has not', 'qr', 'QR', 'rq', 'RS', true],
+    ['both have another one', 'qr', 'QR', 'qr', 'ST', false],
+    ['one of them has another one now, and the old one is still there for another question', 'qrs', 'QRR', 'qrs', 'QRS', false],
+    ['one of them has now what another question had before', 'qrs', 'QRS', 'qrs', 'QRR', false],
+    ['the old version says one thing to all', 'qrs', 'QQQ', 'qrs', 'QRR', false],
+    ['the new version does', 'qrs', 'QRR', 'qrs', 'QQQ', false],
     ['only one question was asked in both, and that shows nothing', 'q', 'Q', 'qr', 'QR', false],
     ['two were, and a third one only now', 'qr', 'QR', 'qrs', 'QRS', true],
     ['both questions get the same', 'qr', 'AA', 'qr', 'AA', false],
@@ -88,6 +93,20 @@ describe('goesWithTheQuestion', () => {
 describe('pairsOf', () => {
   it('compares a model in all files at once', () =>
     expect(pairsOf(filesOf('qr', { x: 'ab' }), filesOf('q', { x: 'a' }))).toEqual({ pairs: [{ part: 'start', path: 'x', mine: { at: [0, 1], said: ['a', 'b'] }, theirs: { at: [0], said: ['a'] } }], settled: new Set() }));
+  const isSplit = (path: string, mine: readonly [string, string], theirs: readonly [string, string]) => pairsOf(filesOf(mine[0], { [path]: mine[1] }, 'first call'), filesOf(theirs[0], { [path]: theirs[1] }, 'first call')).pairs.some(({ question }) => question !== undefined);
+  it('takes a system text for one for all as soon as one version has it so, for more than one question', () => {
+    expect(isSplit('systemText', ['qr', 'aa'], ['qr', 'bc'])).toBe(false);
+    expect(isSplit('systemText', ['qr', 'bc'], ['qr', 'aa'])).toBe(false);
+    expect(isSplit('systemText', ['qr', 'a?'], ['qr', 'bc'])).toBe(true);
+    expect(isSplit('systemText', ['qr', 'ab'], ['qr', 'cd'])).toBe(true);
+    // A file that ended before the first call shows nothing.
+    const ended = filesOf('qr', { systemText: 'a?' }, 'first call');
+    expect(pairsOf({ ...ended, setUps: [ended.setUps[0]!, {}] }, filesOf('qr', { systemText: 'bc' }, 'first call')).pairs.map(({ question }) => question)).toEqual(['q', 'r']);
+  });
+  it('but not an instruction or a tool, which may be new for one question, and never splits a temperature', () => {
+    for (const path of ['instructions and facts', 'tools.read']) expect(isSplit(path, ['qr', 'aa'], ['qr', 'ab'])).toBe(true);
+    expect(isSplit('temperature', ['qr', 'aa'], ['qr', 'ab'])).toBe(false);
+  });
   it('and a text question by question, also when only one version was asked it', () =>
     expect(pairsOf(filesOf('qrq', { systemText: 'aba' }, 'first call'), filesOf('q', { systemText: 'c' }, 'first call')).pairs.map(({ question, mine, theirs }) => [question, mine, theirs])).toEqual([['q', { at: [0, 2], said: ['a', 'a'] }, { at: [0], said: ['c'] }], ['r', { at: [1], said: ['b'] }, { at: [], said: [] }]]));
   it('also a model that goes with the question in both', () => {
@@ -120,6 +139,10 @@ describe('sameSetUpIn and sameOnlyFor', () => {
     ['another model', 'start', ['qqrr', 'aaaa'], ['qqrr', 'bbbb'], undefined, []],
     ['another model for one question', 'start', ['qqrr', 'aaaa'], ['qqrr', 'aabb'], undefined, ['q']],
   ])('%s', (_, part, old, now, notCompared, onlyFor) => expect(look(part, old, now)).toEqual([notCompared, onlyFor]));
+  it.each([['aaa', []], ['aab', ['tools.read']]])('a tool at a question that only one version was asked: %s', (said, open) => {
+    const [few, more] = [filesOf('qq', { 'tools.read': 'aa' }, 'first call'), filesOf('qqr', { 'tools.read': said }, 'first call')];
+    for (const [mine, theirs] of [[few, more], [more, few]] as const) expect(sameSetUpIn(pairsOf(mine, theirs).pairs, [mine, theirs])).toEqual({ notCompared: open });
+  });
   it('names what only one version knows', () => {
     const [mine, theirs] = [filesOf('qq', { x: 'aa', y: '??' }), { ...filesOf('qq', { x: 'aa' }), setUps: [0, 1].map(() => ({ 'start': new Map([['x', 'a']]), 'first call': new Map([['systemText', 't']]) })) }];
     expect(sameSetUpIn(pairsOf(mine, theirs).pairs, [mine, theirs])).toEqual({ notCompared: ['systemText'] });
@@ -133,7 +156,7 @@ describe('sameSetUpIn and sameOnlyFor', () => {
 describe('straysIn', () => {
   const side = (letters: string) => ({ at: [...letters].map((_, at) => at), said: [...letters].map((one) => (one === '?' ? undefined : one)) });
   const pair = (mine: string, theirs: string, path = 'x', part: Pair['part'] = 'start'): Pair => ({ part, path, mine: side(mine), theirs: side(theirs) });
-  const marks = (...pairs: readonly Pair[]): string => straysIn(pairs, pairs[0]!.mine.at.length).map((one) => (one ? 'x' : '-')).join('');
+  const marks = (...pairs: readonly Pair[]): string => straysIn(pairs, pairs[0]!.mine.at.length).map((one) => (one === undefined ? ' ' : one ? 'x' : '-')).join('');
   it.each([
     ['one old file', 'bbab', 'aaaa', '--x-'],
     ['half of them, whatever comes first', 'aabb', 'aaaa', 'xx--'],
@@ -144,25 +167,27 @@ describe('straysIn', () => {
     ['the other version is half mixed itself', 'bbba', 'aabb', '---x'],
     ['two files', 'ba', 'aa', '-x'],
     ['no file shared', 'bbccdd', 'aaaa', '------'],
-    ['all alike', 'aaaa', 'aaaa', '----'],
-    ['what varies in both varies by itself', 'aaab', 'aabaa', '----'],
-    ['a file that does not know it', 'bb?a', 'aaaa', '---x'],
+    ['all alike', 'aaaa', 'aaaa', '    '],
+    ['what varies in both varies by itself', 'aaab', 'aabaa', '    '],
+    ['a file that does not know it', 'bb?a', 'aaaa', '-- x'],
   ])('%s: %s beside %s', (_, mine, theirs, expected) => expect(marks(pair(mine, theirs))).toBe(expected));
   it('takes a file for one of the other version only when nothing in it speaks against that', () => {
     expect(marks(pair('bba', 'aaa'), pair('nnn', 'mmm', 'y'))).toBe('---');
     expect(marks(pair('bba', 'aaa'), pair('nnm', 'mmm', 'y'))).toBe('--x');
-    // In whatever order the fields come, and also when the other version has one such file itself.
+    // In whatever order the fields come.
     expect(marks(pair('nnn', 'mmm', 'y'), pair('bba', 'aaa'))).toBe('---');
-    expect(marks(pair('bbba', 'aaaa'), pair('nnnn', 'mmmn', 'systemText', 'first call'))).toBe('----');
+    // A text that the other version says too, now and then, speaks neither for it nor against it. Any other text speaks against it.
+    expect(marks(pair('bbba', 'aaaa'), pair('nnnn', 'mmmn', 'systemText', 'first call'))).toBe('---x');
+    expect(marks(pair('bbbaa', 'aaaaa'), pair('nnnpo', 'mmmmp', 'systemText', 'first call'))).toBe('---x-');
   });
   it('does not trust a text that is found both ways in both versions, as with the time of day', () => {
-    expect(marks(pair('bbbaa', 'aaabb', 'systemText', 'first call'))).toBe('-----');
+    expect(marks(pair('bbbaa', 'aaabb', 'systemText', 'first call'))).toBe('     ');
     expect(marks(pair('bbbaa', 'aaaaa', 'systemText', 'first call'))).toBe('---xx');
     expect(marks(pair('bbbaa', 'aaabb'))).toBe('---xx');
   });
   it('asks neither the day nor the version of AgentFootprint', () => {
-    expect(marks(pair('bba', 'aaa', 'x', 'made with'))).toBe('---');
-    expect(marks(pair('bba', 'aaa', dates))).toBe('---');
-    expect(marks(pair('bba', 'aaa'), pair('222', '111', dates))).toBe('--x');
+    expect(marks(pair('bba', 'aaa', 'x', 'made with'))).toBe('   ');
+    expect(marks(pair('bba', 'aaa', datesIn('systemText')))).toBe('   ');
+    expect(marks(pair('bba', 'aaa'), pair('222', '111', datesIn('instructions and facts')))).toBe('--x');
   });
 });
