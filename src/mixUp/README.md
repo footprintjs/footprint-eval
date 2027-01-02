@@ -23,7 +23,9 @@ Types: [`Read`](find.ts), [`RestsOn`](odd.ts), [`MixUp`](types.ts), [`SameSetUp`
 ## What works inside
 
 - **`stepsIn`** ([drawing.ts](drawing.ts)): The names of all steps in the drawing of a flowchart that AgentFootprint saves with a run, in its order.
-- **`dates`** ([fields.ts](fields.ts)): The name of the field that holds what was taken out of the system text.
+- **`systemText`** ([fields.ts](fields.ts)): What `.system()` and `.steering()` say.
+- **`added`** ([fields.ts](fields.ts)): What instructions and facts add to it.
+- **`datesIn`** ([fields.ts](fields.ts)): The name of the field that holds what was taken out of such a text.
 - **`isWeak`** ([fields.ts](fields.ts)): Can this change while nobody changes the agent, as the day or the version of AgentFootprint does?
 - **`mayFit`** ([fields.ts](fields.ts)): Can this fit the question?
 - **`known`** ([fields.ts](fields.ts)): What is said, without the files that do not know it.
@@ -37,13 +39,13 @@ Types: [`Read`](find.ts), [`RestsOn`](odd.ts), [`MixUp`](types.ts), [`SameSetUp`
 - **`oddOnes`** ([odd.ts](odd.ts)): Finds the files that say something else than the others of their version.
 - **`turned`** ([pairs.ts](pairs.ts)): The same pair, seen from the other version.
 - **`placesIn`** ([pairs.ts](pairs.ts)): The places of the files, by what they were asked.
-- **`goesWithTheQuestion`** ([pairs.ts](pairs.ts)): Does this fit the question, in the same way in both versions?
-- **`pairsOf`** ([pairs.ts](pairs.ts)): Every field of two versions, and which of them go with the question in the same way.
+- **`goesWithTheQuestion`** ([pairs.ts](pairs.ts)): Does this go with the question in both versions?
+- **`pairsOf`** ([pairs.ts](pairs.ts)): Every field of two versions.
 - **`sameSetUpIn`** ([same.ts](same.ts)): Do both versions describe one and the same set-up?
 - **`sameOnlyFor`** ([same.ts](same.ts)): The questions for which both versions describe the same set-up, when for another question they clearly do not.
 - **`setUpOf`** ([setUp.ts](setUp.ts)): Reads out of one file how its agent was built.
 - **`shown`** ([shown.ts](shown.ts)): Two values as a person can compare them.
-- **`straysIn`** ([strays.ts](strays.ts)): Which files of a version describe the other one: wherever a field tells the two apart, they say what the other version says.
+- **`straysIn`** ([strays.ts](strays.ts)): For every file of a version, whether it describes the other one: wherever a field tells the two apart, it says what the other version says.
 - **`parts`** ([types.ts](types.ts)): In this order the first difference is looked for, the most telling part first.
 - **`nothing`** ([types.ts](types.ts)): In place of a field that is not there.
 - **`isHidden`** ([types.ts](types.ts)): Was this hidden when the run was saved?
