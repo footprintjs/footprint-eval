@@ -110,8 +110,8 @@ describe('compareMany refuses', () => {
     await expect(compareMany({ cases, versions: { one: [] } })).rejects.toThrow('A table needs at least two versions, and there is only "one".');
   });
   it('versions without names', async () => {
-    for (const versions of [undefined, null, [[], []]]) await expect(compareMany({ cases, versions: versions as never })).rejects.toThrow('versions names each version with its runs: { old: [...], new: [...] }');
-    await expect(compareMany({ cases, versions: { '': [], new: [] } })).rejects.toThrow('a version has no name');
+    for (const versions of [undefined, null, [[], []], new Map([['old', []], ['new', []]])]) await expect(compareMany({ cases, versions: versions as never })).rejects.toThrow('versions names each version with its runs: { old: [...], new: [...] }');
+    for (const name of ['', ' ', '\n']) await expect(compareMany({ cases, versions: { [name]: [], new: [] } })).rejects.toThrow('a version has no name');
   });
   it('a version to compare with that is not there', () => expect(compareMany({ cases, versions: { one: [], two: [] }, against: 'three' as 'one' | 'two' })).rejects.toThrow('There is no version "three" to compare with. There are: one, two.'));
 });

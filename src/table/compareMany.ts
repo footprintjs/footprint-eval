@@ -4,7 +4,7 @@ import type { Table } from './types.js';
 
 /** The names of the versions. They are the columns, so each needs one that can be read. */
 function namesOf(versions: unknown): readonly string[] {
-  if (typeof versions !== 'object' || versions === null || Array.isArray(versions)) throw new TypeError('versions names each version with its runs: { old: [...], new: [...] }');
+  if (typeof versions !== 'object' || versions === null || Array.isArray(versions) || versions instanceof Map) throw new TypeError('versions names each version with its runs: { old: [...], new: [...] }');
   const names = Object.keys(versions);
   if (names.some((name) => name.trim() === '')) throw new TypeError('a version has no name');
   if (names.length < 2) throw new TypeError(`A table needs at least two versions, and there ${names.length === 1 ? `is only "${names[0]!}"` : 'is none'}.`);
