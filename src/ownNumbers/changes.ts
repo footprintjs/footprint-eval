@@ -14,7 +14,7 @@ export interface OwnNumberChange extends NumberKind {
   readonly leftOut?: number;
   /** For `more` and `less`: in how many of all questions it went this way, by where their new runs lie among all their runs. */
   readonly questions?: { readonly thisWay: number; readonly of: number };
-  /** For `more` and `less`: luck alone makes such a difference more than once in 20 times, shared out among all numbers that are compared. Or it would do so if every run without the number had gone against it. */
+  /** For `more` and `less`: luck alone makes such a difference more than once in 20 times, shared out among all numbers that are compared. Or it would do so if every run without the number had gone against it. Or more questions went the other way. */
   readonly mayBeChance?: boolean;
 }
 
